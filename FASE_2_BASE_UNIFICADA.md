@@ -1,0 +1,36 @@
+# Suíri Empresa · fase 2
+
+Site e APK usam os mesmos arquivos web. O Android carrega a interface em um WebView e detecta o adaptador nativo em tempo de execução. O navegador registra o service worker da versão. A tela de configurações mostra o identificador do pacote.
+
+A branch integra a fonte da versão Android 4.4.2 e preserva o download anteriormente publicado no repositório. O pacote de distribuição só é criado quando o APK e a pasta web passam pela verificação de todos os recursos e do manifesto. O APK de homologação tem identificador próprio e pode coexistir com o APK 4.4.2 no celular.
+
+## Validação local ou no GitHub Actions
+
+O workflow **Verificar base web e Android** executa os testes com dados fictícios, compila um APK e verifica a igualdade byte a byte com a pasta usada pelo navegador. Esse build de verificação vem sem backend para impedir operações contra o Supabase publicado. A assinatura gerada pelo workflow serve exclusivamente à verificação.
+
+Em um ambiente com Python 3, JDK 21, Platform 35 e Build Tools 35.0.0, a mesma verificação pode ser reproduzida assim.
+
+```bash
+npm ci --prefix validacao --ignore-scripts
+npm test --prefix validacao
+export SUIRI_TEST_KEYSTORE="$PWD/../suiri-verificacao.jks"
+python3 android/preparar-assets.py . ../suiri-web-verificacao \
+  --ambiente verificacao --revisao "$(git rev-parse --short=12 HEAD)"
+bash android/build-test.sh ../suiri-web-verificacao ../Suiri-Verificacao.apk
+python3 android/package-web.py ../suiri-web-verificacao \
+  ../Suiri-Verificacao.apk ../Suiri-Verificacao.zip
+```
+
+## Homologação pelo celular
+
+Com um projeto Supabase de testes configurado, informe a URL e a chave **publicável** em `SUIRI_HOMOLOGACAO_URL` e `SUIRI_HOMOLOGACAO_CHAVE_PUBLICAVEL` no ambiente de build. Informe também o endereço HTTPS da prévia web em `SUIRI_HOMOLOGACAO_SITE_URL` para os e-mails do Android. Use a mesma sequência com `--ambiente homologacao` e uma pasta de saída vazia. O gerador recusa a URL do Supabase e o domínio web de produção nesse modo. A mesma pasta web vai para o ambiente web de testes e para o APK. No Poco F7, compare a versão em **Perfil → Configurações** e valide login, quiosque, ponto, tarefas, consumo, câmera, notificações e recuperação de senha com contas fictícias.
+
+O build de verificação usa um identificador Android de homologação. Para testes de atualização, mantenha a mesma chave de homologação entre builds. Uma atualização do APK de produção exige a chave de assinatura daquele aplicativo.
+
+## Supabase e corte futuro
+
+O SQL `banco/08_PROTECAO_RPC_LEGADAS.sql` prepara a retirada do acesso direto a duas funções administrativas antigas. A migração é idempotente e seus testes verificam concessões efetivas sem chamar rotinas destrutivas. O contrato atual de exclusão permanece disponível.
+
+A próxima rodada deve conferir o baseline de produção e validar em um projeto separado as migrações 03–07 e a 08. O APK publicado e o banco atual têm níveis de esquema diferentes. O ponto por GPS, o ranking, as categorias e o cron precisam do esquema correspondente. O teste real de recuperação de senha no WebView depende também do fluxo de redirecionamento configurado para o ambiente.
+
+A publicação posterior deve usar o pacote gerado e verificado, com o APK produzido a partir da mesma pasta. Antes dela, ficam pendentes o ensaio de restauração e o fluxo multiempresa com convites, associações, papéis e a matriz de permissões da fase 2.

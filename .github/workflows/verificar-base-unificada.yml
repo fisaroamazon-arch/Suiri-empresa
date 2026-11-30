@@ -1,0 +1,37 @@
+name: Verificar base web e Android
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: validacao/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Testar com dados fictícios
+        run: |
+          npm ci --prefix validacao --ignore-scripts
+          npm test --prefix validacao
+      - name: Compilar e emparelhar site e APK de verificação
+        env:
+          SUIRI_TEST_KEYSTORE: ${{ runner.temp }}/suiri-verificacao.jks
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          python3 android/preparar-assets.py . "${RUNNER_TEMP}/suiri-web" \
+            --ambiente verificacao --revisao "${GITHUB_SHA:0:12}"
+          bash android/build-test.sh "${RUNNER_TEMP}/suiri-web" "${RUNNER_TEMP}/Suiri-Verificacao.apk"
+          python3 android/package-web.py "${RUNNER_TEMP}/suiri-web" \
+            "${RUNNER_TEMP}/Suiri-Verificacao.apk" "${RUNNER_TEMP}/Suiri-Verificacao.zip"

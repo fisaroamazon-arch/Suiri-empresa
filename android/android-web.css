@@ -1,0 +1,4 @@
+/* O contêiner nativo aplica os recuos da barra do sistema e do teclado. */
+html[data-suiri-plataforma="android"] :is(.modal-overlay, dialog) {
+    overscroll-behavior: contain;
+}
