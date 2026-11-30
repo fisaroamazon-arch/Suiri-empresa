@@ -96,4 +96,5 @@ create trigger suiri_geolocalizar_ponto
     before insert or update on public.livro_ponto
     for each row execute function suiri_private.geolocalizar_ponto();
 
+notify pgrst, 'reload schema';
 commit;

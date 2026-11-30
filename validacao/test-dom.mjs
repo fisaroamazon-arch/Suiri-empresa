@@ -44,6 +44,46 @@ await abrir(users['admin@example.com']);assert.equal(el('suiri-nav').children.le
 const faltando=[];for(const n of win.document.querySelectorAll('*'))for(const at of n.attributes)if(at.name.startsWith('on')){for(const m of at.value.matchAll(/(?<![.\w])(?:window\.)?([a-zA-Z_$][\w$]*)\s*\(/g)){if(['if','confirm'].includes(m[1]))continue;try{if(vm.runInContext('typeof '+m[1],domContext())!=='function')faltando.push(m[1]);}catch{faltando.push(m[1]);}}}
 assert.deepEqual([...new Set(faltando)],[]);console.log('unique element IDs and all static handler bindings: PASS');
 assert.equal(win.document.querySelectorAll('#suiri-nav svg').length,6);assert.equal(win.document.querySelectorAll('.suiri-marca-app img[src="marca-suiri.png"]').length,1);console.log('admin nav: 6 tabs with SVG icons and original Suiri logo PASS');
+const coordenadasQA = {latitude: -27.5, longitude: -48.5, accuracy: 8};
+function simularGPS(obterCoordenadas) {
+    Object.defineProperty(win.navigator, 'geolocation', {
+        configurable: true,
+        value: {getCurrentPosition: sucesso => sucesso({coords: obterCoordenadas()})}
+    });
+}
+const abrirEmpresa = () => win.abrirModalPerfilEmpresa();
+const modalEmpresaFechado = () => el('modal-perfil-empresa').classList.contains('oculto');
+
+abrirEmpresa();
+simularGPS(() => coordenadasQA);
+click('#empresa-usar-localizacao');
+await esperar(() => el('empresa-localizacao-status').textContent.includes('Precisão estimada de 8 m'));
+assert.equal(el('empresa-localizacao').value, '-27.500000, -48.500000');
+input('empresa-ponto-raio', '100');
+await win.salvarDadosEmpresa();
+assert.equal(modalEmpresaFechado(), false);
+assert.match(el('empresa-localizacao-status').textContent, /habilitado no banco/);
+assert.equal(el('empresa-localizacao').value, '-27.500000, -48.500000');
+assert.equal(el('empresa-ponto-raio').value, '100');
+
+await db.exec(fs.readFileSync('banco/03_LOCALIZACAO_EMPRESA.sql', 'utf8'));
+await win.salvarDadosEmpresa();
+assert.equal(modalEmpresaFechado(), true);
+await abrir(users['admin@example.com']);
+await esperar(() => !el('btn-perfil-empresa-painel').classList.contains('oculto'));
+await win.carregarDadosEmpresa();
+abrirEmpresa();
+assert.equal(el('empresa-localizacao').value, '-27.5, -48.5');
+assert.equal(el('empresa-ponto-raio').value, '100');
+input('empresa-ponto-raio', '200');
+await win.salvarDadosEmpresa();
+assert.equal(modalEmpresaFechado(), true);
+await win.carregarDadosEmpresa();
+abrirEmpresa();
+assert.equal(el('empresa-ponto-raio').value, '200');
+win.fecharModalPerfilEmpresa();
+console.log('Localização da empresa: GPS, aviso antes da migração, persistência e edição de raio: PASS');
+
 nav('gestao');assert.equal(el('suiri-bloco-pagar').hidden,true);
 click('[data-atalho-suiri="pagar"]');assert.equal(el('suiri-bloco-pagar').hidden,false);assert.equal(el('comercial-suiri').hidden,true);
 click('[data-atalho-suiri="comercial"]');await esperar(()=>el('comercial-status').textContent==='');click('[data-comercial-tab="contatos"]');click('[data-suiri-acao="novo-contato"]');
@@ -62,7 +102,46 @@ const adminId=users['admin@example.com'].id;
 await db.query("insert into suiri_contatos(empresa_id,tipo,nome) select empresa_id,'cliente','Cliente de volume '||s from perfis cross join generate_series(1,1001)s where perfis.id=$1",[adminId]);
 await win.carregarComercialSuiri();assert.equal(Number(el('suiri-total-clientes').textContent),1002);console.log('commercial pagination beyond 1000 records: PASS');
 await abrir(users['staff@example.com']);assert.equal(el('suiri-nav').children.length,2);nav('admin');assert.ok(el('conteudo-admin').classList.contains('oculto'));console.log('staff 2 tabs / admin forbidden: PASS');
-click('#btn-ponto-entrada');await esperar(()=>!el('btn-ponto-saida').classList.contains('oculto'));click('#btn-ponto-saida');await esperar(()=>el('status-ponto').textContent.includes('Concluído'));console.log('clock in/out: PASS');
+const funcionarioGPS = users['staff@example.com'].id;
+let localPonto = {...coordenadasQA, latitude: -27.501};
+simularGPS(() => localPonto);
+const empresaGPS = (await como(db, users['admin@example.com'].id, 'select id from empresas')).rows[0].id;
+await como(db, users['admin@example.com'].id,
+    'update empresas set ponto_raio_m = 75 where id = $1', [empresaGPS]);
+click('#btn-ponto-entrada');
+await esperar(() => el('toast-container').textContent.includes('fora da área'));
+assert.equal((await db.query('select id from livro_ponto where perfil_id = $1', [funcionarioGPS])).rows.length, 0);
+localPonto = coordenadasQA;
+click('#btn-ponto-entrada');
+await esperar(() => !el('btn-ponto-saida').classList.contains('oculto'));
+localPonto = {...coordenadasQA, latitude: -27.49};
+el('toast-container').replaceChildren();
+click('#btn-ponto-saida');
+await esperar(() => el('toast-container').textContent.includes('fora da área'));
+await esperar(() => !el('btn-ponto-saida').disabled);
+assert.equal((await db.query('select horario_saida from livro_ponto where perfil_id = $1', [funcionarioGPS])).rows[0].horario_saida, null);
+localPonto = coordenadasQA;
+click('#btn-ponto-saida');
+await esperar(() => el('status-ponto').textContent.includes('Concluído'));
+const pontoGPS = (await db.query(
+    'select horario_saida, ponto_geolocalizacao from livro_ponto where perfil_id = $1', [funcionarioGPS])).rows[0];
+assert.ok(pontoGPS.horario_saida);
+assert.equal(pontoGPS.ponto_geolocalizacao, null);
+console.log('Ponto pela interface: raio atualizado, entrada e saída dentro e fora da área: PASS');
+
+await abrir(users['admin@example.com']);
+await win.carregarDadosEmpresa();
+abrirEmpresa();
+input('empresa-localizacao', '');
+input('empresa-ponto-raio', '');
+await win.salvarDadosEmpresa();
+assert.equal(modalEmpresaFechado(), true);
+await win.carregarDadosEmpresa();
+abrirEmpresa();
+assert.equal(el('empresa-localizacao').value, '');
+assert.equal(el('empresa-ponto-raio').value, '');
+win.fecharModalPerfilEmpresa();
+await abrir(users['staff@example.com']);
 const bad=await win.executarOuOffline('vale_insert',{valor:1},async()=>({error:{code:'42501',message:'Sem permissão'}}));assert.ok(bad.error);assert.equal(win.obterFilaOffline().length,0);console.log('server rejection is not offline success: PASS');
 const gesture=(target)=>{const start=new win.Event('touchstart',{bubbles:true});Object.defineProperty(start,'touches',{value:[{clientX:300,clientY:400}]});target.dispatchEvent(start);const end=new win.Event('touchend',{bubbles:true});Object.defineProperty(end,'changedTouches',{value:[{clientX:70,clientY:405}]});target.dispatchEvent(end);};
 gesture(el('secao-tarefas'));assert.ok(!el('conteudo-perfil').classList.contains('oculto'));console.log('swipe between permitted screens: PASS');

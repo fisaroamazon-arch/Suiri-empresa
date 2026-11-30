@@ -1685,6 +1685,13 @@ window.salvarDadosEmpresa = async function() {
     }
 
     if (resError) {
+        const esquemaPendente = ['PGRST204', '42703'].includes(resError.code)
+            && /ponto_(latitude|longitude|raio_m)/.test(resError.message);
+        if (esquemaPendente) {
+            const mensagem = 'O cadastro de localização ainda precisa ser habilitado no banco. As coordenadas e o raio digitados continuam aqui.';
+            document.getElementById('empresa-localizacao-status').textContent = mensagem;
+            return window.mostrarToast(mensagem, 'erro');
+        }
         window.mostrarToast("Erro ao salvar dados: " + resError.message, "erro");
     } else {
         window.mostrarToast("Dados da empresa salvos com sucesso!");
