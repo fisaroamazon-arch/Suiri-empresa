@@ -22,6 +22,15 @@
 </head>
 <body>
     <dialog id="config-visual" aria-labelledby="config-visual-titulo"><div class="suiri-dialog-cabecalho"><h2 id="config-visual-titulo">Configurações</h2><button type="button" id="fechar-aparencia-login" aria-label="Fechar configurações">×</button></div><label class="opcao-tema" for="tema-interface"><span>Tema</span><select id="tema-interface"><option value="sistema">Automático</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label><p class="suiri-dialog-dica">A aparência acompanha sua escolha em todas as telas.</p></dialog>
+    <dialog id="confirmar-operacao-suiri" aria-labelledby="confirmar-operacao-titulo">
+        <h2 id="confirmar-operacao-titulo"></h2>
+        <p id="confirmar-operacao-detalhe"></p>
+        <ul id="confirmar-operacao-itens"></ul>
+        <div class="suiri-confirmacao-acoes">
+            <button type="button" class="btn-secundario" data-operacao-cancelar autofocus>Cancelar</button>
+            <button type="button" class="btn-principal" data-operacao-confirmar></button>
+        </div>
+    </dialog>
     <div id="toast-container"></div>
     <div id="backdrop-menu-global"></div>
 
@@ -886,6 +895,7 @@
                 <p id="status-ponto" class="status-texto">Verificando turno...</p>
                 <p id="ponto-localizacao-indicacao" class="oculto"></p>
                 <button id="btn-ponto-entrada" class="btn-sucesso oculto">Iniciar Expediente</button>
+                <button type="button" id="btn-ponto-descanso" class="btn-secundario oculto">Iniciar momento de descanso</button>
                 <button id="btn-ponto-saida" class="btn-erro oculto">Encerrar Expediente</button>
             </section>
 

@@ -397,3 +397,34 @@ assert.equal((await alterarRecompensas(admin, 'recompensas', 0)).data.code, '400
 assert.equal((await alterarRecompensas(admin, 'recompensas', 1)).data.configuracao.centavos_por_100, 800);
 assert.equal((await ranking(admin)).xp_acumulado, depoisXp.xp_acumulado);
 console.log('Supabase local: configuração de recompensas, isolamento e modo só ranking passaram.');
+
+const migracaoDescanso = ler('../banco/20_MOMENTOS_DE_DESCANSO.sql');
+sql(migracaoDescanso);
+sql(migracaoDescanso);
+const turnoDescanso = '055ef0eb-b725-454f-924e-f81011145bdd';
+sql(`
+    insert into public.livro_ponto (id, perfil_id, empresa_id, data_registro, horario_entrada, status_turno)
+    select '${turnoDescanso}', id, empresa_id, current_date, now() - interval '1 hour', 'presente'
+    from public.perfis where nome = 'Membro B'
+`);
+const descanso = (token, iniciar, quantidade) => rpc('suiri_registrar_descanso_v1', token, {
+    p_turno: turnoDescanso, p_iniciar: iniciar, p_quantidade: quantidade
+});
+assert.ok(!(await aguardarCatalogo(() => descanso(ANON_KEY, true, 0))).ok);
+assert.equal((await aguardarCatalogo(() => descanso(admin, true, 0))).data.code, '22023');
+assert.equal((await descanso(novo, true, 0)).data[0].fim, null);
+assert.equal((await descanso(novo, true, 0)).data.code, '40001');
+assert.ok((await descanso(novo, false, 1)).data[0].fim);
+assert.equal((await descanso(novo, true, 1)).data[1].fim, null);
+const testarEncerrar = await fetch(API_URL + '/rest/v1/livro_ponto?id=eq.' + turnoDescanso, {
+    method: 'PATCH',
+    headers: {apikey: ANON_KEY, Authorization: 'Bearer ' + novo, 'Content-Type': 'application/json', Prefer: 'return=representation'},
+    body: JSON.stringify({horario_saida: new Date().toISOString(), status_turno: 'presente'})
+});
+const registrosDescanso = await testarEncerrar.json();
+assert.ok(testarEncerrar.ok, JSON.stringify(registrosDescanso));
+const ultimoDescanso = registrosDescanso[0].suiri_descansos[1];
+assert.equal(Date.parse(ultimoDescanso.fim), Math.max(
+    Date.parse(registrosDescanso[0].horario_saida), Date.parse(ultimoDescanso.inicio)));
+assert.equal((await descanso(novo, false, 2)).data.code, '22023');
+console.log('Supabase local: descanso isolado, horários do servidor, reenvio e fechamento do turno passaram.');

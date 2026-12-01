@@ -175,6 +175,13 @@ button {font-weight:600;}
 .opcao-tema {font-size:13px;}
 .suiri-dialog-dica {font-size:11px;line-height:1.6;color:var(--texto-suave);margin:16px 0 0;}
 .suiri-dialog-fallback[open] {position:fixed;z-index:999999;inset:20% 0 auto;}
+#confirmar-operacao-suiri { width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 20px; border: var(--vidro-borda); border-radius: 18px; background: var(--vidro-bg); color: var(--cor-texto); }
+#confirmar-operacao-suiri::backdrop { background: rgba(15, 23, 42, .58); }
+#confirmar-operacao-suiri h2 { font-size: 18px; margin: 0 0 10px; }
+#confirmar-operacao-suiri ul { padding-inline-start: 20px; margin-block: 10px; }
+#confirmar-operacao-suiri li { padding-block: 4px; overflow-wrap: anywhere; }
+.suiri-confirmacao-acoes { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; margin-top: 16px; }
+.suiri-confirmacao-acoes button { margin: 0; width: auto; min-height: 44px; }
 html[data-tema="escuro"] .painel-unificado-bloco {background:linear-gradient(155deg,var(--vidro-bg) 55%,var(--nevoa))!important;border-color:var(--line)!important;}
 html[data-tema="escuro"] .dropdown-admin {background:var(--vidro-bg)!important;border:1px solid var(--line)!important;}
 html[data-tema="escuro"] .dropdown-item {color:var(--cor-texto)!important;}

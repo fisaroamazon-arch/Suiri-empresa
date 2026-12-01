@@ -74,6 +74,41 @@ async function obterLocalizacaoPonto() {
     return {ponto_geolocalizacao: posicao};
 }
 
+function confirmarOperacaoSuiri(titulo, acao, detalhe = '', itens = []) {
+    const dialogo = document.getElementById('confirmar-operacao-suiri');
+    if (dialogo.open) return Promise.resolve(false);
+    if (typeof dialogo.showModal !== 'function') {
+        return Promise.resolve(window.confirm([titulo, detalhe, ...itens].filter(Boolean).join('\n')));
+    }
+
+    dialogo.querySelector('h2').textContent = titulo;
+    const descricao = dialogo.querySelector('p');
+    descricao.hidden = !detalhe;
+    descricao.textContent = detalhe;
+    const lista = dialogo.querySelector('ul');
+    lista.replaceChildren(...itens.map(texto => {
+        const item = document.createElement('li');
+        item.textContent = texto;
+        return item;
+    }));
+    lista.hidden = !itens.length;
+    const confirmar = dialogo.querySelector('[data-operacao-confirmar]');
+    const cancelar = dialogo.querySelector('[data-operacao-cancelar]');
+    confirmar.textContent = acao;
+    return new Promise(resolve => {
+        let aceitou = false;
+        confirmar.onclick = () => { aceitou = true; dialogo.close(); };
+        cancelar.onclick = () => dialogo.close();
+        dialogo.addEventListener('close', () => resolve(aceitou), {once: true});
+        dialogo.showModal();
+    });
+}
+
+function descansoAberto(turno) {
+    const ultimo = turno?.suiri_descansos?.at(-1);
+    return ultimo?.inicio && !ultimo.fim ? ultimo : null;
+}
+
 window.carregarStatusPonto = async function() {
     const uid = usuarioAtual?.id;
     const empresa = empresaAtualId;
@@ -82,6 +117,14 @@ window.carregarStatusPonto = async function() {
     const { data: dadosServidor, error: erroPonto } = await cliente.from('livro_ponto').select('*').eq('perfil_id', uid).eq('data_registro', hoje).order('criado_em', { ascending: false }).limit(1);
     if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
     let data = dadosServidor;
+    if (!erroPonto && !data?.length && navigator.onLine) {
+        const ontem = window.dataInstanteLocal(new Date(Date.now() - 86400000));
+        const {data: turnoAnterior} = await cliente.from('livro_ponto').select('*').eq('perfil_id', uid)
+            .eq('data_registro', ontem).eq('status_turno', 'presente').is('horario_saida', null)
+            .order('criado_em', {ascending: false}).limit(1);
+        if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
+        if (turnoAnterior?.[0]?.horario_entrada) data = turnoAnterior;
+    }
     const filaPonto=window.obterFilaOffline();
     const entradaPendente=filaPonto.filter(i=>i.tipo==='ponto' && i.payload.data_registro===hoje).at(-1)?.payload;
     if(entradaPendente){
@@ -92,11 +135,13 @@ window.carregarStatusPonto = async function() {
 
     const btnPontoEntrada = document.getElementById('btn-ponto-entrada');
     const btnPontoSaida = document.getElementById('btn-ponto-saida');
+    const btnDescanso = document.getElementById('btn-ponto-descanso');
     const statusPonto = document.getElementById('status-ponto');
     if(!btnPontoEntrada || !btnPontoSaida || !statusPonto) return;
 
     btnPontoEntrada.classList.add('oculto');
     btnPontoSaida.classList.add('oculto');
+    btnDescanso.classList.add('oculto');
 
     const diaSemanaHoje = String(new Date().getDay());
     const ehFixo = (perfilAtual?.tipo_contrato || 'fixo') === 'fixo';
@@ -126,6 +171,16 @@ window.carregarStatusPonto = async function() {
                 const horaEntrada = new Date(registroPontoAtual.horario_entrada).toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
                 statusPonto.innerHTML = `Em operação desde as <strong style="color:var(--cor-primaria);">${horaEntrada}</strong>`;
                 btnPontoSaida.classList.remove('oculto');
+                if (registroPontoAtual.id && registroPontoAtual.horario_entrada && registroPontoAtual.status_turno === 'presente'
+                    && Array.isArray(registroPontoAtual.suiri_descansos)) {
+                    const descanso = descansoAberto(registroPontoAtual);
+                    btnDescanso.textContent = descanso ? 'Finalizar momento de descanso' : 'Iniciar momento de descanso';
+                    btnDescanso.classList.remove('oculto');
+                    if (descanso) {
+                        const hora = new Date(descanso.inicio).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'});
+                        statusPonto.textContent = `Em descanso desde as ${hora}.`;
+                    }
+                }
             } else {
                 statusPonto.innerHTML = `Expediente Concluído.`;
             }
@@ -147,13 +202,20 @@ window.carregarStatusPonto = async function() {
 };
 
 async function registrarPonto(evento, saida) {
+    const botao = evento.currentTarget;
     const uid = usuarioAtual?.id;
     const empresa = empresaAtualId;
     const registro = registroPontoAtual;
     if (!uid || !empresa || (saida && (registro?.perfil_id !== uid
         || String(registro.empresa_id) !== String(empresa)))) return;
 
-    await suiriExecutar(evento.currentTarget, async () => {
+    if (!await confirmarOperacaoSuiri(
+        saida ? 'Tem certeza que quer sair do turno?' : 'Tem certeza que quer entrar no turno?',
+        saida ? 'Sair do turno' : 'Entrar no turno',
+        saida && descansoAberto(registro) ? 'O momento de descanso também será encerrado.' : ''
+    )) return;
+    if (usuarioAtual?.id !== uid || empresaAtualId !== empresa || registroPontoAtual?.id !== registro?.id) return;
+    await suiriExecutar(botao, async () => {
         if (navigator.onLine) await window.carregarDadosEmpresa();
         if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
         const localizacao = await obterLocalizacaoPonto();
@@ -198,6 +260,35 @@ async function registrarPonto(evento, saida) {
 
 document.getElementById('btn-ponto-entrada')?.addEventListener('click', evento => registrarPonto(evento, false));
 document.getElementById('btn-ponto-saida')?.addEventListener('click', evento => registrarPonto(evento, true));
+
+document.getElementById('btn-ponto-descanso')?.addEventListener('click', async evento => {
+    const botao = evento.currentTarget;
+    const uid = usuarioAtual?.id;
+    const empresa = empresaAtualId;
+    const turno = registroPontoAtual;
+    if (!uid || !turno?.id || turno.perfil_id !== uid || String(turno.empresa_id) !== String(empresa)
+        || turno.horario_saida || !Array.isArray(turno.suiri_descansos)) return;
+
+    const iniciar = !descansoAberto(turno);
+    const acao = iniciar ? 'Iniciar descanso' : 'Finalizar descanso';
+    if (!await confirmarOperacaoSuiri(iniciar
+        ? 'Tem certeza que quer iniciar o momento de descanso?'
+        : 'Tem certeza que quer finalizar o momento de descanso?', acao)) return;
+
+    if (usuarioAtual?.id !== uid || empresaAtualId !== empresa || registroPontoAtual?.id !== turno.id) return;
+    await suiriExecutar(botao, async () => {
+        if (!navigator.onLine) throw new Error('Conecte-se à internet para registrar o momento de descanso.');
+        const {error} = await cliente.rpc('suiri_registrar_descanso_v1', {
+            p_turno: turno.id, p_iniciar: iniciar, p_quantidade: turno.suiri_descansos.length
+        });
+        if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
+        if (error?.code === '40001') await window.carregarStatusPonto();
+        if (error) throw error;
+        await window.carregarStatusPonto();
+        window.mostrarToast(iniciar ? 'Momento de descanso iniciado.' : 'Momento de descanso finalizado.');
+        if (typeof window.carregarPainelAoVivo === 'function') window.carregarPainelAoVivo();
+    });
+});
 
 // ------------------ GESTÃO DE PRESENÇA NA INSPEÇÃO ------------------
 window.lancarGestaoPresencaInspecao = async function() {
@@ -560,6 +651,10 @@ async function atualizarStatusTarefa(id, payloadUpdate, msgToast, tipoSom = 'ini
 }
 
 window.verificarPontoParaOperar = function() {
+    if (descansoAberto(registroPontoAtual) && !registroPontoAtual.horario_saida) {
+        window.mostrarToast('Finalize o momento de descanso antes de trabalhar nas tarefas.', 'erro');
+        return false;
+    }
     if (perfilAtual?.is_admin) return true;
 
     if (!registroPontoAtual || registroPontoAtual.horario_saida || (registroPontoAtual.status_turno !== 'presente' && registroPontoAtual.status_turno !== 'diaria_aprovada')) {
@@ -573,8 +668,25 @@ function checklistDaTarefa(id) {
     return document.getElementById(`card-tarefa-${id}`)?.querySelector('.missao-detalhes');
 }
 
+function confirmarTarefa(tarefa, finalizar) {
+    const itens = (tarefa.subitens || []).map(item => {
+        const opcional = itemObrigatorio(tarefa, item) ? '' : ' · Opcional';
+        const status = finalizar ? (item.concluido ? ' · Concluído' : ' · Pendente') : '';
+        return item.texto + opcional + status;
+    });
+    return confirmarOperacaoSuiri(
+        finalizar ? 'Tem certeza que quer finalizar esta tarefa?' : 'Tem certeza que quer iniciar esta tarefa?',
+        finalizar ? 'Finalizar tarefa' : 'Iniciar tarefa', tarefa.titulo, itens
+    );
+}
+
 window.iniciarTarefa = async (id, botao) => {
     if (botao?.disabled || !window.verificarPontoParaOperar()) return;
+    const uid = usuarioAtual?.id;
+    const empresa = empresaAtualId;
+    const tarefa = cacheTarefas.find(item => item.id === id);
+    if (!tarefa || !await confirmarTarefa(tarefa, false)) return;
+    if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
     if (botao) botao.disabled = true;
     try {
         const assumida = await atualizarStatusTarefa(id,
@@ -619,6 +731,8 @@ window.entrarComoAjudante = async function(id) {
 };
 
 window.concluirTarefa = async function(id) {
+    const uid = usuarioAtual?.id;
+    const empresa = empresaAtualId;
     const tarefa = cacheTarefas.find(t => t.id === id);
     if (!tarefa) return;
 
@@ -632,7 +746,8 @@ window.concluirTarefa = async function(id) {
         return window.mostrarToast(`Apenas ${nomeDono} pode finalizar esta tarefa.`, "erro");
     }
 
-    if (!confirm('Finalizar esta tarefa?')) return;
+    if (!await confirmarTarefa(tarefa, true)) return;
+    if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
 
     if (tarefa.autonoma === true && !perfilAtual?.is_admin) {
         const agora = new Date().toISOString();
@@ -1550,7 +1665,9 @@ window.carregarPainelAoVivo = async function() {
 
             let textoAcao = textoPadraoSemTarefa;
 
-            if (tarefaEmAndamento) {
+            if (descansoAberto(regPonto)) {
+                textoAcao = '<strong>Em descanso</strong>';
+            } else if (tarefaEmAndamento) {
                 classeCard += ' colab-card-realizando';
                 const horaIni = tarefaEmAndamento.hora_inicio ? new Date(tarefaEmAndamento.hora_inicio).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}) : '';
                 const souIniciador = tarefaEmAndamento.assumido_por === f.id;
