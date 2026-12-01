@@ -1,7 +1,7 @@
 -- Consulta o último registro confirmado por tarefa, respeitando o RLS existente.
 begin;
 
-create index if not exists suiri_historico_tarefa_empresa_data
+create index if not exists suiri_historico_empresa_tarefa_data
     on public.suiri_historico_tarefas (empresa_id, tarefa_id, concluida_em desc);
 
 create or replace function public.suiri_ultima_realizacao_tarefas_v1()
