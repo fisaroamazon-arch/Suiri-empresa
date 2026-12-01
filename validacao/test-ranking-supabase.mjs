@@ -173,13 +173,28 @@ sql(migracaoDependencias);
 assert.equal((await modulos(admin)).find(item => item.modulo === 'ranking').habilitado, true);
 console.log('Supabase local: dependências de módulos, isolamento, concorrência e proteção contra ciclos passaram.');
 
+async function aguardarCatalogo(consultar) {
+    let resposta = await consultar();
+    // As migrações são testadas com a Data API já em execução.
+    const cachePendente = new Set(['PGRST202', 'PGRST205']);
+    for (let tentativa = 0; cachePendente.has(resposta.data?.code) && tentativa < 16; tentativa++) {
+        await new Promise(resolve => setTimeout(resolve, 500));
+        resposta = await consultar();
+    }
+    return resposta;
+}
+
 sql(ler('../banco/13_MODELOS_E_SETORES_EMPRESA.sql'));
+sql("notify pgrst, 'reload schema'");
 const adminMercado = await criarMembro('Admin Mercado', 'admin-mercado@example.com', '11222333000181', 'mercado');
-const catalogo = await fetch(API_URL + '/rest/v1/suiri_modelos_segmento?select=codigo', {
-    headers: {apikey: ANON_KEY, Authorization: 'Bearer ' + ANON_KEY}
+const catalogo = await aguardarCatalogo(async () => {
+    const resposta = await fetch(API_URL + '/rest/v1/suiri_modelos_segmento?select=codigo', {
+        headers: {apikey: ANON_KEY, Authorization: 'Bearer ' + ANON_KEY}
+    });
+    return {ok: resposta.ok, status: resposta.status, data: await resposta.json()};
 });
-assert.ok(catalogo.ok);
-assert.equal((await catalogo.json()).length, 10);
+assert.ok(catalogo.ok, `Catálogo de segmentos: HTTP ${catalogo.status} ${catalogo.data?.code || ''}`);
+assert.equal(catalogo.data.length, 10);
 
 const setores = async token => {
     const resposta = await rpc('suiri_setores_empresa_v1', token);
@@ -203,6 +218,7 @@ assert.equal((await setores(adminMercado)).modelo, 'mercado');
 console.log('Supabase local: CNAE selecionável, cadastros, catálogo e setores por empresa passaram.');
 
 sql(ler('../banco/14_ULTIMA_REALIZACAO_TAREFAS.sql'));
+sql("notify pgrst, 'reload schema'");
 sql(`
     begin;
     set local suiri.interno = 'sim';
@@ -217,12 +233,8 @@ sql(`
 `);
 const tarefaMissao = '1f106d26-dc24-40a3-914c-a63594f8e06b';
 const ultimasRealizacoes = token => rpc('suiri_ultima_realizacao_tarefas_v1', token);
-let ultimaMissao = await ultimasRealizacoes(admin);
-for (let tentativa = 0; ultimaMissao.data?.code === 'PGRST202' && tentativa < 10; tentativa++) {
-    await new Promise(resolve => setTimeout(resolve, 400));
-    ultimaMissao = await ultimasRealizacoes(admin);
-}
-assert.ok(ultimaMissao.ok);
+const ultimaMissao = await aguardarCatalogo(() => ultimasRealizacoes(admin));
+assert.ok(ultimaMissao.ok, `Última realização: HTTP ${ultimaMissao.status} ${ultimaMissao.data?.code || ''}`);
 assert.equal(Date.parse(ultimaMissao.data[tarefaMissao].concluida_em), Date.parse('2024-01-14T12:40:00Z'));
 assert.deepEqual((await ultimasRealizacoes(externo)).data, {});
 assert.deepEqual((await ultimasRealizacoes(membro)).data, {});
