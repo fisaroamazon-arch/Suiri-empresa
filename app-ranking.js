@@ -14,6 +14,7 @@
     let sessao = null;
     let habilitado = null;
     let salvando = false;
+    let dependencias = [];
 
     function sessaoAtual() {
         return usuarioAtual?.id && empresaAtualId != null ? usuarioAtual.id + ':' + empresaAtualId : null;
@@ -36,6 +37,7 @@
     function limparSessao() {
         sessao = null;
         alteracao++;
+        dependencias = [];
         salvando = false;
         mostrarRanking(false);
         habilitado = null;
@@ -45,7 +47,14 @@
     }
 
     function textoConfiguracao() {
-        return habilitado ? 'Visível para a equipe.' : 'Oculto para a equipe. A pontuação continua sendo registrada.';
+        const indisponiveis = dependencias.filter(item => !item.habilitado).map(item => item.nome);
+        if (indisponiveis.length) return 'Para exibir o ranking, ative: ' + indisponiveis.join(', ') + '.';
+        const texto = habilitado ? 'Visível para a equipe.' : 'Oculto para a equipe. A pontuação continua sendo registrada.';
+        return dependencias.length ? texto + ' Depende de ' + dependencias.map(item => item.nome).join(', ') + '.' : texto;
+    }
+
+    function configuracaoAusente(error, nomeRpc) {
+        return error?.code === 'PGRST202' || (error?.code === '42883' && error.message?.includes(nomeRpc));
     }
 
     window.suiriAtualizarRanking = async function() {
@@ -62,17 +71,23 @@
         estado.textContent = 'Consultando configuração…';
 
         try {
-            const { data, error } = await cliente.rpc('suiri_modulos_v1');
+            let resposta = await cliente.rpc('suiri_modulos_v2');
             if (chamada !== alteracao || chave !== sessaoAtual()) return;
-            if (error?.code === 'PGRST202' || error?.code === '42883') {
+            if (configuracaoAusente(resposta.error, 'suiri_modulos_v2')) {
+                resposta = await cliente.rpc('suiri_modulos_v1');
+                if (chamada !== alteracao || chave !== sessaoAtual()) return;
+            }
+            const { data, error } = resposta;
+            if (configuracaoAusente(error, 'suiri_modulos_v1')) {
                 mostrarRanking(true);
                 ajustes.hidden = true;
                 return;
             }
-            const valor = Array.isArray(data) ? data.find(item => item.modulo === 'ranking')?.habilitado : null;
-            if (error || typeof valor !== 'boolean') throw error || new Error('Configuração indisponível');
-            mostrarRanking(valor);
-            controle.disabled = !perfilAtual?.is_admin;
+            const ranking = Array.isArray(data) ? data.find(item => item.modulo === 'ranking') : null;
+            if (error || typeof ranking?.habilitado !== 'boolean') throw error || new Error('Configuração indisponível');
+            dependencias = Array.isArray(ranking.dependencias) ? ranking.dependencias : [];
+            mostrarRanking(ranking.habilitado);
+            controle.disabled = !perfilAtual?.is_admin || dependencias.some(item => !item.habilitado);
             estado.textContent = textoConfiguracao();
         } catch {
             if (chamada === alteracao && chave === sessaoAtual()) {
@@ -105,7 +120,7 @@
         } finally {
             if (chamada === alteracao) {
                 salvando = false;
-                if (chave === sessaoAtual()) controle.disabled = !perfilAtual?.is_admin;
+                if (chave === sessaoAtual()) controle.disabled = !perfilAtual?.is_admin || dependencias.some(item => !item.habilitado);
             }
         }
     });
