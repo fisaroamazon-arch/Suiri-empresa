@@ -437,6 +437,10 @@ html[data-tema="escuro"] .tag-setor {background:var(--accent-soft)!important;col
 .suiri-ranking summary svg { vertical-align: middle; margin-inline-end: 6px; color: var(--cor-primaria); }
 .suiri-ranking p { color: var(--texto-suave); margin: 0 0 10px; }
 .suiri-ranking h4 { margin: 12px 0 5px; }
+.suiri-recompensa { padding-block: 12px; border-block-start: 1px solid var(--line); }
+.suiri-recompensa > summary { cursor: pointer; padding-block: 6px; }
+.suiri-recompensa[open] > summary { margin-block-end: 8px; }
+[data-regras], [data-premiacao] { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
 .suiri-progresso-xp { padding-block-end: 12px; border-block-end: 1px solid var(--line); }
 .suiri-progresso-xp-cabecalho { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-block-end: 4px; }
 .suiri-progresso-xp-cabecalho h4 { margin: 0; }

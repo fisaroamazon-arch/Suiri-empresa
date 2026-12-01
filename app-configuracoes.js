@@ -72,6 +72,10 @@
     agrupar('categorias', 'Categorias e catálogo', [el('suiri-categorias-ajustes'), catalogo]);
     const ferramentas = agrupar('ferramentas', 'Ferramentas da empresa', [el('suiri-ranking-ajustes')]);
     ferramentas.setAttribute('data-suiri-admin', '');
+    const recompensas = window.suiriCriarEditorRecompensas();
+    const gamificacao = agrupar('gamificacao', 'Gamificação e recompensas', [recompensas.editor]);
+    gamificacao.setAttribute('data-suiri-admin', '');
+    gamificacao.addEventListener('toggle', () => { if (gamificacao.open) recompensas.abrir(); });
     agrupar('aparencia', 'Aparência e navegação', [el('suiri-tema').closest('.suiri-ajuste'),
         el('suiri-gestos').closest('.suiri-ajuste'), el('suiri-ajustes-navegacao')]);
     const notificacoes = pagina.querySelector('.suiri-alertas-ajustes');
@@ -110,6 +114,8 @@
     let salvando = false;
     function atualizar() {
         equipe.hidden = !podeEditarEquipe();
+        recompensas.atualizarSessao();
+        if (gamificacao.open) recompensas.abrir();
         const empresa = empresaDaSessao();
         if (!empresa || formulario.dataset.empresa !== String(empresa.id) || formulario.dataset.usuario !== usuarioAtual?.id ||
             (!formulario.dataset.disponivel && Object.hasOwn(empresa, 'suiri_historico_inicio'))) {

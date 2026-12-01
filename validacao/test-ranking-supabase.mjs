@@ -372,3 +372,27 @@ assert.equal((await ranking(admin)).xp_acumulado, undefined);
 assert.equal((await configurar(admin, true)).data, true);
 assert.equal((await ranking(admin)).xp_acumulado, depoisXp.xp_acumulado);
 console.log('Supabase local: XP acumulado isolado e ranking mensal preservado.');
+
+sql(ler('../banco/19_CONFIGURACAO_RECOMPENSAS.sql'));
+const lerRecompensas = token => rpc('suiri_recompensas_v1', token);
+const alterarRecompensas = (token, modo, versao) => rpc('suiri_salvar_recompensas_v1', token, {
+    p_versao: versao,
+    p_configuracao: {
+        modo, dinheiro: 'folha', centavos_por_100: 800,
+        catalogo: [{nome: 'Vale de consumo', tipo: 'consumo', pontos: 400}]
+    }
+});
+const regrasIniciais = await aguardarCatalogo(() => lerRecompensas(admin));
+assert.ok(regrasIniciais.ok);
+assert.equal(regrasIniciais.data.versao, 0);
+assert.equal((await lerRecompensas(novo)).data, null);
+assert.ok(!(await lerRecompensas(ANON_KEY)).ok);
+assert.equal((await alterarRecompensas(novo, 'ranking', 0)).status, 403);
+assert.equal((await alterarRecompensas(admin, 'ranking', 0)).data.versao, 1);
+assert.equal((await ranking(admin)).xp_acumulado, undefined);
+assert.deepEqual((await ranking(admin)).participantes, depoisXp.participantes);
+assert.equal((await lerRecompensas(externo)).data.versao, 0);
+assert.equal((await alterarRecompensas(admin, 'recompensas', 0)).data.code, '40001');
+assert.equal((await alterarRecompensas(admin, 'recompensas', 1)).data.configuracao.centavos_por_100, 800);
+assert.equal((await ranking(admin)).xp_acumulado, depoisXp.xp_acumulado);
+console.log('Supabase local: configuração de recompensas, isolamento e modo só ranking passaram.');
