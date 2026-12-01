@@ -34,3 +34,11 @@ O SQL `banco/08_PROTECAO_RPC_LEGADAS.sql` prepara a retirada do acesso direto a 
 A próxima rodada deve conferir o baseline de produção e validar em um projeto separado as migrações 03–07 e a 08. O APK publicado e o banco atual têm níveis de esquema diferentes. O ponto por GPS, o ranking, as categorias e o cron precisam do esquema correspondente. O teste real de recuperação de senha no WebView depende também do fluxo de redirecionamento configurado para o ambiente.
 
 A publicação posterior deve usar o pacote gerado e verificado, com o APK produzido a partir da mesma pasta. Antes dela, ficam pendentes o ensaio de restauração e o fluxo multiempresa com convites, associações, papéis e a matriz de permissões da fase 2.
+
+## Nova assinatura Android
+
+A prévia `4.4.3-previa` usa o identificador `br.com.suiri.empresaprevia` e pode ser instalada ao lado da 4.4.2. Ela usa a configuração do Supabase atual. Use a conta habitual e sincronize lançamentos pendentes no aplicativo antigo antes de removê-lo. A sessão e a fila local pertencem à instalação que as criou.
+
+O GitHub Actions entrega o APK de prévia no artefato **Suiri_Empresa_4.4.3_Previa**. A chave de prévia é temporária e descartada no runner. Para reinstalar outra prévia com o mesmo identificador e outra assinatura, remova apenas a prévia anterior.
+
+O primeiro APK com a nova assinatura definitiva usa o canal `oficial`, com o identificador `br.com.suiri.empresa`. Para assinar esse canal, gere um PKCS#12 sob controle do mantenedor e guarde uma cópia em local seguro. O build exige o arquivo e a senha em `SUIRI_TEST_KEYSTORE` e `SUIRI_KEYSTORE_PASSWORD`. Defina `SUIRI_SIGNING_ALIAS` se o alias não for `suiri-teste`. Nas próximas atualizações, informe o APK oficial anterior em `SUIRI_PREVIOUS_APK` para conferir o pacote, a assinatura e o código da versão. A assinatura definitiva e o deploy seguem separados do CI de prévia.

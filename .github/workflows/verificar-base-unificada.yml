@@ -67,3 +67,35 @@ jobs:
             exit 1
           fi
           printf '%s\n' "$erro" | grep -F 'O certificado de assinatura difere do APK publicado.'
+      - name: Gerar APK de prévia instalável em paralelo
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/fase-2-base-unificada'
+        env:
+          SUIRI_TEST_KEYSTORE: ${{ runner.temp }}/suiri-previa.jks
+          SUIRI_ANDROID_CHANNEL: previa
+        run: |
+          umask 077
+          export SUIRI_KEYSTORE_PASSWORD="$(openssl rand -hex 32)"
+          export SUIRI_KEY_PASSWORD="$SUIRI_KEYSTORE_PASSWORD"
+          echo "::add-mask::$SUIRI_KEYSTORE_PASSWORD"
+          trap 'rm -f "$SUIRI_TEST_KEYSTORE"' EXIT
+          keytool -genkeypair -keystore "$SUIRI_TEST_KEYSTORE" -storetype PKCS12 \
+            -storepass:env SUIRI_KEYSTORE_PASSWORD -alias suiri-teste -keyalg RSA -keysize 2048 \
+            -validity 3650 -dname 'CN=Suiri Empresa Previa'
+          python3 android/preparar-assets.py . "${RUNNER_TEMP}/suiri-web-previa" \
+            --ambiente producao --revisao "${GITHUB_SHA:0:12}"
+          mkdir -p "${RUNNER_TEMP}/suiri-previa"
+          apk="${RUNNER_TEMP}/suiri-previa/Suiri_Empresa_4.4.3_Previa.apk"
+          bash android/build-test.sh "${RUNNER_TEMP}/suiri-web-previa" "$apk"
+          python3 android/package-web.py "${RUNNER_TEMP}/suiri-web-previa" \
+            "$apk" "${RUNNER_TEMP}/Suiri_Empresa_4.4.3_Web_e_APK_Previa.zip"
+          "$ANDROID_SDK_ROOT/build-tools/35.0.0/aapt2" dump badging "$apk" > "${RUNNER_TEMP}/suiri-previa-badging"
+          grep -F "package: name='br.com.suiri.empresaprevia'" "${RUNNER_TEMP}/suiri-previa-badging"
+          grep -F "versionName='4.4.3-previa'" "${RUNNER_TEMP}/suiri-previa-badging"
+          grep -F "application-label:'Suíri Empresa — Prévia'" "${RUNNER_TEMP}/suiri-previa-badging"
+      - name: Disponibilizar o APK de prévia
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/fase-2-base-unificada'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Suiri_Empresa_4.4.3_Previa
+          path: ${{ runner.temp }}/suiri-previa/Suiri_Empresa_4.4.3_Previa.apk
+          if-no-files-found: error

@@ -10,14 +10,27 @@ if [[ ! -f "$manifesto" ]]; then
   exit 1
 fi
 ambiente=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["ambiente"])' "$manifesto")
-case "$ambiente" in
-  producao) pacote=br.com.suiri.empresateste ;;
-  homologacao|verificacao) pacote=br.com.suiri.empresahomologacao ;;
-  *) printf '%s\n' 'Ambiente inválido no manifesto web.' >&2; exit 1 ;;
+canal=${SUIRI_ANDROID_CHANNEL:-legado}
+rotulo_manifesto='Suíri Empresa — Teste'
+rotulo="$rotulo_manifesto"
+case "$ambiente:$canal" in
+  producao:legado) pacote=br.com.suiri.empresateste ;;
+  producao:previa)
+    pacote=br.com.suiri.empresaprevia
+    rotulo='Suíri Empresa — Prévia'
+    ;;
+  producao:oficial)
+    pacote=br.com.suiri.empresa
+    rotulo='Suíri Empresa'
+    ;;
+  homologacao:legado|verificacao:legado) pacote=br.com.suiri.empresahomologacao ;;
+  *) printf '%s\n' 'Ambiente ou canal Android inválido.' >&2; exit 1 ;;
 esac
 versao_nome=${SUIRI_VERSION_NAME:-4.4.3}
 if [[ "$ambiente" != producao ]]; then
   versao_nome="$versao_nome-$ambiente"
+elif [[ "$canal" == previa ]]; then
+  versao_nome="$versao_nome-previa"
 fi
 sdk=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}
 if [[ ! -d "$sdk" ]]; then
@@ -32,9 +45,11 @@ mkdir -p "$temp/assets/public" "$temp/res" "$temp/java" "$temp/classes" "$temp/d
 
 cp -r "$web/." "$temp/assets/public/"
 cp -r "$android/res/." "$temp/res/"
+sed "s/android:label=\"$rotulo_manifesto\"/android:label=\"$rotulo\"/" \
+  "$android/AndroidManifest.xml" > "$temp/AndroidManifest.xml"
 
 "$tools/aapt2" compile --dir "$temp/res" -o "$temp/res.zip"
-"$tools/aapt2" link -I "$platform" --manifest "$android/AndroidManifest.xml" \
+"$tools/aapt2" link -I "$platform" --manifest "$temp/AndroidManifest.xml" \
   --min-sdk-version 24 --target-sdk-version 35 \
   --version-code "${SUIRI_VERSION_CODE:-44300}" --version-name "$versao_nome" \
   --rename-manifest-package "$pacote" --java "$temp/java" \
@@ -75,10 +90,11 @@ fi
 "$tools/apksigner" sign --ks "$keystore" --ks-key-alias "$alias_chave" \
   --ks-pass env:SUIRI_KEYSTORE_PASSWORD --key-pass env:SUIRI_KEY_PASSWORD \
   --out "$temp/signed.apk" "$temp/aligned.apk"
-if [[ "$ambiente" == producao ]]; then
+"$tools/apksigner" verify --verbose "$temp/signed.apk"
+if [[ "$ambiente:$canal" == producao:legado ]]; then
   bash "$android/verificar-atualizacao.sh" "$android/../downloads/Suiri-Empresa.apk" "$temp/signed.apk"
-else
-  "$tools/apksigner" verify --verbose "$temp/signed.apk"
+elif [[ "$ambiente:$canal" == producao:oficial && -n ${SUIRI_PREVIOUS_APK:-} ]]; then
+  bash "$android/verificar-atualizacao.sh" "$SUIRI_PREVIOUS_APK" "$temp/signed.apk"
 fi
 mkdir -p "$(dirname "$output")"
 mv "$temp/signed.apk" "$output"
