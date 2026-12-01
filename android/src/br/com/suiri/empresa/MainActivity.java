@@ -13,10 +13,13 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.BitmapFactory;
 import android.graphics.Insets;
+import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.provider.Settings;
+import android.service.notification.StatusBarNotification;
 import android.util.Base64;
 import android.view.View;
 import android.view.WindowInsets;
@@ -58,7 +61,8 @@ public final class MainActivity extends Activity {
     private FrameLayout root;
     private PermissionRequest cameraRequest;
     private GeolocationPermissions.Callback locationCallback;
-    private String notificationPermissionCall;
+    private String permissionCall;
+    private int permissionCode;
     private ValueCallback<Uri[]> picker;
     private String saveRequest;
     private byte[] pendingFile;
@@ -118,6 +122,11 @@ public final class MainActivity extends Activity {
         }
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (ready) web.evaluateJavascript("window.dispatchEvent(new Event('suiri-android-permissoes'))", null);
+    }
+
     private void dispatchOpenAlerts() {
         if (!ready || !openAlerts) return;
         openAlerts = false;
@@ -156,8 +165,93 @@ public final class MainActivity extends Activity {
     }
 
     private boolean allowedNotifications() {
-        return notifications.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 33
-            || has(Manifest.permission.POST_NOTIFICATIONS));
+        if (!notifications.areNotificationsEnabled()
+            || (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS))) return false;
+        if (Build.VERSION.SDK_INT < 26) return true;
+        NotificationChannel channel = notifications.getNotificationChannel(CHANNEL);
+        return channel != null && channel.getImportance() != NotificationManager.IMPORTANCE_NONE;
+    }
+
+    private boolean locationEnabled() {
+        LocationManager manager = getSystemService(LocationManager.class);
+        if (manager == null) return false;
+        if (Build.VERSION.SDK_INT >= 28) return manager.isLocationEnabled();
+        return manager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+            || manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+    }
+
+    private boolean permissionDialogBusy() {
+        return permissionCall != null || cameraRequest != null || locationCallback != null;
+    }
+
+    private void requestDevicePermission(String id, String kind) {
+        if (permissionDialogBusy()) {
+            reply(id, false);
+            return;
+        }
+
+        String[] permissions;
+        int code;
+        switch (kind) {
+            case "notificacoes":
+                if (Build.VERSION.SDK_INT < 33 || has(Manifest.permission.POST_NOTIFICATIONS)) {
+                    reply(id, allowedNotifications());
+                    return;
+                }
+                permissions = new String[] {Manifest.permission.POST_NOTIFICATIONS};
+                code = NOTIFICATION_REQUEST;
+                break;
+            case "localizacao":
+                if (has(Manifest.permission.ACCESS_FINE_LOCATION)) {
+                    reply(id, true);
+                    return;
+                }
+                permissions = new String[] {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION};
+                code = LOCATION_REQUEST;
+                break;
+            case "camera":
+                if (has(Manifest.permission.CAMERA)) {
+                    reply(id, true);
+                    return;
+                }
+                permissions = new String[] {Manifest.permission.CAMERA};
+                code = CAMERA_REQUEST;
+                break;
+            default:
+                reply(id, false);
+                return;
+        }
+        permissionCall = id;
+        permissionCode = code;
+        requestPermissions(permissions, code);
+    }
+
+    private Intent appSettings() {
+        return new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null));
+    }
+
+    private void openDeviceSettings(String kind) {
+        Intent intent = appSettings();
+        if ("notificacoes".equals(kind) && Build.VERSION.SDK_INT >= 26) {
+            if (notifications.areNotificationsEnabled()) {
+                intent = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, CHANNEL);
+            } else {
+                intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            }
+            intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+        } else if ("localizacao".equals(kind) && !locationEnabled()) {
+            intent = new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS);
+        }
+        try {
+            startActivity(intent);
+        } catch (ActivityNotFoundException error) {
+            try {
+                startActivity(appSettings());
+            } catch (ActivityNotFoundException unavailable) {
+                Toast.makeText(this, "Ajustes do Android indisponíveis.", Toast.LENGTH_SHORT).show();
+            }
+        }
     }
 
     private boolean isLocal(Uri uri) {
@@ -214,7 +308,7 @@ public final class MainActivity extends Activity {
 
     private final class Chrome extends WebChromeClient {
         @Override public void onPermissionRequest(PermissionRequest request) {
-            if (!isLocal(request.getOrigin()) || cameraRequest != null
+            if (!isLocal(request.getOrigin()) || permissionDialogBusy()
                 || !Arrays.equals(request.getResources(), new String[] {PermissionRequest.RESOURCE_VIDEO_CAPTURE})) {
                 request.deny();
                 return;
@@ -231,7 +325,7 @@ public final class MainActivity extends Activity {
         }
 
         @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
-            if (!isLocal(Uri.parse(origin)) || locationCallback != null) {
+            if (!isLocal(Uri.parse(origin)) || permissionDialogBusy()) {
                 callback.invoke(origin, false, false);
                 return;
             }
@@ -259,16 +353,19 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
-        if (code == CAMERA_REQUEST && cameraRequest != null) {
+        if (permissionCall != null && code == permissionCode) {
+            String id = permissionCall;
+            permissionCall = null;
+            boolean allowed = code == NOTIFICATION_REQUEST ? allowedNotifications()
+                : has(code == LOCATION_REQUEST ? Manifest.permission.ACCESS_FINE_LOCATION : Manifest.permission.CAMERA);
+            reply(id, allowed);
+        } else if (code == CAMERA_REQUEST && cameraRequest != null) {
             if (has(Manifest.permission.CAMERA)) cameraRequest.grant(cameraRequest.getResources());
             else cameraRequest.deny();
             cameraRequest = null;
         } else if (code == LOCATION_REQUEST && locationCallback != null) {
             locationCallback.invoke(ORIGIN, has(Manifest.permission.ACCESS_COARSE_LOCATION), false);
             locationCallback = null;
-        } else if (code == NOTIFICATION_REQUEST && notificationPermissionCall != null) {
-            reply(notificationPermissionCall, allowedNotifications());
-            notificationPermissionCall = null;
         }
     }
 
@@ -295,8 +392,8 @@ public final class MainActivity extends Activity {
         web.evaluateJavascript("window.suiriResultadoNativo?.(" + JSONObject.quote(id) + "," + result + ")", null);
     }
 
-    private void displayNotifications(String events) {
-        if (!allowedNotifications()) return;
+    private boolean displayNotifications(String events) {
+        if (!allowedNotifications()) return false;
         try {
             JSONArray list = new JSONArray(events);
             for (int i = 0; i < list.length(); i++) {
@@ -328,8 +425,10 @@ public final class MainActivity extends Activity {
                     .build();
                 notifications.notify(id, 1, notification);
             }
+            return list.length() > 0;
         } catch (JSONException | SecurityException error) {
             android.util.Log.w("Suiri", "Falha ao exibir um aviso", error);
+            return false;
         }
     }
 
@@ -414,17 +513,47 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> notifications.cancelAll());
         }
 
-        @JavascriptInterface public void requestNotifications(String id) {
+        @JavascriptInterface public void cancelNotificationCategory(String kind) {
+            if (kind == null || !kind.matches("[a-zA-Z]+")) return;
+            String prefix = kind + ":";
             runOnUiThread(() -> {
-                if (Build.VERSION.SDK_INT < 33 || has(Manifest.permission.POST_NOTIFICATIONS)) {
-                    reply(id, allowedNotifications());
-                } else if (notificationPermissionCall == null) {
-                    notificationPermissionCall = id;
-                    requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_REQUEST);
-                } else {
-                    reply(id, false);
+                for (StatusBarNotification notification : notifications.getActiveNotifications()) {
+                    String tag = notification.getTag();
+                    if (tag != null && tag.startsWith(prefix)) notifications.cancel(tag, notification.getId());
                 }
             });
+        }
+
+        @JavascriptInterface public void requestNotifications(String id) {
+            runOnUiThread(() -> MainActivity.this.requestDevicePermission(id, "notificacoes"));
+        }
+
+        @JavascriptInterface public String permissionState() {
+            JSONObject state = new JSONObject();
+            try {
+                boolean requestNotifications = Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS);
+                state.put("notificacoes", allowedNotifications() ? "permitidas" : requestNotifications ? "pendentes" : "bloqueadas");
+                state.put("localizacao", has(Manifest.permission.ACCESS_FINE_LOCATION) ? "precisa"
+                    : has(Manifest.permission.ACCESS_COARSE_LOCATION) ? "aproximada" : "pendente");
+                state.put("localizacaoLigada", locationEnabled());
+                state.put("camera", has(Manifest.permission.CAMERA));
+                return state.toString();
+            } catch (JSONException error) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface public void requestDevicePermission(String id, String kind) {
+            runOnUiThread(() -> MainActivity.this.requestDevicePermission(id, kind == null ? "" : kind));
+        }
+
+        @JavascriptInterface public void openPermissionSettings(String kind) {
+            runOnUiThread(() -> openDeviceSettings(kind));
+        }
+
+        @JavascriptInterface public void testNotification(String id) {
+            runOnUiThread(() -> reply(id, displayNotifications("[{\"id\":\"suiri_teste_notificacao\","
+                + "\"titulo\":\"Suíri Empresa · Aviso de teste\",\"detalhe\":\"As notificações do Android estão funcionando neste aparelho.\"}]")));
         }
 
         @JavascriptInterface public void saveFile(String id, String encoded, String name, String mime) {

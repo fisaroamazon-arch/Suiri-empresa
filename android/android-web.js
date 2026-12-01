@@ -33,6 +33,7 @@
             }))));
         },
         async limparNotificacoes() { nativo.clearNotifications(); },
+        cancelarCategoria(tipo) { nativo.cancelNotificationCategory?.(tipo); },
         async salvarArquivo(blob, nome, tipo) {
             const dados = await new Promise((resolve, reject) => {
                 const leitor = new FileReader();
@@ -43,6 +44,107 @@
             return solicitarNativo(id => nativo.saveFile(id, dados, nome, tipo));
         }
     };
+
+    if (typeof nativo.permissionState === 'function') {
+        const dialogo = document.createElement('dialog');
+        dialogo.id = 'suiri-android-permissoes';
+        dialogo.setAttribute('aria-labelledby', 'suiri-android-permissoes-titulo');
+        dialogo.innerHTML = `
+            <div class="suiri-dialog-cabecalho">
+                <h2 id="suiri-android-permissoes-titulo">Permissões do Android</h2>
+                <button type="button" aria-label="Fechar permissões">×</button>
+            </div>
+            <dl>
+                <dt>Notificações</dt><dd data-estado="notificacoes"></dd>
+                <dt>Localização</dt><dd data-estado="localizacao"></dd>
+                <dt>Câmera</dt><dd data-estado="camera"></dd>
+            </dl>
+            <div class="suiri-alertas-acoes">
+                <button type="button" class="btn-secundario" data-permitir="notificacoes">Permitir notificações</button>
+                <button type="button" class="btn-secundario" data-permitir="localizacao">Permitir localização precisa</button>
+                <button type="button" class="btn-secundario" data-permitir="camera">Permitir câmera</button>
+                <button type="button" class="btn-secundario" data-ajustes>Abrir ajustes do Android</button>
+                <button type="button" class="btn-secundario" data-ajustes-notificacoes>Ajustes das notificações</button>
+                <button type="button" class="btn-secundario" data-ajustes-localizacao>Ligar a localização</button>
+                <button type="button" class="btn-principal" data-teste>Enviar aviso de teste</button>
+            </div>
+            <p role="status"></p>`;
+        document.body.append(dialogo);
+
+        const fechar = dialogo.querySelector('.suiri-dialog-cabecalho button');
+        const estado = tipo => dialogo.querySelector(`[data-estado="${tipo}"]`);
+        const botoesPermissao = [...dialogo.querySelectorAll('[data-permitir]')];
+        const permitir = tipo => dialogo.querySelector(`[data-permitir="${tipo}"]`);
+        const teste = dialogo.querySelector('[data-teste]');
+        const resultado = dialogo.querySelector('[role="status"]');
+        const ajustarNotificacoes = dialogo.querySelector('[data-ajustes-notificacoes]');
+        const ligarLocalizacao = dialogo.querySelector('[data-ajustes-localizacao]');
+        let solicitando = false;
+
+        function atualizar() {
+            const dados = JSON.parse(nativo.permissionState());
+            estado('notificacoes').textContent = {
+                permitidas: 'Permitidas',
+                pendentes: 'Aguardando permissão',
+                bloqueadas: 'Bloqueadas nos ajustes'
+            }[dados.notificacoes] || 'Indisponível';
+            estado('localizacao').textContent = dados.localizacaoLigada ? ({
+                precisa: 'Precisa',
+                aproximada: 'Aproximada',
+                pendente: 'Aguardando permissão'
+            }[dados.localizacao] || 'Indisponível') : 'Desligada no aparelho';
+            estado('camera').textContent = dados.camera ? 'Permitida' : 'Aguardando permissão';
+            permitir('notificacoes').hidden = dados.notificacoes !== 'pendentes';
+            permitir('localizacao').hidden = dados.localizacao === 'precisa';
+            permitir('camera').hidden = dados.camera === true;
+            ajustarNotificacoes.hidden = dados.notificacoes === 'permitidas';
+            ligarLocalizacao.hidden = dados.localizacaoLigada !== false;
+            teste.disabled = solicitando || dados.notificacoes !== 'permitidas';
+            for (const botao of botoesPermissao) botao.disabled = solicitando;
+        }
+
+        fechar.onclick = () => dialogo.close();
+        dialogo.querySelector('[data-ajustes]').onclick = () => nativo.openPermissionSettings('aplicativo');
+        ajustarNotificacoes.onclick = () => nativo.openPermissionSettings('notificacoes');
+        ligarLocalizacao.onclick = () => nativo.openPermissionSettings('localizacao');
+        for (const botao of botoesPermissao) {
+            botao.onclick = async () => {
+                solicitando = true;
+                atualizar();
+                const ok = await solicitarNativo(id => nativo.requestDevicePermission(id, botao.dataset.permitir));
+                solicitando = false;
+                atualizar();
+                resultado.textContent = ok ? 'Permissão concedida.' : 'Confira a permissão nos ajustes do Android.';
+            };
+        }
+        teste.onclick = async () => {
+            solicitando = true;
+            atualizar();
+            const ok = await solicitarNativo(id => nativo.testNotification(id));
+            solicitando = false;
+            atualizar();
+            resultado.textContent = ok ? 'Aviso enviado para a bandeja do Android.' : 'Não foi possível enviar o aviso.';
+        };
+
+        window.suiriAndroid.abrirPermissoes = () => {
+            if (dialogo.open) return;
+            resultado.textContent = '';
+            atualizar();
+            dialogo.showModal();
+        };
+        window.addEventListener('suiri-android-permissoes', () => { if (dialogo.open) atualizar(); });
+
+        const ajustesLogin = document.getElementById('config-visual');
+        const atalhoLogin = document.createElement('button');
+        atalhoLogin.type = 'button';
+        atalhoLogin.className = 'btn-secundario';
+        atalhoLogin.textContent = 'Permissões do Android';
+        atalhoLogin.onclick = () => {
+            ajustesLogin.close();
+            window.suiriAndroid.abrirPermissoes();
+        };
+        ajustesLogin.append(atalhoLogin);
+    }
 
     window.addEventListener('suiri-android-notificacoes', () => {
         if (!document.getElementById('tela-app')?.classList.contains('oculto')) {

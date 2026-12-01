@@ -83,15 +83,18 @@
     }
 
     function preferencia(tipo) {
-        return estado.preferencias[tipo] || { ativa: true, janela: urgentes.includes(tipo) };
+        return { ativa: true, janela: urgentes.includes(tipo), bandeja: true, ...estado.preferencias[tipo] };
     }
 
     function preferencias() {
         el('alertas-preferencias').innerHTML = Object.entries(categorias).map(([tipo, titulo]) => {
-            const { ativa, janela } = preferencia(tipo);
+            const { ativa, janela, bandeja } = preferencia(tipo);
+            const controleAndroid = window.suiriAndroid?.notificarDetalhes
+                ? `<label><input type="checkbox" data-opcao="bandeja" ${bandeja ? 'checked' : ''} ${ativa ? '' : 'disabled'}> Na bandeja do Android</label>` : '';
             return `<fieldset data-alerta="${tipo}"><legend>${titulo}</legend>
                 <label><input type="checkbox" data-opcao="ativa" ${ativa ? 'checked' : ''}> Receber</label>
-                <label><input type="checkbox" data-opcao="janela" ${janela ? 'checked' : ''} ${ativa ? '' : 'disabled'}> Mostrar janela</label></fieldset>`;
+                <label><input type="checkbox" data-opcao="janela" ${janela ? 'checked' : ''} ${ativa ? '' : 'disabled'}> Mostrar janela</label>
+                ${controleAndroid}</fieldset>`;
         }).join('');
     }
 
@@ -274,8 +277,10 @@
         renderizar();
         if (!novas.length) return;
         if (window.suiriAndroid?.notificarDetalhes) {
-            const mensagens = novas.map(({id, titulo, detalhe}) => ({id, titulo, detalhe:detalhe || titulo}));
-            window.suiriAndroid.notificarDetalhes(mensagens).catch(erro => console.warn('Notificações do Android:', erro.message));
+            const mensagens = novas.filter(item => preferencia(item.tipo).bandeja)
+                .map(({id, titulo, detalhe}) => ({id, titulo, detalhe: detalhe || titulo}));
+            if (mensagens.length) window.suiriAndroid.notificarDetalhes(mensagens)
+                .catch(erro => console.warn('Notificações do Android:', erro.message));
         }
         const emEdicao = document.activeElement?.matches('input, textarea, select, [contenteditable]');
         if (!emEdicao && !document.querySelector('dialog[open], .modal-overlay:not(.oculto)')
@@ -319,7 +324,9 @@
         identidade = chave;
         estado = lerEstado();
         preferencias();
-        el('ativar-alertas-android').classList.toggle('oculto', !window.suiriAndroid?.permitirNotificacoes);
+        const ajustesAndroid = el('ativar-alertas-android');
+        ajustesAndroid.classList.toggle('oculto', !window.suiriAndroid?.permitirNotificacoes);
+        if (window.suiriAndroid?.abrirPermissoes) ajustesAndroid.textContent = 'Permissões do Android';
         timer = setInterval(sincronizar, 60000);
         return sincronizar();
     };
@@ -329,12 +336,18 @@
         if (!grupo || !target.dataset.opcao || !estado) return;
         const tipo = grupo.dataset.alerta;
         estado.preferencias[tipo] = { ...preferencia(tipo), [target.dataset.opcao]: target.checked };
-        grupo.querySelector('[data-opcao="janela"]').disabled = !preferencia(tipo).ativa;
-        if (!preferencia(tipo).ativa) window.suiriAndroid?.limparNotificacoes?.().catch(() => {});
+        grupo.querySelectorAll('[data-opcao]:not([data-opcao="ativa"])').forEach(input => {
+            input.disabled = !preferencia(tipo).ativa;
+        });
+        if (!preferencia(tipo).ativa || !preferencia(tipo).bandeja) window.suiriAndroid?.cancelarCategoria?.(tipo);
         salvarEstado();
         renderizar();
     };
     el('ativar-alertas-android').onclick = async () => {
+        if (window.suiriAndroid?.abrirPermissoes) {
+            window.suiriAndroid.abrirPermissoes();
+            return;
+        }
         const versao = geracao;
         const permitido = await window.suiriAndroid.permitirNotificacoes().catch(() => false);
         if (versao === geracao) el('alertas-permissao').textContent = permitido
