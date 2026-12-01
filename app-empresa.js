@@ -417,6 +417,7 @@ function suiriAtualizarAjustes() {
     suiriEl('suiri-tema').value = localStorage.getItem('suiri_tema') || 'sistema';
     suiriEl('suiri-gestos').checked = localStorage.getItem('suiri_gestos') !== 'nao';
     suiriAplicarPermissoes();
+    window.suiriConfiguracoes?.atualizar();
 }
 window.aplicarTemaSuiri = function(tema) {
     if (!['sistema','claro','escuro'].includes(tema)) tema = 'sistema';

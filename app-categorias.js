@@ -59,7 +59,8 @@
         for (const editor of document.querySelectorAll('[data-gerir-categorias]')) {
             const tipo = editor.dataset.gerirCategorias;
             const ehFornecedor = tipo === 'fornecedor';
-            editor.hidden = !disponivel || (ehFornecedor && categoriaFornecedor?.form.elements.tipo.value !== 'fornecedor');
+            editor.hidden = !disponivel || (ehFornecedor && !suiriComercial());
+            editor.open = editor.open && !editor.hidden;
             preencher(editor.querySelector('[data-editar-categoria]'), ehFornecedor ? opcoes(tipo) : compras,
                 {chave:'', nome:'Criar categoria'});
         }
@@ -95,7 +96,7 @@
         editor.hidden = true;
         editor.className = 'suiri-editor-categorias';
         editor.dataset.gerirCategorias = tipo;
-        editor.innerHTML = `<summary>Gerenciar categorias</summary>
+        editor.innerHTML = `<summary>${tipo === 'fornecedor' ? 'Categorias de fornecedores' : 'Categorias de produtos'}</summary>
             <div class="suiri-form">
                 <label>Ação<select data-editar-categoria></select></label>
                 <label>Nome da categoria<input data-nome-categoria type="text" maxlength="80" autocomplete="off"></label>
@@ -119,7 +120,7 @@
                 nome.focus();
                 return;
             }
-            if (!disponivel || !empresaAtualId) return;
+            if (!disponivel || !empresaAtualId || (tipo === 'fornecedor' && !suiriComercial())) return;
             const empresa = empresaAtualId;
             const usuario = usuarioAtual?.id;
             const chave = seletor.value || novoNome;
@@ -146,8 +147,6 @@
                 seletor.value = chave;
                 nome.value = novoNome;
                 status.textContent = 'Categoria salva.';
-                const selecao = el(tipo === 'produto' ? 'select-categoria-pedido' : 'contato-categoria-fornecedor');
-                if (selecao) selecao.value = chave;
                 window.renderizarQuadroComprasModal?.();
                 window.renderizarQuadroComprasUnificado?.();
                 if (tipo === 'fornecedor') suiriRenderContatos();
@@ -170,7 +169,11 @@
         }
     };
 
-    montarEditor(el('cadastro-categoria-produto'), 'produto');
+    const categoriasAjustes = document.createElement('div');
+    categoriasAjustes.id = 'suiri-categorias-ajustes';
+    el('conteudo-configuracoes').append(categoriasAjustes);
+    montarEditor(categoriasAjustes, 'produto');
+    montarEditor(categoriasAjustes, 'fornecedor');
     const form = el('form-contato-suiri');
     if (form) {
         const campo = document.createElement('label');
@@ -178,7 +181,6 @@
         campo.innerHTML = 'Categoria do fornecedor<select id="contato-categoria-fornecedor" name="categoria_fornecedor"><option value="">Sem categoria</option></select>';
         form.elements.nome.closest('label').before(campo);
         form.elements.tipo.addEventListener('change', atualizarCampos);
-        montarEditor(form, 'fornecedor');
     }
     el('tipo-relatorio')?.addEventListener('change', () => {
         el('campo-categoria-relatorio').hidden = el('tipo-relatorio').value !== 'pedidos';

@@ -82,6 +82,7 @@
             const {data, error} = await cliente.rpc('suiri_setores_empresa_v1');
             if (!error && Array.isArray(data?.setores) && consulta === chamada && chave === sessao()) {
                 aplicarSetores(data);
+                window.suiriDesenharNav?.();
             }
         } catch {
             // O cadastro segue disponível quando a lista não pode ser carregada.

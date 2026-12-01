@@ -795,32 +795,24 @@ window.salvarMeuWhatsApp = async function() {
 
 // ------------------ GESTÃO ADMINISTRATIVA E CARGAS DE PERMISSÕES ------------------
 window.prepararTelaAdministracao = function() {
-    const selColab = document.getElementById('select-inspecionar-colab');
-    if (!selColab) return;
-    const anterior = selColab.value;
-    selColab.innerHTML = '<option value="">Selecione o funcionário...</option>';
-
-    Object.values(mapaPerfis).forEach(p => {
-        let papel = 'Funcionário';
-        if (p.is_admin) papel = 'Admin';
-        else if (p.is_socio) papel = 'Sócio';
-        else if (p.is_gerente) papel = 'Gerente';
-
-        const permCaixaStr = p.pode_fechar_caixa ? ' • 💵 Caixa' : '';
-        selColab.innerHTML += `<option value="${p.id}">${esc(p.nome)} (${papel} - ${esc(window.suiriSegmentos?.rotulo(p.setor) ?? (p.setor || 'Sem setor'))}${permCaixaStr})</option>`;
-
+    const selecionar = ['select-inspecionar-colab', 'suiri-config-colaborador'].map(id => document.getElementById(id));
+    const nomes = Object.values(mapaPerfis).map(p => {
+        const papel = p.is_admin ? 'Admin' : p.is_socio ? 'Sócio' : p.is_gerente ? 'Gerente' : 'Funcionário';
+        const setor = window.suiriSegmentos?.rotulo(p.setor) ?? (p.setor || 'Sem setor');
+        const caixa = p.pode_fechar_caixa ? ' · Caixa' : '';
+        return [`${p.nome} (${papel} · ${setor}${caixa})`, p.id];
     });
-
-    selColab.value = mapaPerfis[anterior] ? anterior : '';
-    window.selecionarFuncionarioAdmin(selColab.value);
+    for (const campo of selecionar.filter(Boolean)) {
+        const anterior = campo.value;
+        campo.replaceChildren(new Option('Selecione um funcionário…', ''),
+            ...nomes.map(([nome, id]) => new Option(nome, id)));
+        campo.value = mapaPerfis[anterior] ? anterior : '';
+    }
+    if (selecionar[0]) window.selecionarFuncionarioAdmin(selecionar[0].value);
+    window.suiriConfiguracoes?.selecionarColaborador(selecionar[1]?.value);
 };
 
 window.selecionarFuncionarioAdmin = function(id) {
-    if (perfilAtual?.is_admin) {
-        window.carregarDetalhesCargos(id);
-        const setor = document.getElementById('admin-select-novo-setor');
-        if (setor) setor.value = mapaPerfis[id]?.setor || '';
-    }
     return window.inspecionarColaborador(id);
 };
 
@@ -879,7 +871,8 @@ window.toggleBoxPermissoes = function(ativo) {
 };
 
 window.salvarConfiguracaoCargo = async function() {
-    const selColab = document.getElementById('select-inspecionar-colab');
+    if (!perfilAtual?.is_admin) return window.mostrarToast('Apenas administradores podem editar cargos e setores.', 'erro');
+    const selColab = document.getElementById('suiri-config-colaborador');
     const id = selColab?.value;
     if (!id) return window.mostrarToast("Selecione um funcionário.", "erro");
 
@@ -920,7 +913,8 @@ window.salvarConfiguracaoCargo = async function() {
 };
 
 window.revogarTodosCargosModal = async function() {
-    const selColab = document.getElementById('select-inspecionar-colab');
+    if (!perfilAtual?.is_admin) return window.mostrarToast('Apenas administradores podem editar cargos e setores.', 'erro');
+    const selColab = document.getElementById('suiri-config-colaborador');
     const id = selColab?.value;
     if (!id) return window.mostrarToast("Selecione um funcionário.", "erro");
 
@@ -951,7 +945,8 @@ window.revogarTodosCargosModal = async function() {
 };
 
 window.transferirSetorColaborador = async function() {
-    const id = document.getElementById('select-inspecionar-colab')?.value;
+    if (!perfilAtual?.is_admin) return window.mostrarToast('Apenas administradores podem editar cargos e setores.', 'erro');
+    const id = document.getElementById('suiri-config-colaborador')?.value;
     const novoSetor = document.getElementById('admin-select-novo-setor')?.value;
 
     if (!id || !novoSetor) return window.mostrarToast("Selecione o colaborador e o novo setor.", "erro");
@@ -1002,43 +997,10 @@ window.inspecionarColaborador = async function(colabId) {
     const dadosFinEl = document.getElementById('inspecao-dados-financeiros');
     const ultimasAcoesEl = document.getElementById('inspecao-ultimas-acoes');
     const containerBotoesQuitar = document.getElementById('inspecao-botoes-quitar');
-    const blocoModificarNome = document.getElementById('bloco-modificar-nome-inspecao');
-    const inputNovoNome = document.getElementById('input-novo-nome-inspecao');
-    const inputNovoWhats = document.getElementById('input-novo-whatsapp-inspecao');
     const listaConsumoFechamento = document.getElementById('inspecao-lista-consumo-fechamento');
-    
     card?.classList.add('oculto');
     if (!colabId) return;
-
-    const colabData = mapaPerfis[colabId] || {};
-
-    if (blocoModificarNome) {
-        if (perfilAtual?.is_admin || perfilAtual?.is_socio) {
-            blocoModificarNome.classList.remove('oculto');
-            if (inputNovoNome) inputNovoNome.value = colabData.nome || mapaNomes[colabId] || '';
-            if (inputNovoWhats) inputNovoWhats.value = colabData.telefone_whatsapp || '';
-        } else {
-            blocoModificarNome.classList.add('oculto');
-        }
-    }
-
-    const selTipoContrato = document.getElementById('select-inspecao-tipo-contrato');
-    const inDataAdm = document.getElementById('input-inspecao-data-admissao');
-    const inSalario = document.getElementById('input-inspecao-salario-base');
-    const inDiaria = document.getElementById('input-inspecao-valor-diaria');
-
-    const tipoAtual = colabData.tipo_contrato || 'fixo';
-    if (selTipoContrato) selTipoContrato.value = tipoAtual;
-    if (inDataAdm) inDataAdm.value = colabData.data_admissao || '';
-    if (inSalario) inSalario.value = colabData.salario_base || '';
-    if (inDiaria) inDiaria.value = colabData.valor_diaria || '';
-
-    const folgasArray = Array.isArray(colabData.dias_folga_semana) ? colabData.dias_folga_semana : [];
-    document.querySelectorAll('.chk-folga-semana').forEach(chk => {
-        chk.checked = folgasArray.includes(chk.value);
-    });
-
-    window.alternarCamposContratoInspecao(tipoAtual);
+    document.getElementById('suiri-atalho-editar-colab')?.classList.toggle('oculto', !window.suiriConfiguracoes?.podeEditarEquipe());
 
     const { data: valesPendentes } = await cliente.from('vales')
         .select('*')
@@ -1176,7 +1138,7 @@ window.inspecionarColaborador = async function(colabId) {
 
 // Salvar Dados Contratuais
 window.salvarDadosContratoInspecao = async function() {
-    const colabId = document.getElementById('select-inspecionar-colab')?.value;
+    const colabId = document.getElementById('suiri-config-colaborador')?.value;
     if (!colabId) return window.mostrarToast("Selecione um funcionário.", "erro");
 
     const temPermissao = perfilAtual?.is_admin || perfilAtual?.is_socio || perfilAtual?.is_gerente;
@@ -1221,7 +1183,7 @@ window.salvarNovoNomeEWhatsappInspecao = async function() {
         return window.mostrarToast("Apenas administradores e sócios podem modificar o nome e contato.", "erro");
     }
 
-    const colabId = document.getElementById('select-inspecionar-colab')?.value;
+    const colabId = document.getElementById('suiri-config-colaborador')?.value;
     const novoNome = document.getElementById('input-novo-nome-inspecao')?.value.trim();
     const novoWhats = document.getElementById('input-novo-whatsapp-inspecao')?.value.trim() || '';
 
@@ -1243,11 +1205,7 @@ window.salvarNovoNomeEWhatsappInspecao = async function() {
             mapaPerfis[colabId].telefone_whatsapp = novoWhats;
         }
 
-        const selInspecao = document.getElementById('select-inspecionar-colab');
-        if (selInspecao) {
-            const opt = selInspecao.querySelector(`option[value="${colabId}"]`);
-            if (opt) opt.textContent = novoNome;
-        }
+        window.prepararTelaAdministracao();
 
         if (colabId === usuarioAtual?.id) {
             const nomeUsr = document.getElementById('nome-usuario');
@@ -2231,6 +2189,7 @@ window.iniciarAppSeguro = async function() {
         document.getElementById('vinculo-pendente')?.classList.toggle('oculto', falhaDeRede || e.code === 'VINCULO_INATIVO');
         return;
     }
+    window.suiriDesenharNav?.();
     document.getElementById('abertura-suiri')?.classList.add('oculto');
     telaLogin?.classList.add('oculto'); telaApp?.classList.remove('oculto');
     document.getElementById('msg-erro')?.classList.add('oculto');

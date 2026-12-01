@@ -176,7 +176,7 @@ console.log('Supabase local: dependências de módulos, isolamento, concorrênci
 async function aguardarCatalogo(consultar) {
     let resposta = await consultar();
     // As migrações são testadas com a Data API já em execução.
-    const cachePendente = new Set(['PGRST202', 'PGRST205']);
+    const cachePendente = new Set(['PGRST202', 'PGRST204', 'PGRST205']);
     for (let tentativa = 0; cachePendente.has(resposta.data?.code) && tentativa < 16; tentativa++) {
         await new Promise(resolve => setTimeout(resolve, 500));
         resposta = await consultar();
@@ -324,3 +324,30 @@ assert.equal((await verAtalhos(membro)).data, null);
 assert.equal((await gravarAtalhos(admin, null)).data.atalhos, null);
 assert.deepEqual((await verAtalhos(adminMercado)).data.atalhos, ordemMercado);
 console.log('Supabase local: ordem, visibilidade e restauração dos atalhos isoladas por empresa.');
+
+sql(ler('../banco/17_HORARIOS_DA_EMPRESA.sql'));
+const lerHorariosEmpresa = token => fetch(API_URL + '/rest/v1/empresas?select=suiri_historico_inicio,suiri_entrada_prevista', {
+    headers: {apikey: ANON_KEY, Authorization: 'Bearer ' + token}
+});
+const salvarHorariosEmpresa = (token, horas) => fetch(API_URL + '/rest/v1/empresas?id=eq.' + empresaA, {
+    method: 'PATCH', headers: {apikey: ANON_KEY, Authorization: 'Bearer ' + token,
+        'Content-Type': 'application/json', Prefer: 'return=representation'}, body: JSON.stringify(horas)
+});
+const padraoHorarios = await aguardarCatalogo(async () => {
+    const r = await lerHorariosEmpresa(admin);
+    return {ok: r.ok, data: await r.json()};
+});
+assert.ok(padraoHorarios.ok);
+assert.deepEqual(padraoHorarios.data, [{suiri_historico_inicio: '06:00:00', suiri_entrada_prevista: '09:30:00'}]);
+const novosHorarios = await aguardarCatalogo(async () => {
+    const r = await salvarHorariosEmpresa(admin, {suiri_historico_inicio: '07:00', suiri_entrada_prevista: '10:00'});
+    return {ok: r.ok, status: r.status, data: await r.json()};
+});
+assert.ok(novosHorarios.ok, `Salvar horários: HTTP ${novosHorarios.status} ${novosHorarios.data?.code || ''}`);
+assert.equal(novosHorarios.data[0].suiri_historico_inicio, '07:00:00');
+assert.deepEqual(await (await salvarHorariosEmpresa(externo, {suiri_historico_inicio: '08:00'})).json(), []);
+assert.equal((await (await lerHorariosEmpresa(externo)).json())[0].suiri_historico_inicio, '06:00:00');
+const invalidoHorario = await salvarHorariosEmpresa(admin, {suiri_historico_inicio: '23:40'});
+assert.ok(!invalidoHorario.ok);
+assert.equal((await invalidoHorario.json()).code, '23514');
+console.log('Supabase local: horários da empresa, validação e isolamento passaram.');

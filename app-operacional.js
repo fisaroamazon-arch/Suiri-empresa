@@ -542,16 +542,21 @@ window.criarTarefa = async function() {
     }
 };
 
-async function atualizarStatusTarefa(id, payloadUpdate, msgToast, tipoSom = 'iniciar') {
+async function atualizarStatusTarefa(id, payloadUpdate, msgToast, tipoSom = 'iniciar', antesDeAtualizar) {
     if (tipoSom === 'iniciar' && window.somIniciarTarefa) window.somIniciarTarefa();
     else if (tipoSom === 'concluir' && window.somConcluirTarefa) window.somConcluirTarefa();
 
     const payloadOffline = { id: id, dados: payloadUpdate };
     const res = await window.executarOuOffline('tarefa_update', payloadOffline, () => cliente.from('tarefas').update(payloadUpdate).eq('id', id));
 
-    if (res?.error) return window.mostrarToast('Não foi possível alterar a tarefa: ' + res.error.message,'erro');
+    if (res?.error) {
+        window.mostrarToast('Não foi possível alterar a tarefa: ' + res.error.message, 'erro');
+        return false;
+    }
     window.mostrarToast(res.offline ? `${msgToast} (Guardado offline)` : msgToast);
-    window.carregarTarefas(); 
+    antesDeAtualizar?.();
+    await window.carregarTarefas();
+    return !res.offline;
 }
 
 window.verificarPontoParaOperar = function() {
@@ -564,13 +569,32 @@ window.verificarPontoParaOperar = function() {
     return true;
 };
 
-window.iniciarTarefa = (id) => {
-    if (!window.verificarPontoParaOperar()) return;
-    
-    atualizarStatusTarefa(id, 
-        { status: 'em_andamento', assumido_por: usuarioAtual.id, hora_inicio: new Date().toISOString(), ajudantes: [] }, 
-        "Tarefa assumida! Status: Progredindo.", 'iniciar'
-    );
+function checklistDaTarefa(id) {
+    return document.getElementById(`card-tarefa-${id}`)?.querySelector('.missao-detalhes');
+}
+
+window.iniciarTarefa = async (id, botao) => {
+    if (botao?.disabled || !window.verificarPontoParaOperar()) return;
+    if (botao) botao.disabled = true;
+    try {
+        const assumida = await atualizarStatusTarefa(id,
+            {status: 'em_andamento', assumido_por: usuarioAtual.id, hora_inicio: new Date().toISOString(), ajudantes: []},
+            'Tarefa assumida!', 'iniciar', () => {
+                const detalhes = checklistDaTarefa(id);
+                if (detalhes) detalhes.open = true;
+                const lista = 'lista-tarefas-em-servico';
+                const toggle = document.querySelector(`[aria-controls="${lista}"]`);
+                if (toggle && document.getElementById(lista)?.classList.contains('oculto')) {
+                    window.toggleCategoriaTarefas(lista, toggle);
+                }
+            }
+        );
+        if (assumida && !document.getElementById('conteudo-operacional')?.classList.contains('oculto')) {
+            window.abrirChecklistMissao(id);
+        }
+    } finally {
+        if (botao) botao.disabled = false;
+    }
 };
 
 window.entrarComoAjudante = async function(id) {
@@ -607,6 +631,8 @@ window.concluirTarefa = async function(id) {
         const nomeDono = window.obterNomeColaborador(tarefa.assumido_por, 'quem iniciou');
         return window.mostrarToast(`Apenas ${nomeDono} pode finalizar esta tarefa.`, "erro");
     }
+
+    if (!confirm('Finalizar esta tarefa?')) return;
 
     if (tarefa.autonoma === true && !perfilAtual?.is_admin) {
         const agora = new Date().toISOString();
@@ -751,7 +777,6 @@ window.apagarTarefa = async function(id) {
 window.acaoTarefaSuiri = async function(id, acao, subitem = null, controle = null) {
     if (controle?.disabled) return;
     if (!navigator.onLine) {
-        if (controle?.type === 'checkbox') controle.checked = !controle.checked;
         return window.mostrarToast('Conecte-se para registrar o horário da ação.', 'erro');
     }
     if (controle) controle.disabled = true;
@@ -1061,10 +1086,12 @@ window.carregarTarefas = async function() {
 };
 
 window.abrirChecklistMissao = function(id) {
-    const detalhes = document.getElementById(`card-tarefa-${id}`)?.querySelector('.missao-detalhes');
+    const detalhes = checklistDaTarefa(id);
     if (!detalhes) return;
     detalhes.open = true;
-    detalhes.querySelector('input:not(:checked):enabled')?.focus();
+    const alvo = detalhes.querySelector('.missao-acao-item[data-acao]:not([data-acao="reabrir_item"]):enabled')
+        || detalhes.querySelector('summary');
+    alvo?.focus();
 };
 
 window.abrirHistoricoMissao = function(id) {
@@ -1211,7 +1238,7 @@ window.desenharTarefas = function(tarefas) {
                 if (!pausada) {
                     acoes = temObrigatoriosPendentes
                         ? `<button type="button" class="btn-acao btn-iniciar" onclick="window.abrirChecklistMissao(${tarefaJS})">Continuar</button>`
-                        : `<button type="button" class="btn-acao btn-concluir" onclick="window.concluirTarefa(${tarefaJS})">Finalizar</button>`;
+                        : `<button type="button" class="btn-acao btn-concluir" onclick="window.concluirTarefa(${tarefaJS})">Finalizar tarefa</button>`;
                 }
                 acoes += `<button type="button" class="btn-secundario" onclick="window.acaoTarefaSuiri(${tarefaJS}, '${pausada ? 'retomar' : 'pausar'}', null, this)">${pausada ? 'Retomar' : 'Pausar'}</button>`;
             }
@@ -1221,7 +1248,7 @@ window.desenharTarefas = function(tarefas) {
         } else if (aguardaAprovacao) {
             textoStatus = 'Aguardando aprovação';
         } else if (!concluida) {
-            acoes = `<button type="button" class="btn-acao btn-iniciar" onclick="window.iniciarTarefa(${tarefaJS})">Pegar</button>`;
+            acoes = `<button type="button" class="btn-acao btn-iniciar" onclick="window.iniciarTarefa(${tarefaJS}, this)">Pegar</button>`;
         }
 
         let avisoPrazo = '';
@@ -1261,19 +1288,18 @@ window.desenharTarefas = function(tarefas) {
             const textoItem = esc(subitem.texto) + (itemObrigatorio(tarefa, subitem) ? '' : '<small>Opcional</small>');
             const andamento = concluido || subitem.iniciado_em ? esc(dadosHistoricosSubitem(tarefa, subitem)) : '';
             const rotulo = `<span>${textoItem}${andamento ? `<small>${andamento}</small>` : ''}</span>`;
-            if (!podeRegistrar) {
+            const podeReabrir = podeGerirTarefas || autor === usuarioAtual.id;
+            if (!podeRegistrar || (concluido && !podeReabrir)) {
                 return `<li><span aria-label="${concluido ? 'Feito' : 'Pendente'}">${concluido ? '✓' : '○'}</span>${rotulo}</li>`;
             }
-            const subitemJS = window.atributoJS(subitem.id);
-            const podeDesmarcar = podeGerirTarefas || autor === usuarioAtual.id;
-            const iniciarItem = !concluido && !subitem.iniciado_em
-                ? `<button type="button" class="btn-secundario missao-iniciar-item" onclick="window.acaoTarefaSuiri(${tarefaJS}, 'iniciar_item', ${subitemJS}, this)">Iniciar item</button>`
-                : '';
-            return `<li><label>
-                <input type="checkbox" ${concluido ? 'checked' : ''} ${concluido && !podeDesmarcar ? 'disabled' : ''}
-                    onchange="window.acaoTarefaSuiri(${tarefaJS}, this.checked ? 'concluir_item' : 'reabrir_item', ${subitemJS}, this)">
-                ${rotulo}
-            </label>${iniciarItem}</li>`;
+            const acao = concluido ? 'reabrir_item' : subitem.iniciado_em ? 'concluir_item' : 'iniciar_item';
+            const nomeAcao = concluido ? 'Reabrir' : subitem.iniciado_em ? 'Finalizar' : 'Iniciar';
+            const classe = acao === 'concluir_item' ? 'btn-acao btn-concluir' : 'btn-secundario';
+            return `<li class="missao-item-interativo">${rotulo}
+                <button type="button" class="${classe} missao-acao-item" data-acao="${acao}"
+                    aria-label="${nomeAcao} subtarefa: ${esc(subitem.texto)}"
+                    onclick="window.acaoTarefaSuiri(${tarefaJS}, '${acao}', ${window.atributoJS(subitem.id)}, this)">${nomeAcao}</button>
+            </li>`;
         }).join('');
         const relatoColaborativo = contagemPorPessoa.size > 1
             ? [...contagemPorPessoa].map(([id, total]) => `${esc(window.obterNomeColaborador(id))} · ${total} de ${subitens.length}`).join(' / ')
@@ -1396,7 +1422,7 @@ window.cobrarTarefaWhatsApp = function(telefone, nome, titulo, limite) {
     window.open(`https://wa.me/${numFinal}?text=${encodeURIComponent(msg)}`, '_blank');
 };
 
-// ------------------ PAINEL AO VIVO COM AVATARES & FILTRO (06:00 ÀS 23:30) ------------------
+// ------------------ PAINEL AO VIVO ------------------
 let cacheTimelineOperacionalDia = [];
 
 function atualizarPrazoVisivelSuiri() {
@@ -1466,8 +1492,14 @@ window.carregarPainelAoVivo = async function() {
     if (empresaAtualId) {
         queryPontos = queryPontos.eq('empresa_id', empresaAtualId);
     }
-    const inicioJanelaHoje = new Date(`${hojeStr}T06:00:00`);
-    const fimJanelaHoje = new Date(`${hojeStr}T23:30:59.999`);
+    const {
+        suiri_historico_inicio: inicio, suiri_historico_fim: fim,
+        suiri_entrada_prevista: entrada, suiri_falta_a_partir: falta
+    } = window.suiriConfiguracoes.horarios();
+    const titulo = document.getElementById('suiri-titulo-janela');
+    if (titulo) titulo.textContent = `Histórico do dia (${inicio} às ${fim})`;
+    const inicioJanelaHoje = new Date(`${hojeStr}T${inicio}:00`);
+    const fimJanelaHoje = new Date(`${hojeStr}T${fim}:59.999`);
     const consultarExecucoes = cliente.from('suiri_historico_tarefas').select('registro')
         .eq('empresa_id', empresa).gte('concluida_em', inicioJanelaHoje.toISOString())
         .lte('concluida_em', fimJanelaHoje.toISOString()).order('concluida_em').order('id');
@@ -1584,11 +1616,11 @@ window.carregarPainelAoVivo = async function() {
             tagStatusHTML = `<span class="tag-status-colab tag-status-folga">Folga</span>`;
             textoDetalhe = `Dia de descanso semanal / agendado.`;
             classeBorda += ' colab-card-folga';
-        } else if (statusPontoHoje === 'falta' || horaAgoraStr >= '14:30') {
-            tagStatusHTML = `<span class="tag-status-colab tag-status-falta">Falta (+5h de atraso)</span>`;
-            textoDetalhe = `Não compareceu ao turno e ultrapassou 5 horas do horário limite.`;
+        } else if (statusPontoHoje === 'falta' || horaAgoraStr >= falta) {
+            tagStatusHTML = `<span class="tag-status-colab tag-status-falta">Falta</span>`;
+            textoDetalhe = statusPontoHoje === 'falta' ? 'Falta registrada.' : `Entrada não registrada até ${falta}.`;
             classeBorda += ' colab-card-falta';
-        } else if (horaAgoraStr >= '09:30') {
+        } else if (horaAgoraStr >= entrada) {
             tagStatusHTML = `<span class="tag-status-colab tag-status-atrasado">Atrasado</span>`;
             textoDetalhe = `Turno iniciado e entrada não registrada até ao momento.`;
             classeBorda += ' colab-card-atrasado';
@@ -1620,7 +1652,7 @@ window.carregarPainelAoVivo = async function() {
     cardsEmServico.forEach(c => containerGrade.appendChild(c));
     cardsAusentes.forEach(c => containerGrade.appendChild(c));
 
-    // ------------------ HISTÓRICO DAS 06:00 ÀS 23:30 ------------------
+    // ------------------ HISTÓRICO DO DIA ------------------
     cacheTimelineOperacionalDia = [];
 
     (pontosHoje || []).forEach(p => {
@@ -1742,7 +1774,7 @@ window.filtrarHistoricoDiarioPorColab = function(colabId) {
     const abertos = new Set([...containerHistorico.querySelectorAll('details[open]')].map(el => el.dataset.execucao));
     containerHistorico.innerHTML = '';
     if (itens.length === 0) {
-        containerHistorico.innerHTML = '<p class="status-texto" style="font-size:12px; text-align:center; padding:18px 0;">Nenhuma atividade registrada neste filtro entre as 06:00 e as 23:30.</p>';
+        containerHistorico.innerHTML = '<p class="status-texto" style="font-size:12px; text-align:center; padding:18px 0;">Nenhuma atividade registrada no período e funcionário selecionados.</p>';
         return;
     }
 

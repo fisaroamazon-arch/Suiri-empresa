@@ -22,7 +22,7 @@ async function backend(url,opts){
  else if(url==='/qa/login'){const user=users[req.email];result=user?{data:{user,session:{user}},error:null}:{error:{message:'Credenciais inválidas'}};}
  return {ok:true,json:async()=>result};
 }
-async function abrir(user){
+async function abrir(user, antesDaSessao){
  if(win){await fila;await new Promise(r=>setTimeout(r,350));await fila;win.close();}const vc=new VirtualConsole();vc.on('jsdomError',e=>{if(!e.message.includes('navigation'))errors.push(e.message);});
  const dom=new JSDOM(fs.readFileSync('index.html','utf8'),{url:'https://suiri.test/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc});win=dom.window;contextoAtual=dom.getInternalVMContext();
  win.addEventListener('error',e=>errors.push(e.message));win.console={...console,warn:msg=>calls.push({warn:msg})};
@@ -38,7 +38,9 @@ async function abrir(user){
   const f=script.getAttribute('src').split('?')[0];
   if(!f.startsWith('vendor/'))new vm.Script(fs.readFileSync(f,'utf8'),{filename:f}).runInContext(dom.getInternalVMContext());
  }
+ const sessaoVisivel = antesDaSessao?.();
  await esperar(()=>user?!el('tela-app').classList.contains('oculto'):true);
+ sessaoVisivel?.();
  await fila;await esperar(()=>!user||el('suiri-nav').children.length>0);return win;
 }
 const el=id=>win.document.getElementById(id),sel=s=>win.document.querySelector(s);
@@ -47,7 +49,23 @@ function input(id,value){el(id).value=value;el(id).dispatchEvent(new win.Event('
 function click(s){const x=typeof s==='string'?sel(s):s;assert.ok(x,'Elemento ausente: '+s);x.click();}
 async function submit(id){const f=el(id);const e=new win.Event('submit',{bubbles:true,cancelable:true});Object.defineProperty(e,'submitter',{value:f.querySelector('[type="submit"]')});f.dispatchEvent(e);await fila;}
 function nav(t){win.alternarTelas(t);}
-await abrir(users['admin@example.com']);assert.equal(el('suiri-nav').children.length,6);const todosIds=[...win.document.querySelectorAll('[id]')].map(n=>n.id);assert.equal(new Set(todosIds).size,todosIds.length);
+await abrir(users['admin@example.com'], () => {
+    const carregarEmpresa = win.carregarDadosEmpresa;
+    let liberar;
+    const espera = new Promise(resolve => { liberar = resolve; });
+    win.carregarDadosEmpresa = async () => {
+        await espera;
+        return carregarEmpresa();
+    };
+    return () => {
+        try {
+            assert.equal(el('suiri-nav').children.length, 6);
+            assert.equal(sel('#suiri-nav [aria-current]').dataset.telaSuiri, 'operacao');
+        } finally {
+            liberar();
+        }
+    };
+});assert.equal(el('suiri-nav').children.length,6);const todosIds=[...win.document.querySelectorAll('[id]')].map(n=>n.id);assert.equal(new Set(todosIds).size,todosIds.length);
 const faltando=[];for(const n of win.document.querySelectorAll('*'))for(const at of n.attributes)if(at.name.startsWith('on')){for(const m of at.value.matchAll(/(?<![.\w])(?:window\.)?([a-zA-Z_$][\w$]*)\s*\(/g)){if(['if','confirm'].includes(m[1]))continue;try{if(vm.runInContext('typeof '+m[1],domContext())!=='function')faltando.push(m[1]);}catch{faltando.push(m[1]);}}}
 assert.deepEqual([...new Set(faltando)],[]);console.log('unique element IDs and all static handler bindings: PASS');
 assert.equal(win.document.querySelectorAll('#suiri-nav svg').length,6);assert.equal(win.document.querySelectorAll('.suiri-marca-app img[src="marca-suiri.png"]').length,1);console.log('admin nav: 6 tabs with SVG icons and original Suiri logo PASS');
@@ -141,17 +159,41 @@ win.document.querySelectorAll('#form-nova-tarefa .input-subitem-dinamico')[1].va
 await win.criarTarefa();
 
 const hojeOperacao = win.dataLocal();
-await como(db, adminMissao, `update tarefas set status='em_andamento', assumido_por=$2, hora_inicio=$3
-    where id=$1`, [rotinaAoVivo.id, adminMissao, hojeOperacao + 'T09:58:00-03:00']);
 await win.carregarTarefas();
-const itemAoVivo = rotinaAoVivo.subitens[0].id;
-await win.acaoTarefaSuiri(rotinaAoVivo.id, 'iniciar_item', itemAoVivo);
+const emServico = 'lista-tarefas-em-servico';
+const toggleServico = sel('[aria-controls="lista-tarefas-em-servico"]');
+if (!el(emServico).classList.contains('oculto')) win.toggleCategoriaTarefas(emServico, toggleServico);
+const acionarTarefa = botao => vm.runInContext(
+    '(function () { return ' + botao.getAttribute('onclick') + ' })', domContext()
+).call(botao);
+const pegar = cardMissao(rotinaAoVivo).querySelector('.btn-iniciar');
+assert.equal(pegar.textContent, 'Pegar');
+await acionarTarefa(pegar);
+assert.equal(el(emServico).classList.contains('oculto'), false);
+assert.equal(toggleServico.getAttribute('aria-expanded'), 'true');
+assert.ok(el(emServico).contains(cardMissao(rotinaAoVivo)));
+assert.ok(cardMissao(rotinaAoVivo).querySelector('details').open);
+assert.equal(cardMissao(rotinaAoVivo).querySelectorAll('.missao-itens input[type="checkbox"]').length, 0);
+const botoesItens = () => [...cardMissao(rotinaAoVivo).querySelectorAll('.missao-acao-item')];
+assert.deepEqual(botoesItens().map(b => b.textContent), ['Iniciar', 'Iniciar']);
+await acionarTarefa(botoesItens()[0]);
+assert.deepEqual(botoesItens().map(b => b.textContent), ['Finalizar', 'Iniciar']);
+assert.ok(cardMissao(rotinaAoVivo).querySelector('details').open);
 await win.acaoTarefaSuiri(rotinaAoVivo.id, 'pausar');
 assert.match(cardMissao(rotinaAoVivo).textContent, /Retomar/);
 assert.doesNotMatch(cardMissao(rotinaAoVivo).textContent, /Finalizar/);
 await win.acaoTarefaSuiri(rotinaAoVivo.id, 'retomar');
-await win.acaoTarefaSuiri(rotinaAoVivo.id, 'concluir_item', itemAoVivo);
-assert.match(cardMissao(rotinaAoVivo).textContent, /Finalizar/);
+assert.deepEqual(botoesItens().map(b => b.textContent), ['Finalizar', 'Iniciar']);
+await acionarTarefa(botoesItens()[0]);
+assert.deepEqual(botoesItens().map(b => b.textContent), ['Reabrir', 'Iniciar']);
+const finalizarTarefa = cardMissao(rotinaAoVivo).querySelector('.missao-acoes .btn-concluir');
+assert.equal(finalizarTarefa.textContent, 'Finalizar tarefa');
+let confirmouTarefa = false;
+win.confirm = () => { confirmouTarefa = true; return false; };
+await acionarTarefa(finalizarTarefa);
+win.confirm = () => true;
+assert.ok(confirmouTarefa);
+assert.equal((await db.query('select status from tarefas where id=$1', [rotinaAoVivo.id])).rows[0].status, 'em_andamento');
 await como(db, adminMissao, `update tarefas set status='concluida', hora_fim=$2 where id=$1`,
     [rotinaAoVivo.id, hojeOperacao + 'T10:03:00-03:00']);
 await como(db, adminMissao, "update tarefas set status='pendente', hora_inicio=null, hora_fim=null where id=$1", [rotinaAoVivo.id]);
@@ -170,7 +212,7 @@ assert.equal(sel('#lista-historico-diario details').open, true);
 await db.query('delete from suiri_historico_tarefas where tarefa_id=$1', [rotinaAoVivo.id]);
 await db.query('delete from tarefas where id=$1', [rotinaAoVivo.id]);
 await win.carregarTarefas();
-console.log('Ao vivo e Missão: formulário único, pausa e checklist arquivado expansível: PASS');
+console.log('Ao vivo e Missão: Pegar expande, subtarefas passam de Iniciar a Finalizar e a tarefa exige confirmação: PASS');
 
 const coordenadasQA = {latitude: -27.5, longitude: -48.5, accuracy: 8};
 function simularGPS(obterCoordenadas) {
@@ -331,6 +373,58 @@ click('#suiri-atalhos-padrao');
 await esperar(() => sel('#suiri-form-navegacao [role="status"]').textContent === 'Ordem padrão restaurada.');
 assert.deepEqual(ordemNav(), ordemModelo);
 console.log('Navegação: edição da ordem, visibilidade, isolamento entre duas empresas, permissões e restauração passaram.');
+
+// Central de configurações: os formulários mantêm as permissões e abrem na seção correta.
+await db.exec(fs.readFileSync('banco/04_CATEGORIAS_COMPRAS.sql', 'utf8'));
+await db.exec(fs.readFileSync('banco/17_HORARIOS_DA_EMPRESA.sql', 'utf8'));
+await win.suiriCategorias.carregar();
+await win.carregarDadosEmpresa();
+nav('admin');
+const colaboradorConfig = users['staff@example.com'].id;
+el('select-inspecionar-colab').value = colaboradorConfig;
+await win.selecionarFuncionarioAdmin(colaboradorConfig);
+click('#suiri-atalho-editar-colab');
+assert.ok(el('suiri-config-equipe').open);
+assert.equal(el('suiri-config-colaborador').value, colaboradorConfig);
+assert.ok(el('suiri-config-equipe').contains(el('admin-box-permissoes')));
+assert.ok(el('suiri-config-equipe').contains(el('bloco-contrato-salario-inspecao')));
+assert.ok(!el('admin-box-permissoes').classList.contains('oculto'));
+assert.ok(el('suiri-config-categorias').contains(sel('[data-gerir-categorias="produto"]')));
+assert.ok(el('suiri-config-categorias').contains(sel('[data-gerir-categorias="fornecedor"]')));
+const categoriaConfig = sel('[data-gerir-categorias="produto"]');
+assert.equal(categoriaConfig.hidden, false);
+categoriaConfig.querySelector('[data-nome-categoria]').value = 'Itens de teste';
+click(categoriaConfig.querySelector('button'));
+await esperar(() => categoriaConfig.querySelector('[role="status"]').textContent === 'Categoria salva.');
+assert.ok([...el('select-categoria-pedido').options].some(o => o.text === 'Itens de teste'));
+el('check-is-gerente').checked = true;
+await win.salvarConfiguracaoCargo();
+await esperar(() => !win.inicializacaoSuiri);
+assert.equal((await db.query('select is_gerente from perfis where id=$1', [colaboradorConfig])).rows[0].is_gerente, true);
+el('check-is-gerente').checked = false;
+await win.salvarConfiguracaoCargo();
+await esperar(() => !win.inicializacaoSuiri);
+const formHorarios = el('suiri-form-horarios');
+assert.equal(formHorarios.elements.suiri_historico_inicio.value, '06:00');
+assert.equal(formHorarios.elements.suiri_entrada_prevista.value, '09:30');
+formHorarios.elements.suiri_historico_inicio.value = '07:00';
+formHorarios.elements.suiri_entrada_prevista.value = '10:00';
+await submit('suiri-form-horarios');
+await esperar(() => formHorarios.querySelector('[role="status"]').textContent === 'Horários salvos.');
+await win.carregarPainelAoVivo();
+assert.match(el('suiri-titulo-janela').textContent, /07:00 às 23:30/);
+const outroHorario = (await como(db, users['other@example.com'].id, 'select suiri_historico_inicio from empresas')).rows[0];
+assert.equal(outroHorario.suiri_historico_inicio, '06:00:00');
+assert.equal((await como(db, colaboradorConfig, "update empresas set suiri_historico_inicio='08:00' returning id")).rows.length, 0);
+await assert.rejects(como(db, adminMissao, "update empresas set suiri_historico_inicio='23:40'"), {code: '23514'});
+await abrir(users['staff@example.com']);
+nav('configuracoes');
+assert.ok(el('suiri-config-equipe').hidden);
+assert.ok(el('suiri-config-funcionamento').classList.contains('suiri-sem-acesso'));
+await abrir(users['admin@example.com']);
+nav('configuracoes');
+assert.equal(el('suiri-form-horarios').elements.suiri_historico_inicio.value, '07:00');
+console.log('Configurações: edição da equipe, categorias, horários, permissões e isolamento passaram.');
 
 // Exercise original supplier/payment, purchase and report functions.
 nav('gestao');click('[data-comercial-tab="contatos"]');input('contato-filtro','fornecedor');click('[data-suiri-acao="novo-contato"]');sel('#form-contato-suiri [name="nome"]').value='Destilaria de teste';await submit('form-contato-suiri');await esperar(()=>el('sugestoes-fornecedores').innerHTML.includes('Destilaria'));console.log('supplier and payable autocomplete: PASS');
