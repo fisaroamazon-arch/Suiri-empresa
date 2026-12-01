@@ -55,6 +55,11 @@ def preparar(projeto, destino, ambiente, revisao):
     if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9.-]{0,49}', revisao):
         raise ValueError('Informe uma revisão curta, como o identificador do commit.')
     config = configurar(projeto, ambiente)
+    versao_app = os.environ.get('SUIRI_VERSION_NAME')
+    if versao_app:
+        if not re.fullmatch(r'\d+\.\d+\.\d+', versao_app):
+            raise ValueError('Use uma versão no formato 4.4.3.')
+        config['versaoApp'] = versao_app
     arquivos = set(['index.html', 'manifest.json', 'sw.js', 'marca-suiri.png',
                     'icon-192x192.png', 'icon-512x512.png',
                     'android/android-web.js', 'android/android-web.css'])

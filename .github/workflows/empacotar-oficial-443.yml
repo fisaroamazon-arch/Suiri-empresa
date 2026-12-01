@@ -1,0 +1,113 @@
+name: Empacotar versão oficial 4.4.3
+
+on:
+  push:
+    branches: [codex/fase-2-base-unificada]
+    paths: [.github/workflows/empacotar-oficial-443.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: suiri-empresa-443
+  cancel-in-progress: false
+
+jobs:
+  assinar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Conferir os segredos de assinatura
+        env:
+          SUIRI_SIGNING_KEYSTORE_BASE64: ${{ secrets.SUIRI_SIGNING_KEYSTORE_BASE64 }}
+          SUIRI_KEYSTORE_PASSWORD: ${{ secrets.SUIRI_KEYSTORE_PASSWORD }}
+        run: |
+          if [[ -z "$SUIRI_SIGNING_KEYSTORE_BASE64" || -z "$SUIRI_KEYSTORE_PASSWORD" ]]; then
+            echo 'Cadastre os dois segredos de assinatura antes de gerar o APK oficial.' >&2
+            exit 1
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Testar com dados fictícios
+        env:
+          TZ: America/Sao_Paulo
+        run: |
+          npm ci --prefix validacao --ignore-scripts
+          npm test --prefix validacao
+      - name: Preparar Android SDK 35
+        run: |
+          sdk="$RUNNER_TEMP/android-sdk"
+          mkdir -p "$sdk/platforms" "$sdk/build-tools"
+          cd "$sdk"
+          curl -fsSL --retry 3 https://dl.google.com/android/repository/platform-35_r02.zip -o platform.zip
+          curl -fsSL --retry 3 https://dl.google.com/android/repository/build-tools_r35_linux.zip -o build-tools.zip
+          sha256sum --check <<'SUMS'
+          0988cacad01b38a18a47bac14a0695f246bc76c1b06c0eeb8eb0dc825ab0c8e0  platform.zip
+          bd3a4966912eb8b30ed0d00b0cda6b6543b949d5ffe00bea54c04c81e1561d88  build-tools.zip
+          SUMS
+          unzip -q platform.zip -d platforms
+          unzip -q build-tools.zip -d build-tools
+          mv build-tools/android-15 build-tools/35.0.0
+          printf 'ANDROID_SDK_ROOT=%s\n' "$sdk" >> "$GITHUB_ENV"
+      - name: Assinar o APK e conferir a correspondência com o site
+        env:
+          SUIRI_SIGNING_KEYSTORE_BASE64: ${{ secrets.SUIRI_SIGNING_KEYSTORE_BASE64 }}
+          SUIRI_KEYSTORE_PASSWORD: ${{ secrets.SUIRI_KEYSTORE_PASSWORD }}
+          SUIRI_ANDROID_CHANNEL: oficial
+          SUIRI_VERSION_NAME: 4.4.3
+          SUIRI_VERSION_CODE: 44300
+        run: |
+          umask 077
+          export SUIRI_TEST_KEYSTORE="$RUNNER_TEMP/suiri-oficial.p12"
+          trap 'rm -f "$SUIRI_TEST_KEYSTORE"' EXIT
+          printf '%s' "$SUIRI_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$SUIRI_TEST_KEYSTORE"
+          unset SUIRI_SIGNING_KEYSTORE_BASE64
+
+          sdk="$ANDROID_SDK_ROOT/build-tools/35.0.0"
+          "$sdk/aapt2" dump badging downloads/Suiri-Empresa.apk > "$RUNNER_TEMP/suiri-versao-anterior"
+          grep -qF "package: name='br.com.suiri.empresateste'" "$RUNNER_TEMP/suiri-versao-anterior"
+          grep -qF "versionName='4.4.2'" "$RUNNER_TEMP/suiri-versao-anterior"
+
+          python3 android/preparar-assets.py . "$RUNNER_TEMP/suiri-web" \
+            --ambiente producao --revisao "$(git rev-parse --short=12 HEAD)"
+          apk="$RUNNER_TEMP/Suiri-Empresa.apk"
+          bash android/build-test.sh "$RUNNER_TEMP/suiri-web" "$apk"
+          "$sdk/aapt2" dump badging "$apk" > "$RUNNER_TEMP/suiri-versao-atual"
+          grep -F "package: name='br.com.suiri.empresa'" "$RUNNER_TEMP/suiri-versao-atual"
+          grep -F "versionCode='44300' versionName='4.4.3'" "$RUNNER_TEMP/suiri-versao-atual"
+          "$sdk/apksigner" verify --print-certs "$apk"
+          python3 android/package-web.py "$RUNNER_TEMP/suiri-web" "$apk" "$RUNNER_TEMP/Suiri-Web-e-APK.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Suiri-Empresa-4.4.3
+          path: ${{ runner.temp }}/Suiri-Web-e-APK.zip
+          if-no-files-found: error
+
+  preparar-PR:
+    needs: assinar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Suiri-Empresa-4.4.3
+          path: ${{ runner.temp }}/suiri-release
+      - name: Atualizar somente o PR em revisão
+        run: |
+          test "$GITHUB_REF_NAME" = codex/fase-2-base-unificada
+          unzip -oq "$RUNNER_TEMP/suiri-release/Suiri-Web-e-APK.zip" -d .
+          git add -- index.html suiri-config.js suiri-build.json downloads/Suiri-Empresa.apk
+          git diff --exit-code
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Prepara site e APK oficiais 4.4.3 para publicação'
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
