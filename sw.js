@@ -1,17 +1,48 @@
-// Cache the application files only. Auth, APIs and company records are never cached here.
-const SCOPE_PATH=new URL(self.registration.scope).pathname;
-const CACHE_NAME='suiri-empresa-v4-3-'+SCOPE_PATH;
-const FILES=['./','index.html','style.css','marca.css','visual-suiri.css','visual-suiri.js','marca-suiri.png','app-core.js','app-operacional.js','app-gestao.js','app-empresa.js','app-consumo.js','cardapio-original.js','manifest.json','icon-192x192.png','icon-512x512.png','vendor/supabase.js','vendor/html2pdf.bundle.min.js','vendor/zxing.min.js'];
-const urls=new Set(FILES.map(file=>new URL(file,self.registration.scope).pathname));
-self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
-self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
-self.addEventListener('fetch',event=>{
- const url=new URL(event.request.url);
- if(event.request.method!=='GET'||url.origin!==self.location.origin||!urls.has(url.pathname))return;
- event.respondWith(fetch(event.request).then(response=>{
-  if(response.ok){const clone=response.clone();event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.put(event.request,clone)));}return response;
- }).catch(async()=>{
-  const cache=await caches.open(CACHE_NAME);
-  return(await cache.match(event.request,{ignoreSearch:true}))||(event.request.mode==='navigate'?await cache.match(new URL('index.html',self.registration.scope).href):null)||Response.error();
- }));
+// O cache contém somente a interface estática, sem respostas da API.
+const escopo = new URL(self.registration.scope);
+const versao = new URL(self.location.href).searchParams.get('v') || 'fonte';
+const prefixo = 'suiri-empresa:' + escopo.pathname + ':';
+const cacheNome = prefixo + versao;
+const arquivos = [
+    'index.html', 'manifest.json', 'marca-suiri.png', 'icon-192x192.png', 'icon-512x512.png',
+    'fonts/fonts.css', 'fonts/bricolage-grotesque-latin-ext.woff2', 'fonts/bricolage-grotesque-latin.woff2',
+    'fonts/inter-latin-ext.woff2', 'fonts/inter-latin.woff2'
+];
+const index = new URL('index.html', escopo);
+
+self.addEventListener('install', event => event.waitUntil((async () => {
+    const cache = await caches.open(cacheNome);
+    const resposta = await fetch(index, {cache: 'reload'});
+    if (!resposta.ok) throw new Error('Não foi possível baixar a página.');
+    const html = await resposta.clone().text();
+    const referencias = [...html.matchAll(/(?:src|href)="([a-zA-Z0-9_./-]+\.(?:js|css)(?:\?[^"]*)?)"/g)]
+        .map(item => item[1]);
+    await cache.addAll([...new Set([...arquivos.slice(1), ...referencias])]
+        .map(item => new Request(new URL(item, escopo), {cache: 'reload'})));
+    await cache.put(index, resposta);
+})()));
+
+self.addEventListener('activate', event => event.waitUntil((async () => {
+    const nomes = await caches.keys();
+    await Promise.all(nomes
+        .filter(nome => nome !== cacheNome &&
+            (nome.startsWith(prefixo) || /^suiri-empresa-v[^/]+-/.test(nome) && nome.slice(nome.indexOf('/')) === escopo.pathname))
+        .map(nome => caches.delete(nome)));
+    await self.clients.claim();
+})()));
+
+self.addEventListener('fetch', event => {
+    const {request} = event;
+    const url = new URL(request.url);
+    if (request.method !== 'GET' || !url.href.startsWith(escopo.href)) return;
+    if (request.mode === 'navigate' && (url.pathname === escopo.pathname || url.pathname === index.pathname)) {
+        event.respondWith(fetch(request).catch(async () => (await (await caches.open(cacheNome)).match(index)) || Response.error()));
+        return;
+    }
+    const caminho = url.pathname.slice(escopo.pathname.length);
+    if (!arquivos.includes(caminho) && !/\.(js|css)$/.test(caminho)) return;
+    event.respondWith((async () => {
+        const cache = await caches.open(cacheNome);
+        return (await cache.match(request)) || fetch(request);
+    })());
 });

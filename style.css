@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('./fonts/fonts.css');
 
 :root { 
     --cor-primaria: #0F4C5C;       
@@ -747,9 +747,15 @@ button { font-family: 'Inter', sans-serif; outline: none; }
     gap: 8px;
     cursor: pointer;
     flex: 1;
+    min-width: 0;
     user-select: none;
 }
+.subtarefa-item label > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
 .subtarefa-item input[type="checkbox"] {
+    flex: none;
     width: 16px;
     height: 16px;
     cursor: pointer;
