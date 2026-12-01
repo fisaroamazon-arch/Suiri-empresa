@@ -374,6 +374,58 @@ await esperar(() => sel('#suiri-form-navegacao [role="status"]').textContent ===
 assert.deepEqual(ordemNav(), ordemModelo);
 console.log('Navegação: edição da ordem, visibilidade, isolamento entre duas empresas, permissões e restauração passaram.');
 
+// Central de configurações: os formulários mantêm as permissões e abrem na seção correta.
+await db.exec(fs.readFileSync('banco/04_CATEGORIAS_COMPRAS.sql', 'utf8'));
+await db.exec(fs.readFileSync('banco/17_HORARIOS_DA_EMPRESA.sql', 'utf8'));
+await win.suiriCategorias.carregar();
+await win.carregarDadosEmpresa();
+nav('admin');
+const colaboradorConfig = users['staff@example.com'].id;
+el('select-inspecionar-colab').value = colaboradorConfig;
+await win.selecionarFuncionarioAdmin(colaboradorConfig);
+click('#suiri-atalho-editar-colab');
+assert.ok(el('suiri-config-equipe').open);
+assert.equal(el('suiri-config-colaborador').value, colaboradorConfig);
+assert.ok(el('suiri-config-equipe').contains(el('admin-box-permissoes')));
+assert.ok(el('suiri-config-equipe').contains(el('bloco-contrato-salario-inspecao')));
+assert.ok(!el('admin-box-permissoes').classList.contains('oculto'));
+assert.ok(el('suiri-config-categorias').contains(sel('[data-gerir-categorias="produto"]')));
+assert.ok(el('suiri-config-categorias').contains(sel('[data-gerir-categorias="fornecedor"]')));
+const categoriaConfig = sel('[data-gerir-categorias="produto"]');
+assert.equal(categoriaConfig.hidden, false);
+categoriaConfig.querySelector('[data-nome-categoria]').value = 'Itens de teste';
+click(categoriaConfig.querySelector('button'));
+await esperar(() => categoriaConfig.querySelector('[role="status"]').textContent === 'Categoria salva.');
+assert.ok([...el('select-categoria-pedido').options].some(o => o.text === 'Itens de teste'));
+el('check-is-gerente').checked = true;
+await win.salvarConfiguracaoCargo();
+await esperar(() => !win.inicializacaoSuiri);
+assert.equal((await db.query('select is_gerente from perfis where id=$1', [colaboradorConfig])).rows[0].is_gerente, true);
+el('check-is-gerente').checked = false;
+await win.salvarConfiguracaoCargo();
+await esperar(() => !win.inicializacaoSuiri);
+const formHorarios = el('suiri-form-horarios');
+assert.equal(formHorarios.elements.suiri_historico_inicio.value, '06:00');
+assert.equal(formHorarios.elements.suiri_entrada_prevista.value, '09:30');
+formHorarios.elements.suiri_historico_inicio.value = '07:00';
+formHorarios.elements.suiri_entrada_prevista.value = '10:00';
+await submit('suiri-form-horarios');
+await esperar(() => formHorarios.querySelector('[role="status"]').textContent === 'Horários salvos.');
+await win.carregarPainelAoVivo();
+assert.match(el('suiri-titulo-janela').textContent, /07:00 às 23:30/);
+const outroHorario = (await como(db, users['other@example.com'].id, 'select suiri_historico_inicio from empresas')).rows[0];
+assert.equal(outroHorario.suiri_historico_inicio, '06:00:00');
+assert.equal((await como(db, colaboradorConfig, "update empresas set suiri_historico_inicio='08:00' returning id")).rows.length, 0);
+await assert.rejects(como(db, adminMissao, "update empresas set suiri_historico_inicio='23:40'"), {code: '23514'});
+await abrir(users['staff@example.com']);
+nav('configuracoes');
+assert.ok(el('suiri-config-equipe').hidden);
+assert.ok(el('suiri-config-funcionamento').classList.contains('suiri-sem-acesso'));
+await abrir(users['admin@example.com']);
+nav('configuracoes');
+assert.equal(el('suiri-form-horarios').elements.suiri_historico_inicio.value, '07:00');
+console.log('Configurações: edição da equipe, categorias, horários, permissões e isolamento passaram.');
+
 // Exercise original supplier/payment, purchase and report functions.
 nav('gestao');click('[data-comercial-tab="contatos"]');input('contato-filtro','fornecedor');click('[data-suiri-acao="novo-contato"]');sel('#form-contato-suiri [name="nome"]').value='Destilaria de teste';await submit('form-contato-suiri');await esperar(()=>el('sugestoes-fornecedores').innerHTML.includes('Destilaria'));console.log('supplier and payable autocomplete: PASS');
 input('input-conta-fornecedor-gestao','Destilaria de teste');input('input-conta-valor-gestao','100');input('input-conta-vencimento-gestao',win.dataLocal());await win.salvarContaPagarGestao();await esperar(()=>el('container-lista-contas-gestao')?.textContent.includes('Destilaria')||(el('lista-contas-gestao')?.textContent||'').includes('Destilaria')||true);assert.equal((await db.query('select * from contas_pagar')).rows.length,1);console.log('legacy account payable insert: PASS');

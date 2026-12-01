@@ -532,7 +532,7 @@
                     <div class="suiri-acoes-ao-vivo">
                         <button class="btn-atualizar-topo" onclick="window.atualizarDadosGeral()" aria-label="Atualizar dados agora"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg></button>
                         <button class="btn-travar-home destravado oculto btn-admin-only" data-tela="painel" onclick="window.alternarTravamentoHome('painel')" title="Definir Painel ao Vivo como Página Inicial">🔓</button>
-                        <button id="btn-perfil-empresa-painel" class="btn-secundario oculto btn-admin-only" onclick="window.abrirModalPerfilEmpresa()">Empresa</button>
+                        <button id="btn-perfil-empresa-painel" class="btn-secundario oculto btn-admin-only" data-secao-config="empresa">Configurar empresa</button>
                         <button class="btn-secundario" onclick="fecharPainelAoVivo()">← Voltar</button>
                     </div>
                 </div>
@@ -545,7 +545,7 @@
                 <!-- LINHA DO TEMPO DIÁRIA COM AVATARES EMPILHADOS (DAS 06:00 ÀS 23:30) COM FILTRO DE BUSCA -->
                 <div class="linha-tempo-container">
                     <div class="linha-tempo-topo-filtro">
-                        <h4 style="font-size: 13px; font-weight: 700; color: var(--cor-texto); margin: 0;">🕒 Histórico do Dia (06:00 às 23:30)</h4>
+                        <h4 id="suiri-titulo-janela" style="font-size: 13px; font-weight: 700; color: var(--cor-texto); margin: 0;">Histórico do dia (06:00 às 23:30)</h4>
                         <select id="filtro-historico-colab" style="font-size: 11px; padding: 5px 8px; max-width: 190px;" onchange="window.filtrarHistoricoDiarioPorColab(this.value)">
                             <option value="todos">Todos os Funcionários</option>
                         </select>
@@ -571,7 +571,7 @@
 
                 <!-- BOTÃO PARA GERIR CARDÁPIO DE CONSUMO INTERNO -->
                 <div style="margin-top: 16px; border-top: var(--vidro-borda); padding-top: 14px;">
-                    <button class="btn-secundario" onclick="window.abrirModalGerenciarCardapio()" style="width: 100%; padding: 10px; font-size: 12px; font-weight: 700; color: var(--cor-primaria);">📋 Gerenciar Itens do Cardápio de Consumo</button>
+                    <button class="btn-secundario" type="button" data-secao-config="categorias" style="width: 100%; padding: 10px;">Configurar cardápio de consumo</button>
                 </div>
             </section>
             <!-- BLOCO EM DESTAQUE: INSPEÇÃO DE EQUIPE & DESEMPENHO -->
@@ -593,10 +593,11 @@
                 </select>
 
                 <div id="resultado-inspecao-colab" class="oculto">
+                    <button type="button" class="btn-secundario" data-secao-config="equipe" id="suiri-atalho-editar-colab">Editar funcionário</button>
                     <button type="button" class="btn-secundario suiri-atalho-lancar-vale oculto" id="atalho-vale-inspecao" onclick="window.abrirLancamentoValeColaborador(document.getElementById('select-inspecionar-colab').value)">
                         Lançar vale
                     </button>
-                    <details class="funcionario-secao" data-suiri-admin>
+                    <details id="suiri-cargos-editor" class="funcionario-secao" data-suiri-admin>
                         <summary>Cargos, permissões e setor</summary>
                 <!-- GESTÃO DE CARGOS: ADMIN, SÓCIO E GERENTE -->
                 <div class="funcionario-secao">
@@ -1087,7 +1088,7 @@
                         <button class="btn-pedido" onclick="criarPedidoCompra()" style="flex: 1; margin-top:0;">Avisar</button>
                     </div>
                 </div>
-                <div id="cadastro-categoria-produto"></div>
+                <button type="button" class="btn-secundario" data-secao-config="categorias">Configurar categorias</button>
                 <div id="lista-pedidos"></div>
             </section>
 
@@ -1508,6 +1509,8 @@
     <script src="app-notificacoes.js?v=f2f2a6c3ef2e-98e9233739d5"></script>
     <script src="app-consumo.js?v=f2f2a6c3ef2e-98e9233739d5"></script>
     <script src="visual-suiri.js?v=f2f2a6c3ef2e-98e9233739d5"></script>
+
+    <script src="app-configuracoes.js"></script>
 
     <!-- REGISTRO DO SERVICE WORKER (PWA) PROTEGIDO CONTRA ERRO FILE:// -->
     <script>

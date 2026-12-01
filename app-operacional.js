@@ -1422,7 +1422,7 @@ window.cobrarTarefaWhatsApp = function(telefone, nome, titulo, limite) {
     window.open(`https://wa.me/${numFinal}?text=${encodeURIComponent(msg)}`, '_blank');
 };
 
-// ------------------ PAINEL AO VIVO COM AVATARES & FILTRO (06:00 ÀS 23:30) ------------------
+// ------------------ PAINEL AO VIVO ------------------
 let cacheTimelineOperacionalDia = [];
 
 function atualizarPrazoVisivelSuiri() {
@@ -1492,8 +1492,14 @@ window.carregarPainelAoVivo = async function() {
     if (empresaAtualId) {
         queryPontos = queryPontos.eq('empresa_id', empresaAtualId);
     }
-    const inicioJanelaHoje = new Date(`${hojeStr}T06:00:00`);
-    const fimJanelaHoje = new Date(`${hojeStr}T23:30:59.999`);
+    const {
+        suiri_historico_inicio: inicio, suiri_historico_fim: fim,
+        suiri_entrada_prevista: entrada, suiri_falta_a_partir: falta
+    } = window.suiriConfiguracoes.horarios();
+    const titulo = document.getElementById('suiri-titulo-janela');
+    if (titulo) titulo.textContent = `Histórico do dia (${inicio} às ${fim})`;
+    const inicioJanelaHoje = new Date(`${hojeStr}T${inicio}:00`);
+    const fimJanelaHoje = new Date(`${hojeStr}T${fim}:59.999`);
     const consultarExecucoes = cliente.from('suiri_historico_tarefas').select('registro')
         .eq('empresa_id', empresa).gte('concluida_em', inicioJanelaHoje.toISOString())
         .lte('concluida_em', fimJanelaHoje.toISOString()).order('concluida_em').order('id');
@@ -1610,11 +1616,11 @@ window.carregarPainelAoVivo = async function() {
             tagStatusHTML = `<span class="tag-status-colab tag-status-folga">Folga</span>`;
             textoDetalhe = `Dia de descanso semanal / agendado.`;
             classeBorda += ' colab-card-folga';
-        } else if (statusPontoHoje === 'falta' || horaAgoraStr >= '14:30') {
-            tagStatusHTML = `<span class="tag-status-colab tag-status-falta">Falta (+5h de atraso)</span>`;
-            textoDetalhe = `Não compareceu ao turno e ultrapassou 5 horas do horário limite.`;
+        } else if (statusPontoHoje === 'falta' || horaAgoraStr >= falta) {
+            tagStatusHTML = `<span class="tag-status-colab tag-status-falta">Falta</span>`;
+            textoDetalhe = statusPontoHoje === 'falta' ? 'Falta registrada.' : `Entrada não registrada até ${falta}.`;
             classeBorda += ' colab-card-falta';
-        } else if (horaAgoraStr >= '09:30') {
+        } else if (horaAgoraStr >= entrada) {
             tagStatusHTML = `<span class="tag-status-colab tag-status-atrasado">Atrasado</span>`;
             textoDetalhe = `Turno iniciado e entrada não registrada até ao momento.`;
             classeBorda += ' colab-card-atrasado';
@@ -1646,7 +1652,7 @@ window.carregarPainelAoVivo = async function() {
     cardsEmServico.forEach(c => containerGrade.appendChild(c));
     cardsAusentes.forEach(c => containerGrade.appendChild(c));
 
-    // ------------------ HISTÓRICO DAS 06:00 ÀS 23:30 ------------------
+    // ------------------ HISTÓRICO DO DIA ------------------
     cacheTimelineOperacionalDia = [];
 
     (pontosHoje || []).forEach(p => {
@@ -1768,7 +1774,7 @@ window.filtrarHistoricoDiarioPorColab = function(colabId) {
     const abertos = new Set([...containerHistorico.querySelectorAll('details[open]')].map(el => el.dataset.execucao));
     containerHistorico.innerHTML = '';
     if (itens.length === 0) {
-        containerHistorico.innerHTML = '<p class="status-texto" style="font-size:12px; text-align:center; padding:18px 0;">Nenhuma atividade registrada neste filtro entre as 06:00 e as 23:30.</p>';
+        containerHistorico.innerHTML = '<p class="status-texto" style="font-size:12px; text-align:center; padding:18px 0;">Nenhuma atividade registrada no período e funcionário selecionados.</p>';
         return;
     }
 
