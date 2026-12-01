@@ -42,10 +42,11 @@ async function criarTarefa(autonoma) {
     return tarefa.id;
 }
 
-async function ranking(id) {
+async function respostaRanking(id) {
     const {rows:[resultado]} = await como(db, id, 'select suiri_campeoes_mes() as ranking');
-    return resultado.ranking.participantes;
+    return resultado.ranking;
 }
+const ranking = async id => (await respostaRanking(id)).participantes;
 
 const coletiva = await criarTarefa(false);
 await como(db, ajudante, 'update tarefas set ajudantes=array[$1]::uuid[] where id=$2', [ajudante, coletiva]);
@@ -71,5 +72,29 @@ await assert.rejects(() => concluir(responsavel, autonoma));
 await concluir(admin, autonoma);
 assert.deepEqual((await ranking(responsavel)).map(p => p.pontos), [8.75, 3.25, 0]);
 assert.deepEqual((await db.query('select hora_fim from tarefas where id=$1', [autonoma])).rows[0].hora_fim, original);
+for (const numero of ['09_CONFIGURACAO_MODULOS', '10_RANKING_POR_EMPRESA']) {
+    const sql = readFileSync(new URL('../banco/' + numero + '.sql', import.meta.url), 'utf8');
+    await db.exec(sql);
+    await db.exec(sql);
+}
+assert.equal((await respostaRanking(responsavel)).habilitado, true);
+const configurar = habilitado => como(db, admin, 'select suiri_configurar_modulo_v1($1,$2)', ['ranking', habilitado]);
+await configurar(false);
+assert.equal((await respostaRanking(responsavel)).habilitado, false);
+assert.deepEqual(await ranking(responsavel), []);
+const {rows: [privilegios]} = await db.query("select has_function_privilege('authenticated', 'suiri_private.calcular_campeoes_mes()', 'execute') as calculo");
+assert.equal(privilegios.calculo, false);
+const {rows: [respostaPrivada]} = await como(db, responsavel, 'select suiri_private.campeoes_mes() as ranking');
+assert.deepEqual(respostaPrivada.ranking.participantes, []);
+assert.equal((await respostaRanking(concorrente)).habilitado, true);
+assert.deepEqual((await ranking(concorrente)).map(p => p.pontos), [0]);
+
+const enquantoOculto = await criarTarefa(false);
+await concluir(responsavel, enquantoOculto);
+assert.deepEqual(await ranking(responsavel), []);
+await configurar(true);
+assert.deepEqual((await ranking(responsavel)).map(p => p.pontos), [15.25, 3.25, 0]);
+
 await db.close();
+console.log('Ranking por empresa: consulta isolada, pontuação preservada e reativação passaram.');
 console.log('Ranking: previsão congelada, rateio, conclusão repetida, atraso, aprovação, isolamento e permissões passaram.');
