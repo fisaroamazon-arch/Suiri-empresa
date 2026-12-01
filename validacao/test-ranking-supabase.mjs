@@ -38,9 +38,11 @@ async function chamar(path, token, body, key = ANON_KEY) {
 }
 const rpc = (nome, token, body = {}) => chamar('/rest/v1/rpc/' + nome, token, body);
 
-async function criarMembro(nome, email, cnpj) {
+async function criarMembro(nome, email, cnpj, modelo = null) {
     const password = randomBytes(24).toString('hex');
-    const cadastro = await chamar('/auth/v1/admin/users', SERVICE_ROLE_KEY, {email, password, email_confirm: true}, SERVICE_ROLE_KEY);
+    const user_metadata = modelo ? {nome, suiri_cnpj: cnpj, suiri_empresa: {nome_fantasia: 'Empresa de teste', modelo}} : {};
+    const cadastro = await chamar('/auth/v1/admin/users', SERVICE_ROLE_KEY,
+        {email, password, email_confirm: true, user_metadata}, SERVICE_ROLE_KEY);
     assert.ok(cadastro.ok, 'Cadastro da conta fictícia falhou (HTTP ' + cadastro.status + ').');
     const login = await chamar('/auth/v1/token?grant_type=password', ANON_KEY, {email, password});
     const token = login.data.access_token;
@@ -170,3 +172,32 @@ assert.equal((await alterarTeste(admin, 'a', false)).data, false);
 sql(migracaoDependencias);
 assert.equal((await modulos(admin)).find(item => item.modulo === 'ranking').habilitado, true);
 console.log('Supabase local: dependências de módulos, isolamento, concorrência e proteção contra ciclos passaram.');
+
+sql(ler('../banco/13_MODELOS_E_SETORES_EMPRESA.sql'));
+const adminMercado = await criarMembro('Admin Mercado', 'admin-mercado@example.com', '11222333000181', 'mercado');
+const catalogo = await fetch(API_URL + '/rest/v1/suiri_modelos_segmento?select=codigo', {
+    headers: {apikey: ANON_KEY, Authorization: 'Bearer ' + ANON_KEY}
+});
+assert.ok(catalogo.ok);
+assert.equal((await catalogo.json()).length, 10);
+
+const setores = async token => {
+    const resposta = await rpc('suiri_setores_empresa_v1', token);
+    assert.ok(resposta.ok);
+    return resposta.data;
+};
+const salvarSetor = (token, codigo, nome) => rpc('suiri_salvar_setor_empresa_v1', token, {p_codigo: codigo, p_nome: nome});
+assert.equal((await setores(adminMercado)).modelo, 'mercado');
+assert.equal((await setores(admin)).modelo, null);
+assert.equal((await salvarSetor(novo, null, 'Setor sem autorização')).status, 403);
+const criado = await salvarSetor(admin, null, 'Eventos do restaurante');
+assert.ok(criado.ok);
+const codigoSetor = criado.data.setores.find(item => item.nome === 'Eventos do restaurante').codigo;
+assert.equal((await salvarSetor(adminMercado, codigoSetor, 'Outro setor')).data.code, '22023');
+assert.ok((await salvarSetor(admin, 'cozinha', 'Produção')).ok);
+const restaurante = await rpc('suiri_aplicar_modelo_empresa_v1', admin, {p_modelo: 'restaurante'});
+assert.ok(restaurante.ok);
+assert.equal(restaurante.data.modelo, 'restaurante');
+assert.equal(restaurante.data.setores.find(item => item.codigo === 'cozinha').nome, 'Produção');
+assert.equal((await setores(adminMercado)).modelo, 'mercado');
+console.log('Supabase local: CNAE selecionável, cadastros, catálogo e setores por empresa passaram.');

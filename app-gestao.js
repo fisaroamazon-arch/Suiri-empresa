@@ -1112,7 +1112,7 @@ window.gerarRelatorio = async function() {
     const categoriaPdf = tipoSelecionado === 'pedidos' && filtroCategoria !== 'todos'
         ? ` | Categoria: ${window.suiriCategorias?.nome(filtroCategoria) || filtroCategoria}` : '';
     const subtituloPdf = (filtroFunc === 'todos'
-        ? `${nomeTipo} | Período: ${dataI} a ${dataF} (Setor: ${filtroSetor.toUpperCase()})` 
+        ? `${nomeTipo} | Período: ${dataI} a ${dataF} (Setor: ${(window.suiriSegmentos?.rotulo(filtroSetor) ?? filtroSetor).toUpperCase()})`
         : `${nomeTipo}: ${nomeFiltroFunc} | Período: ${dataI} a ${dataF}`) + categoriaPdf;
     
     // Nomenclatura Inteligente do Arquivo PDF (ex: Relatorio_Filipe_23-10-2026.pdf)
