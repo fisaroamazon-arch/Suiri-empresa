@@ -53,16 +53,32 @@ with ZipFile(sys.argv[1], "a", compression=ZIP_DEFLATED) as apk:
 PY
 "$tools/zipalign" -f 4 "$temp/unsigned.apk" "$temp/aligned.apk"
 
-keystore=${SUIRI_TEST_KEYSTORE:?Informe o caminho da chave de teste em SUIRI_TEST_KEYSTORE}
-if [[ "$ambiente" == producao && ! -f "$keystore" ]]; then
-  printf '%s\n' 'O APK de produção exige a chave de assinatura existente.' >&2
-  exit 1
+keystore=${SUIRI_TEST_KEYSTORE:?Informe o caminho do arquivo de assinatura em SUIRI_TEST_KEYSTORE}
+alias_chave=${SUIRI_SIGNING_ALIAS:-suiri-teste}
+if [[ "$ambiente" == producao ]]; then
+  if [[ ! -f "$keystore" ]]; then
+    printf '%s\n' 'O APK de produção exige o arquivo de assinatura existente.' >&2
+    exit 1
+  fi
+  : "${SUIRI_KEYSTORE_PASSWORD:?Configure a senha da assinatura do APK de produção}"
+else
+  SUIRI_KEYSTORE_PASSWORD=${SUIRI_KEYSTORE_PASSWORD:-android}
 fi
+SUIRI_KEY_PASSWORD=${SUIRI_KEY_PASSWORD:-$SUIRI_KEYSTORE_PASSWORD}
+export SUIRI_KEYSTORE_PASSWORD SUIRI_KEY_PASSWORD
+
 if [[ ! -f "$keystore" ]]; then
-  keytool -genkeypair -keystore "$keystore" -storepass android -keypass android \
-    -alias suiri-teste -keyalg RSA -keysize 2048 -validity 3650 -dname 'CN=Suíri Empresa Teste'
+  keytool -genkeypair -keystore "$keystore" -storepass:env SUIRI_KEYSTORE_PASSWORD \
+    -keypass:env SUIRI_KEY_PASSWORD -alias "$alias_chave" -keyalg RSA -keysize 2048 \
+    -validity 3650 -dname 'CN=Suíri Empresa Teste'
+fi
+"$tools/apksigner" sign --ks "$keystore" --ks-key-alias "$alias_chave" \
+  --ks-pass env:SUIRI_KEYSTORE_PASSWORD --key-pass env:SUIRI_KEY_PASSWORD \
+  --out "$temp/signed.apk" "$temp/aligned.apk"
+if [[ "$ambiente" == producao ]]; then
+  bash "$android/verificar-atualizacao.sh" "$android/../downloads/Suiri-Empresa.apk" "$temp/signed.apk"
+else
+  "$tools/apksigner" verify --verbose "$temp/signed.apk"
 fi
 mkdir -p "$(dirname "$output")"
-"$tools/apksigner" sign --ks "$keystore" --ks-key-alias suiri-teste --ks-pass pass:android \
-    --key-pass pass:android --out "$output" "$temp/aligned.apk"
-"$tools/apksigner" verify --verbose "$output"
+mv "$temp/signed.apk" "$output"

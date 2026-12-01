@@ -49,3 +49,19 @@ jobs:
           bash android/build-test.sh "${RUNNER_TEMP}/suiri-web" "${RUNNER_TEMP}/Suiri-Verificacao.apk"
           python3 android/package-web.py "${RUNNER_TEMP}/suiri-web" \
             "${RUNNER_TEMP}/Suiri-Verificacao.apk" "${RUNNER_TEMP}/Suiri-Verificacao.zip"
+      - name: Validar a compatibilidade de atualização
+        env:
+          SUIRI_TEST_KEYSTORE: ${{ runner.temp }}/suiri-verificacao.jks
+        run: |
+          SUIRI_VERSION_CODE=44301 bash android/build-test.sh "${RUNNER_TEMP}/suiri-web" \
+            "${RUNNER_TEMP}/Suiri-Verificacao-Atualizacao.apk"
+          bash android/verificar-atualizacao.sh "${RUNNER_TEMP}/Suiri-Verificacao.apk" \
+            "${RUNNER_TEMP}/Suiri-Verificacao-Atualizacao.apk"
+          SUIRI_VERSION_CODE=44302 SUIRI_TEST_KEYSTORE="${RUNNER_TEMP}/suiri-chave-alternativa.jks" \
+            bash android/build-test.sh "${RUNNER_TEMP}/suiri-web" "${RUNNER_TEMP}/Suiri-Outra-Chave.apk"
+          if erro=$(bash android/verificar-atualizacao.sh "${RUNNER_TEMP}/Suiri-Verificacao.apk" \
+            "${RUNNER_TEMP}/Suiri-Outra-Chave.apk" 2>&1); then
+            printf '%s\n' 'Atualização com assinatura diferente foi aceita indevidamente.' >&2
+            exit 1
+          fi
+          printf '%s\n' "$erro" | grep -F 'O certificado de assinatura difere do APK publicado.'
