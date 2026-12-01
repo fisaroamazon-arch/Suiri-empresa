@@ -8,8 +8,8 @@ async function backend(url,opts){
  if(url==='/qa/query')result=await query(req);
  else if(url==='/qa/rpc'){
   const vals=Object.values(req.params||{}).map(v=>typeof v==='object'&&v!==null?JSON.stringify(v):v);const args=Object.keys(req.params||{}).map((k,i)=>k+'=>$'+(i+1));
-  if(req.name==='suiri_modulos_v1'){
-   const r=await como(db,req.user,'select * from public.suiri_modulos_v1()');result={data:r.rows,error:null};
+  if(req.name==='suiri_modulos_v1'||req.name==='suiri_modulos_v2'){
+   const r=await como(db,req.user,'select * from public.'+req.name+'()');result={data:r.rows,error:null};
   }else{
    const r=await como(db,req.user,'select public.'+req.name+'('+args.join(',')+')as resultado',vals);result={data:r.rows[0]?.resultado,error:null};
   }
@@ -138,6 +138,12 @@ await win.iniciarApp();
 assert.equal(el('tela-app').classList.contains('oculto'), false);
 await abrir(users['admin@example.com']);
 console.log('Sessão por empresa: perfil existente, vínculo inativo e retomada após reativação passaram.');
+
+await db.exec(fs.readFileSync('banco/12_DEPENDENCIAS_MODULOS.sql', 'utf8'));
+nav('configuracoes');
+await esperar(() => el('suiri-ranking-config-status').textContent.includes('Depende de Tarefas.'));
+assert.equal(el('suiri-ranking-habilitado').disabled, false);
+console.log('Ajustes do ranking mostram a dependência de Tarefas: PASS');
 
 // Exercise original supplier/payment, purchase and report functions.
 nav('gestao');click('[data-comercial-tab="contatos"]');input('contato-filtro','fornecedor');click('[data-suiri-acao="novo-contato"]');sel('#form-contato-suiri [name="nome"]').value='Destilaria de teste';await submit('form-contato-suiri');await esperar(()=>el('sugestoes-fornecedores').innerHTML.includes('Destilaria'));console.log('supplier and payable autocomplete: PASS');

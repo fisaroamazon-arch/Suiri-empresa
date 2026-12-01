@@ -109,3 +109,58 @@ assert.deepEqual((await rpc('suiri_modulos_v1', membro)).data, []);
 assert.equal((await ranking(membro)).habilitado, false);
 assert.equal((await acesso(novo)).empresa_id, empresaB);
 console.log('Supabase local: vínculos anteriores, novos cadastros, inativação e isolamento passaram.');
+
+const migracaoDependencias = ler('../banco/12_DEPENDENCIAS_MODULOS.sql');
+sql(migracaoDependencias);
+const modulos = async (token, versao = 'v2') => {
+    const resposta = await rpc('suiri_modulos_' + versao, token);
+    assert.ok(resposta.ok, 'Consulta de módulos falhou (HTTP ' + resposta.status + ').');
+    return resposta.data;
+};
+assert.deepEqual(await modulos(admin), [{
+    modulo: 'ranking', habilitado: true,
+    dependencias: [{modulo: 'tarefas', nome: 'Tarefas', habilitado: true}]
+}]);
+assert.deepEqual(await modulos(admin, 'v1'), [{modulo: 'ranking', habilitado: true}]);
+assert.equal((await rpc('suiri_configurar_modulo_v1', admin, {p_modulo: 'tarefas', p_habilitado: false})).data.code, '22023');
+assert.ok(!(await rpc('suiri_modulos_v2', ANON_KEY)).ok);
+assert.deepEqual(await modulos(membro), []);
+
+sql(`
+    insert into suiri_private.catalogo_modulos (codigo, nome, habilitado_por_padrao)
+    values ('teste_a', 'Módulo A', false), ('teste_b', 'Módulo B', false), ('teste_c', 'Módulo C', false);
+    insert into suiri_private.dependencias_modulos (modulo, requer)
+    values ('teste_c', 'teste_b'), ('teste_b', 'teste_a');
+
+    do $$
+    begin
+        begin
+            insert into suiri_private.dependencias_modulos (modulo, requer) values ('teste_a', 'teste_c');
+        exception when check_violation then return;
+        end;
+        raise exception 'O catálogo aceitou uma dependência circular.';
+    end $$;
+`);
+const alterarTeste = (token, chave, valor) => rpc('suiri_configurar_modulo_v1', token, {
+    p_modulo: 'teste_' + chave, p_habilitado: valor
+});
+assert.equal((await alterarTeste(admin, 'c', true)).data.code, '23514');
+assert.equal((await alterarTeste(admin, 'a', true)).data, true);
+
+const concorrentes = await Promise.all([alterarTeste(admin, 'a', false), alterarTeste(admin, 'b', true)]);
+assert.equal(concorrentes.filter(r => r.ok).length, 1);
+const desligarA = concorrentes[0].ok;
+if (desligarA) {
+    assert.equal((await alterarTeste(admin, 'a', true)).data, true);
+    assert.equal((await alterarTeste(admin, 'b', true)).data, true);
+}
+
+assert.equal((await alterarTeste(admin, 'c', true)).data, true);
+assert.equal((await alterarTeste(admin, 'a', false)).data.code, '23514');
+assert.equal((await modulos(externo)).find(item => item.modulo === 'teste_c').habilitado, false);
+assert.equal((await alterarTeste(admin, 'c', false)).data, false);
+assert.equal((await alterarTeste(admin, 'b', false)).data, false);
+assert.equal((await alterarTeste(admin, 'a', false)).data, false);
+sql(migracaoDependencias);
+assert.equal((await modulos(admin)).find(item => item.modulo === 'ranking').habilitado, true);
+console.log('Supabase local: dependências de módulos, isolamento, concorrência e proteção contra ciclos passaram.');

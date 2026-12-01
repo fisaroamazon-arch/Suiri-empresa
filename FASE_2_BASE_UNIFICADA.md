@@ -54,3 +54,9 @@ Instale as migrações 09 e 10, nessa ordem, após a 06. O workflow **Verificar 
 A migração 11 cria os vínculos a partir dos perfis existentes e registra novos cadastros na mesma transação do perfil. A empresa indicada no perfil é validada contra o vínculo ativo da conta. As permissões continuam sendo administradas no perfil da equipe, e o servidor aplica essas permissões somente na empresa do vínculo. O login, as políticas de acesso, o ranking, os módulos e a revisão de consumo usam essa validação.
 
 O fluxo atual usa uma empresa por sessão. Convites, escolha entre empresas e administração de vínculos pertencem a uma entrega posterior. Instale a 11 após as migrações 01, 02, 09 e 10. O Supabase descartável valida contas antigas e novas, inativação e isolamento pela Data API.
+
+## Dependências do ranking
+
+A migração 12 registra que o ranking depende das tarefas. **Tarefas** é a base operacional deste piloto. O administrador controla a visibilidade do ranking em **Perfil → Configurações**, onde também vê essa dependência. O servidor valida os pré-requisitos ao ativar módulos e os módulos dependentes ao desativá-los. A configuração é conferida na empresa do vínculo ativo.
+
+A versão 1 da consulta de módulos continua retornando os módulos configuráveis. A versão 2 acrescenta a lista de pré-requisitos. Instale a 12 após a 11 antes de publicar os novos Ajustes.
