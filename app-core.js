@@ -2178,6 +2178,7 @@ window.iniciarApp = async function() {
 };
 window.iniciarAppSeguro = async function() {
     if (!usuarioAtual || !cliente) return;
+    const usuarioId = usuarioAtual.id;
     const telaLogin = document.getElementById('tela-login');
     const telaApp = document.getElementById('tela-app');
     try {
@@ -2185,20 +2186,41 @@ window.iniciarAppSeguro = async function() {
         const {data:versaoBanco,error:erroVersao}=await cliente.rpc('suiri_versao');
         if (erroVersao) throw erroVersao;
         if (versaoBanco !== 4) throw new Error('A atualização do banco V4 precisa ser instalada. Siga o GUIA_NO_CELULAR incluído no ZIP.');
-        let resultado = await cliente.from('perfis').select('*').eq('id', usuarioAtual.id).maybeSingle();
+        let resultado = await cliente.from('perfis').select('*').eq('id', usuarioId).maybeSingle();
+        if (usuarioAtual?.id !== usuarioId) return;
         if (resultado.error) throw resultado.error;
         if (!resultado.data?.empresa_id) {
             const meta = usuarioAtual.user_metadata || {};
             if (!meta.suiri_cnpj) throw new Error('Sua conta ainda não está vinculada a uma empresa. Use “Vincular minha conta” abaixo para informar o CNPJ.');
             const vinculo = await cliente.rpc('suiri_vincular_empresa', {p_cnpj: meta.suiri_cnpj, p_nome: meta.nome || 'Colaborador', p_empresa: meta.suiri_empresa || {}});
             if (vinculo.error) throw vinculo.error;
-            resultado = await cliente.from('perfis').select('*').eq('id', usuarioAtual.id).single();
+            resultado = await cliente.from('perfis').select('*').eq('id', usuarioId).single();
+            if (usuarioAtual?.id !== usuarioId) return;
             if (resultado.error) throw resultado.error;
         }
-        perfilAtual = resultado.data;
-        if (!perfilAtual?.empresa_id) throw new Error('Vínculo da empresa não encontrado. Atualize o banco com o SQL do pacote.');
+        const perfil = resultado.data;
+        if (!perfil?.empresa_id) throw new Error('Vínculo da empresa não encontrado. Atualize o banco com o SQL do pacote.');
+        const {data: acesso, error: erroAcesso} = await cliente.rpc('suiri_acesso_empresa_v1');
+        if (usuarioAtual?.id !== usuarioId) return;
+        const contratoAnterior = erroAcesso?.code === 'PGRST202'
+            || (erroAcesso?.code === '42883' && erroAcesso.message?.includes('suiri_acesso_empresa_v1'));
+        if (erroAcesso && !contratoAnterior) throw erroAcesso;
+        if (!contratoAnterior && (acesso?.usuario_id !== usuarioId || acesso.empresa_id !== String(perfil.empresa_id))) {
+            const erro = new Error('Seu vínculo com esta empresa não está ativo. Solicite a revisão ao administrador.');
+            erro.code = 'VINCULO_INATIVO';
+            throw erro;
+        }
+        perfilAtual = contratoAnterior ? perfil : {
+            ...perfil,
+            is_admin: acesso.is_admin, is_socio: acesso.is_socio, is_gerente: acesso.is_gerente,
+            permissoes_socio: acesso.permissoes_socio, permissoes_gerente: acesso.permissoes_gerente,
+            pode_fechar_caixa: acesso.pode_fechar_caixa
+        };
         empresaAtualId = perfilAtual.empresa_id;
     } catch(e) {
+        if (usuarioAtual?.id !== usuarioId) return;
+        perfilAtual = null;
+        empresaAtualId = null;
         telaApp?.classList.add('oculto'); telaLogin?.classList.remove('oculto');
         const erro = document.getElementById('msg-erro');
         const falhaDeRede = !navigator.onLine || /failed to fetch|networkerror|load failed/i.test(e.message || '');
@@ -2206,7 +2228,7 @@ window.iniciarAppSeguro = async function() {
             ? 'Conecte-se à internet para abrir sua sessão. Os registros na fila serão enviados após reconectar.'
             : 'Não foi possível abrir a empresa: ' + e.message;
         erro.classList.remove('oculto');
-        document.getElementById('vinculo-pendente')?.classList.toggle('oculto', falhaDeRede);
+        document.getElementById('vinculo-pendente')?.classList.toggle('oculto', falhaDeRede || e.code === 'VINCULO_INATIVO');
         return;
     }
     document.getElementById('abertura-suiri')?.classList.add('oculto');

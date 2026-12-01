@@ -15,7 +15,16 @@ const sql = input => execFileSync('psql', [DB_URL, '-X', '-q', '-v', 'ON_ERROR_S
 const ler = file => readFileSync(new URL(file, import.meta.url), 'utf8');
 const fixture = ler('./schema-fixture.sql');
 sql(fixture.slice(fixture.indexOf('create table public.empresas')));
-for (const arquivo of ['01_ATUALIZACAO', '06_PONTUACAO_TAREFAS', '09_CONFIGURACAO_MODULOS', '10_RANKING_POR_EMPRESA']) {
+sql(`alter table public.perfis
+     alter column permissoes_socio drop default,
+     alter column permissoes_gerente drop default;
+     alter table public.perfis
+     alter column permissoes_socio type jsonb using to_jsonb(permissoes_socio),
+     alter column permissoes_gerente type jsonb using to_jsonb(permissoes_gerente);
+     alter table public.perfis
+     alter column permissoes_socio set default '[]'::jsonb,
+     alter column permissoes_gerente set default '[]'::jsonb;`);
+for (const arquivo of ['01_ATUALIZACAO', '02_CONSUMO_APROVACOES', '06_PONTUACAO_TAREFAS', '09_CONFIGURACAO_MODULOS', '10_RANKING_POR_EMPRESA']) {
     sql(ler('../banco/' + arquivo + '.sql'));
 }
 
@@ -47,6 +56,23 @@ const admin = await criarMembro('Admin A', 'admin-a@example.com', '1913124300019
 const membro = await criarMembro('Membro A', 'membro-a@example.com', '19131243000197');
 const externo = await criarMembro('Admin B', 'admin-b@example.com', '00000000000191');
 
+const migracaoVinculos = ler('../banco/11_VINCULOS_E_ACESSO_POR_EMPRESA.sql');
+sql(migracaoVinculos);
+const novo = await criarMembro('Membro B', 'membro-b@example.com', '00000000000191');
+const acesso = async token => {
+    const resposta = await rpc('suiri_acesso_empresa_v1', token);
+    assert.ok(resposta.ok, 'Consulta do vínculo falhou (HTTP ' + resposta.status + ').');
+    return resposta.data;
+};
+const empresaA = (await acesso(admin)).empresa_id;
+const empresaB = (await acesso(externo)).empresa_id;
+assert.notEqual(empresaA, empresaB);
+assert.equal((await acesso(admin)).is_admin, true);
+assert.equal((await acesso(membro)).empresa_id, empresaA);
+assert.equal((await acesso(novo)).empresa_id, empresaB);
+assert.equal((await acesso(novo)).is_admin, false);
+assert.ok(!(await rpc('suiri_acesso_empresa_v1', ANON_KEY)).ok);
+
 const ranking = async token => {
     const r = await rpc('suiri_campeoes_mes', token);
     assert.ok(r.ok, 'Consulta do ranking falhou (HTTP ' + r.status + ').');
@@ -69,8 +95,17 @@ assert.deepEqual((await rpc('suiri_modulos_v1', membro)).data, [{modulo: 'rankin
 assert.equal((await ranking(membro)).habilitado, false);
 assert.deepEqual((await ranking(membro)).participantes, []);
 assert.equal((await ranking(externo)).habilitado, true);
-assert.deepEqual((await ranking(externo)).participantes.map(p => p.nome), ['Admin B']);
+assert.deepEqual((await ranking(externo)).participantes.map(p => p.nome), ['Admin B', 'Membro B']);
 depositarPontos();
 assert.equal((await configurar(admin, true)).data, true);
 assert.equal((await ranking(membro)).participantes.find(p => p.voce).pontos, 5);
 console.log('Supabase local: Auth, Data API, administração, isolamento e histórico do ranking passaram.');
+
+sql(`update suiri_private.vinculos_empresa vinculo set ativo = false
+     from public.perfis perfil where perfil.id = vinculo.usuario_id and perfil.nome = 'Membro A'`);
+sql(migracaoVinculos);
+assert.equal(await acesso(membro), null);
+assert.deepEqual((await rpc('suiri_modulos_v1', membro)).data, []);
+assert.equal((await ranking(membro)).habilitado, false);
+assert.equal((await acesso(novo)).empresa_id, empresaB);
+console.log('Supabase local: vínculos anteriores, novos cadastros, inativação e isolamento passaram.');

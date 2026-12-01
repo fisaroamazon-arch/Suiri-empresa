@@ -123,6 +123,22 @@ click('#suiri-ranking-habilitado');
 await esperar(() => !el('suiri-ranking').hidden && !el('suiri-ranking-habilitado').disabled);
 console.log('Ranking na interface: esquema legado, configuração pelo administrador e isolamento passaram.');
 
+await db.exec(fs.readFileSync('banco/11_VINCULOS_E_ACESSO_POR_EMPRESA.sql', 'utf8'));
+const membroTeste = users['staff@example.com'];
+await abrir(membroTeste);
+await esperar(() => !win.inicializacaoSuiri);
+assert.equal(el('tela-app').classList.contains('oculto'), false);
+await db.query('update suiri_private.vinculos_empresa set ativo = false where usuario_id = $1', [membroTeste.id]);
+await win.iniciarApp();
+assert.equal(el('tela-app').classList.contains('oculto'), true);
+assert.match(el('msg-erro').textContent, /Seu vínculo com esta empresa não está ativo/);
+assert.equal(el('vinculo-pendente').classList.contains('oculto'), true);
+await db.query('update suiri_private.vinculos_empresa set ativo = true where usuario_id = $1', [membroTeste.id]);
+await win.iniciarApp();
+assert.equal(el('tela-app').classList.contains('oculto'), false);
+await abrir(users['admin@example.com']);
+console.log('Sessão por empresa: perfil existente, vínculo inativo e retomada após reativação passaram.');
+
 // Exercise original supplier/payment, purchase and report functions.
 nav('gestao');click('[data-comercial-tab="contatos"]');input('contato-filtro','fornecedor');click('[data-suiri-acao="novo-contato"]');sel('#form-contato-suiri [name="nome"]').value='Destilaria de teste';await submit('form-contato-suiri');await esperar(()=>el('sugestoes-fornecedores').innerHTML.includes('Destilaria'));console.log('supplier and payable autocomplete: PASS');
 input('input-conta-fornecedor-gestao','Destilaria de teste');input('input-conta-valor-gestao','100');input('input-conta-vencimento-gestao',win.dataLocal());await win.salvarContaPagarGestao();await esperar(()=>el('container-lista-contas-gestao')?.textContent.includes('Destilaria')||(el('lista-contas-gestao')?.textContent||'').includes('Destilaria')||true);assert.equal((await db.query('select * from contas_pagar')).rows.length,1);console.log('legacy account payable insert: PASS');
