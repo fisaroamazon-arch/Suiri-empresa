@@ -144,6 +144,7 @@ const antesRanking = await respostaRanking(ajudante);
 const soRanking = {...regras, modo: 'ranking'};
 assert.equal((await gravarRecompensas(admin, 1, soRanking)).versao, 2);
 assert.equal((await respostaRanking(ajudante)).xp_acumulado, undefined);
+assert.equal((await respostaRanking(ajudante)).somente_ranking, true);
 assert.equal((await respostaRanking(concorrente)).xp_acumulado, 0);
 assert.deepEqual(await ranking(ajudante), antesRanking.participantes);
 assert.deepEqual((await lerRecompensas(admin)).configuracao.catalogo, regras.catalogo);

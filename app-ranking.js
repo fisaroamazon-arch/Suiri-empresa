@@ -5,6 +5,7 @@
     const posicao = document.getElementById('suiri-ranking-posicao');
     const resultados = document.getElementById('suiri-ranking-resultados');
     const atualizar = document.getElementById('suiri-ranking-atualizar');
+    const tituloPainel = document.getElementById('suiri-ranking-titulo');
     const formatarPontos = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
     const progresso = document.getElementById('suiri-progresso-xp');
     const nivelXp = document.getElementById('suiri-nivel-xp');
@@ -35,6 +36,7 @@
             painel.open = false;
             resultados.replaceChildren();
             posicao.textContent = '';
+            tituloPainel.textContent = 'Mural dos Campeões';
             progresso.hidden = true;
             atualizar.hidden = true;
             atualizar.disabled = false;
@@ -159,7 +161,7 @@
         progresso.hidden = false;
     }
 
-    function mostrarLista(titulo, participantes) {
+    function mostrarLista(titulo, participantes, mostrarPontos) {
         if (participantes.length === 0) return;
         const cabecalho = document.createElement('h4');
         cabecalho.textContent = titulo;
@@ -169,9 +171,12 @@
             const item = document.createElement('li');
             const nome = document.createElement('span');
             nome.textContent = `${dados.posicao ? dados.posicao + 'º · ' : ''}${dados.nome}${dados.voce ? ' (você)' : ''}`;
-            const pontos = document.createElement('strong');
-            pontos.textContent = `${formatarPontos.format(dados.pontos)} pts`;
-            item.append(nome, pontos);
+            item.append(nome);
+            if (mostrarPontos) {
+                const pontos = document.createElement('strong');
+                pontos.textContent = `${formatarPontos.format(dados.pontos)} pts`;
+                item.append(pontos);
+            }
             lista.append(item);
         }
         resultados.append(cabecalho, lista);
@@ -197,16 +202,23 @@
                 return;
             }
             mostrarProgresso(data.xp_acumulado);
+            const somenteRanking = data.somente_ranking === true;
+            tituloPainel.textContent = somenteRanking ? 'Mural dos Campeões' : 'Meu progresso e ranking';
             const participantes = data.participantes;
             const eu = participantes.find(pessoa => pessoa.voce);
             const comPontos = participantes.filter(pessoa => pessoa.posicao);
             const mes = new Date(`${data.mes}-01T12:00:00Z`).toLocaleDateString('pt-BR', {month:'long', year:'numeric', timeZone:'UTC'});
-            posicao.textContent = eu?.posicao
-                ? `${mes} · Sua posição: ${eu.posicao}º · ${formatarPontos.format(eu.pontos)} pontos.`
-                : `${mes} · Você ainda não marcou pontos.`;
-            mostrarLista('Pódio do mês', comPontos.slice(0, 3));
+            if (eu?.posicao) {
+                posicao.textContent = `${mes} · Sua posição: ${eu.posicao}º`;
+                if (!somenteRanking) posicao.textContent += ` · ${formatarPontos.format(eu.pontos)} pontos.`;
+            } else {
+                posicao.textContent = somenteRanking
+                    ? `${mes} · Você ainda não tem posição no ranking.`
+                    : `${mes} · Você ainda não marcou pontos.`;
+            }
+            mostrarLista('Pódio do mês', comPontos.slice(0, 3), !somenteRanking);
             const podio = new Set(comPontos.slice(0, 3));
-            mostrarLista('Demais participantes', participantes.filter(pessoa => !podio.has(pessoa)));
+            mostrarLista('Demais participantes', participantes.filter(pessoa => !podio.has(pessoa)), !somenteRanking);
         } catch {
             if (chamada === consulta && usuarioAtual?.id === uid && empresaAtualId === empresa) {
                 posicao.textContent = 'Ranking indisponível. Verifique a conexão ou tente novamente mais tarde.';

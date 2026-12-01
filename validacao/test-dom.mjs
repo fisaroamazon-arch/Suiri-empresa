@@ -388,9 +388,15 @@ assert.equal(premiacao.hidden, true);
 click(gamificacao.querySelector('[type=submit]'));
 await esperar(() => gamificacao.querySelector('[role=status]').textContent === 'Configuração salva.');
 nav('perfil');
+await db.query(`
+    insert into suiri_private.pontos_execucao (empresa_id, perfil_id, execucao, fim, pontos_centavos)
+    values ($1, $2, gen_random_uuid(), now(), 250)
+`, [empresaMissao, adminMissao]);
 el('suiri-ranking').open = true;
-await esperar(() => el('suiri-ranking-posicao').textContent.includes('ainda não marcou pontos'));
+await esperar(() => el('suiri-ranking-posicao').textContent.includes('Sua posição: 1º'));
 assert.equal(el('suiri-progresso-xp').hidden, true);
+assert.equal(el('suiri-ranking-titulo').textContent, 'Mural dos Campeões');
+assert.doesNotMatch(el('suiri-ranking').textContent, /\b(?:pts|pontos)\b/);
 console.log('Configuração de recompensas: exemplos, edição, exclusão, criação, conversão e modo só ranking passaram.');
 
 await db.exec(fs.readFileSync('banco/13_MODELOS_E_SETORES_EMPRESA.sql','utf8'));

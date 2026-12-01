@@ -390,6 +390,7 @@ assert.ok(!(await lerRecompensas(ANON_KEY)).ok);
 assert.equal((await alterarRecompensas(novo, 'ranking', 0)).status, 403);
 assert.equal((await alterarRecompensas(admin, 'ranking', 0)).data.versao, 1);
 assert.equal((await ranking(admin)).xp_acumulado, undefined);
+assert.equal((await ranking(admin)).somente_ranking, true);
 assert.deepEqual((await ranking(admin)).participantes, depoisXp.participantes);
 assert.equal((await lerRecompensas(externo)).data.versao, 0);
 assert.equal((await alterarRecompensas(admin, 'recompensas', 0)).data.code, '40001');

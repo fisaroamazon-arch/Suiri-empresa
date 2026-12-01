@@ -113,13 +113,16 @@ as $$
     ) then
         suiri_private.calcular_campeoes_mes() || jsonb_build_object('habilitado', true)
         || coalesce((
-            select jsonb_build_object('xp_acumulado', coalesce(sum(pontos.pontos_centavos), 0) / 100.0)
+            select case when regras.configuracao->>'modo' = 'ranking'
+                then jsonb_build_object('somente_ranking', true)
+                else jsonb_build_object('xp_acumulado', (
+                    select coalesce(sum(pontos.pontos_centavos), 0) / 100.0
+                    from suiri_private.pontos_execucao pontos
+                    where pontos.empresa_id = perfil.empresa_id and pontos.perfil_id = perfil.id
+                ))
+            end
             from suiri_private.perfil_vinculado perfil
             left join suiri_private.recompensas_empresa regras using (empresa_id)
-            left join suiri_private.pontos_execucao pontos
-                on pontos.empresa_id = perfil.empresa_id and pontos.perfil_id = perfil.id
-            where coalesce(regras.configuracao->>'modo', 'progresso') <> 'ranking'
-            group by perfil.id
         ), '{}'::jsonb)
     else
         jsonb_build_object('habilitado', false,
