@@ -403,9 +403,12 @@ sql(migracaoDescanso);
 sql(migracaoDescanso);
 const turnoDescanso = '055ef0eb-b725-454f-924e-f81011145bdd';
 sql(`
+    begin;
+    set local suiri.interno = 'sim';
     insert into public.livro_ponto (id, perfil_id, empresa_id, data_registro, horario_entrada, status_turno)
     select '${turnoDescanso}', id, empresa_id, current_date, now() - interval '1 hour', 'presente'
-    from public.perfis where nome = 'Membro B'
+    from public.perfis where nome = 'Membro B';
+    commit;
 `);
 const descanso = (token, iniciar, quantidade) => rpc('suiri_registrar_descanso_v1', token, {
     p_turno: turnoDescanso, p_iniciar: iniciar, p_quantidade: quantidade
