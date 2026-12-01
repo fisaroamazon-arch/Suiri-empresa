@@ -2231,6 +2231,7 @@ window.iniciarAppSeguro = async function() {
         document.getElementById('vinculo-pendente')?.classList.toggle('oculto', falhaDeRede || e.code === 'VINCULO_INATIVO');
         return;
     }
+    window.suiriDesenharNav?.();
     document.getElementById('abertura-suiri')?.classList.add('oculto');
     telaLogin?.classList.add('oculto'); telaApp?.classList.remove('oculto');
     document.getElementById('msg-erro')?.classList.add('oculto');

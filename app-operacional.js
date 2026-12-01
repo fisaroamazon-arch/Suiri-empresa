@@ -542,16 +542,21 @@ window.criarTarefa = async function() {
     }
 };
 
-async function atualizarStatusTarefa(id, payloadUpdate, msgToast, tipoSom = 'iniciar') {
+async function atualizarStatusTarefa(id, payloadUpdate, msgToast, tipoSom = 'iniciar', antesDeAtualizar) {
     if (tipoSom === 'iniciar' && window.somIniciarTarefa) window.somIniciarTarefa();
     else if (tipoSom === 'concluir' && window.somConcluirTarefa) window.somConcluirTarefa();
 
     const payloadOffline = { id: id, dados: payloadUpdate };
     const res = await window.executarOuOffline('tarefa_update', payloadOffline, () => cliente.from('tarefas').update(payloadUpdate).eq('id', id));
 
-    if (res?.error) return window.mostrarToast('Não foi possível alterar a tarefa: ' + res.error.message,'erro');
+    if (res?.error) {
+        window.mostrarToast('Não foi possível alterar a tarefa: ' + res.error.message, 'erro');
+        return false;
+    }
     window.mostrarToast(res.offline ? `${msgToast} (Guardado offline)` : msgToast);
-    window.carregarTarefas(); 
+    antesDeAtualizar?.();
+    await window.carregarTarefas();
+    return !res.offline;
 }
 
 window.verificarPontoParaOperar = function() {
@@ -564,13 +569,32 @@ window.verificarPontoParaOperar = function() {
     return true;
 };
 
-window.iniciarTarefa = (id) => {
-    if (!window.verificarPontoParaOperar()) return;
-    
-    atualizarStatusTarefa(id, 
-        { status: 'em_andamento', assumido_por: usuarioAtual.id, hora_inicio: new Date().toISOString(), ajudantes: [] }, 
-        "Tarefa assumida! Status: Progredindo.", 'iniciar'
-    );
+function checklistDaTarefa(id) {
+    return document.getElementById(`card-tarefa-${id}`)?.querySelector('.missao-detalhes');
+}
+
+window.iniciarTarefa = async (id, botao) => {
+    if (botao?.disabled || !window.verificarPontoParaOperar()) return;
+    if (botao) botao.disabled = true;
+    try {
+        const assumida = await atualizarStatusTarefa(id,
+            {status: 'em_andamento', assumido_por: usuarioAtual.id, hora_inicio: new Date().toISOString(), ajudantes: []},
+            'Tarefa assumida!', 'iniciar', () => {
+                const detalhes = checklistDaTarefa(id);
+                if (detalhes) detalhes.open = true;
+                const lista = 'lista-tarefas-em-servico';
+                const toggle = document.querySelector(`[aria-controls="${lista}"]`);
+                if (toggle && document.getElementById(lista)?.classList.contains('oculto')) {
+                    window.toggleCategoriaTarefas(lista, toggle);
+                }
+            }
+        );
+        if (assumida && !document.getElementById('conteudo-operacional')?.classList.contains('oculto')) {
+            window.abrirChecklistMissao(id);
+        }
+    } finally {
+        if (botao) botao.disabled = false;
+    }
 };
 
 window.entrarComoAjudante = async function(id) {
@@ -607,6 +631,8 @@ window.concluirTarefa = async function(id) {
         const nomeDono = window.obterNomeColaborador(tarefa.assumido_por, 'quem iniciou');
         return window.mostrarToast(`Apenas ${nomeDono} pode finalizar esta tarefa.`, "erro");
     }
+
+    if (!confirm('Finalizar esta tarefa?')) return;
 
     if (tarefa.autonoma === true && !perfilAtual?.is_admin) {
         const agora = new Date().toISOString();
@@ -751,7 +777,6 @@ window.apagarTarefa = async function(id) {
 window.acaoTarefaSuiri = async function(id, acao, subitem = null, controle = null) {
     if (controle?.disabled) return;
     if (!navigator.onLine) {
-        if (controle?.type === 'checkbox') controle.checked = !controle.checked;
         return window.mostrarToast('Conecte-se para registrar o horário da ação.', 'erro');
     }
     if (controle) controle.disabled = true;
@@ -1061,10 +1086,12 @@ window.carregarTarefas = async function() {
 };
 
 window.abrirChecklistMissao = function(id) {
-    const detalhes = document.getElementById(`card-tarefa-${id}`)?.querySelector('.missao-detalhes');
+    const detalhes = checklistDaTarefa(id);
     if (!detalhes) return;
     detalhes.open = true;
-    detalhes.querySelector('input:not(:checked):enabled')?.focus();
+    const alvo = detalhes.querySelector('.missao-acao-item[data-acao]:not([data-acao="reabrir_item"]):enabled')
+        || detalhes.querySelector('summary');
+    alvo?.focus();
 };
 
 window.abrirHistoricoMissao = function(id) {
@@ -1211,7 +1238,7 @@ window.desenharTarefas = function(tarefas) {
                 if (!pausada) {
                     acoes = temObrigatoriosPendentes
                         ? `<button type="button" class="btn-acao btn-iniciar" onclick="window.abrirChecklistMissao(${tarefaJS})">Continuar</button>`
-                        : `<button type="button" class="btn-acao btn-concluir" onclick="window.concluirTarefa(${tarefaJS})">Finalizar</button>`;
+                        : `<button type="button" class="btn-acao btn-concluir" onclick="window.concluirTarefa(${tarefaJS})">Finalizar tarefa</button>`;
                 }
                 acoes += `<button type="button" class="btn-secundario" onclick="window.acaoTarefaSuiri(${tarefaJS}, '${pausada ? 'retomar' : 'pausar'}', null, this)">${pausada ? 'Retomar' : 'Pausar'}</button>`;
             }
@@ -1221,7 +1248,7 @@ window.desenharTarefas = function(tarefas) {
         } else if (aguardaAprovacao) {
             textoStatus = 'Aguardando aprovação';
         } else if (!concluida) {
-            acoes = `<button type="button" class="btn-acao btn-iniciar" onclick="window.iniciarTarefa(${tarefaJS})">Pegar</button>`;
+            acoes = `<button type="button" class="btn-acao btn-iniciar" onclick="window.iniciarTarefa(${tarefaJS}, this)">Pegar</button>`;
         }
 
         let avisoPrazo = '';
@@ -1261,19 +1288,18 @@ window.desenharTarefas = function(tarefas) {
             const textoItem = esc(subitem.texto) + (itemObrigatorio(tarefa, subitem) ? '' : '<small>Opcional</small>');
             const andamento = concluido || subitem.iniciado_em ? esc(dadosHistoricosSubitem(tarefa, subitem)) : '';
             const rotulo = `<span>${textoItem}${andamento ? `<small>${andamento}</small>` : ''}</span>`;
-            if (!podeRegistrar) {
+            const podeReabrir = podeGerirTarefas || autor === usuarioAtual.id;
+            if (!podeRegistrar || (concluido && !podeReabrir)) {
                 return `<li><span aria-label="${concluido ? 'Feito' : 'Pendente'}">${concluido ? '✓' : '○'}</span>${rotulo}</li>`;
             }
-            const subitemJS = window.atributoJS(subitem.id);
-            const podeDesmarcar = podeGerirTarefas || autor === usuarioAtual.id;
-            const iniciarItem = !concluido && !subitem.iniciado_em
-                ? `<button type="button" class="btn-secundario missao-iniciar-item" onclick="window.acaoTarefaSuiri(${tarefaJS}, 'iniciar_item', ${subitemJS}, this)">Iniciar item</button>`
-                : '';
-            return `<li><label>
-                <input type="checkbox" ${concluido ? 'checked' : ''} ${concluido && !podeDesmarcar ? 'disabled' : ''}
-                    onchange="window.acaoTarefaSuiri(${tarefaJS}, this.checked ? 'concluir_item' : 'reabrir_item', ${subitemJS}, this)">
-                ${rotulo}
-            </label>${iniciarItem}</li>`;
+            const acao = concluido ? 'reabrir_item' : subitem.iniciado_em ? 'concluir_item' : 'iniciar_item';
+            const nomeAcao = concluido ? 'Reabrir' : subitem.iniciado_em ? 'Finalizar' : 'Iniciar';
+            const classe = acao === 'concluir_item' ? 'btn-acao btn-concluir' : 'btn-secundario';
+            return `<li class="missao-item-interativo">${rotulo}
+                <button type="button" class="${classe} missao-acao-item" data-acao="${acao}"
+                    aria-label="${nomeAcao} subtarefa: ${esc(subitem.texto)}"
+                    onclick="window.acaoTarefaSuiri(${tarefaJS}, '${acao}', ${window.atributoJS(subitem.id)}, this)">${nomeAcao}</button>
+            </li>`;
         }).join('');
         const relatoColaborativo = contagemPorPessoa.size > 1
             ? [...contagemPorPessoa].map(([id, total]) => `${esc(window.obterNomeColaborador(id))} · ${total} de ${subitens.length}`).join(' / ')
