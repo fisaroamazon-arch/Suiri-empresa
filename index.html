@@ -10,15 +10,15 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     
     <!-- Supabase, Biblioteca de PDF e Leitor de Código de Barras / QR Code -->
-    <script src="vendor/supabase.js?v=cbbee4fc80f9-cb707149b45d"></script>
-    <script src="vendor/html2pdf.bundle.min.js?v=cbbee4fc80f9-cb707149b45d"></script>
-    <script src="vendor/zxing.min.js?v=cbbee4fc80f9-cb707149b45d"></script>
+    <script src="vendor/supabase.js?v=0ce845a98a62-81cdb5195fe2"></script>
+    <script src="vendor/html2pdf.bundle.min.js?v=0ce845a98a62-81cdb5195fe2"></script>
+    <script src="vendor/zxing.min.js?v=0ce845a98a62-81cdb5195fe2"></script>
     
     <!-- Conexão com o CSS -->
-    <link rel="stylesheet" href="style.css?v=cbbee4fc80f9-cb707149b45d">
-    <link rel="stylesheet" href="marca.css?v=cbbee4fc80f9-cb707149b45d">
-    <link rel="stylesheet" href="visual-suiri.css?v=cbbee4fc80f9-cb707149b45d">
-    <link rel="stylesheet" href="android/android-web.css?v=cbbee4fc80f9-cb707149b45d">
+    <link rel="stylesheet" href="style.css?v=0ce845a98a62-81cdb5195fe2">
+    <link rel="stylesheet" href="marca.css?v=0ce845a98a62-81cdb5195fe2">
+    <link rel="stylesheet" href="visual-suiri.css?v=0ce845a98a62-81cdb5195fe2">
+    <link rel="stylesheet" href="android/android-web.css?v=0ce845a98a62-81cdb5195fe2">
 </head>
 <body>
     <dialog id="config-visual" aria-labelledby="config-visual-titulo"><div class="suiri-dialog-cabecalho"><h2 id="config-visual-titulo">Configurações</h2><button type="button" id="fechar-aparencia-login" aria-label="Fechar configurações">×</button></div><label class="opcao-tema" for="tema-interface"><span>Tema</span><select id="tema-interface"><option value="sistema">Automático</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label><p class="suiri-dialog-dica">A aparência acompanha sua escolha em todas as telas.</p></dialog>
@@ -622,7 +622,7 @@
                                 <label class="card-permissao-item">
                                     <div class="card-permissao-info">
                                         <span class="icone-perm">⚡</span>
-                                        <span>Delegar / Gerir Tarefas</span>
+                                        <span>Criar, editar e gerenciar tarefas</span>
                                     </div>
                                     <input type="checkbox" class="perm-socio-check" value="tarefas">
                                 </label>
@@ -885,33 +885,35 @@
 
             <!-- TAREFAS OPERACIONAIS -->
             <section class="cartao-geral" id="secao-tarefas">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                    <h3 style="margin-bottom: 0;">Tarefas do turno</h3>
-                    <button id="btn-toggle-form-tarefa" class="btn-secundario oculto btn-admin-only" onclick="window.toggleFormDelegar()">+ Delegar</button>
-                </div>
-                
+                <header class="missao-cabecalho">
+                    <h3>Tarefas do turno</h3>
+                    <button id="btn-toggle-form-tarefa" class="btn-secundario oculto" onclick="window.toggleFormDelegar()">Delegar tarefa</button>
+                </header>
+
                 <!-- FORMULÁRIO DE NOVA TAREFA COM HORÁRIO LIMITE, RECORRÊNCIA E SUBITENS -->
-                <div class="form-insercao oculto" id="form-nova-tarefa" style="margin-bottom: 16px;">
-                    <input type="text" id="input-tarefa" placeholder="Título da tarefa principal...">
-                    <textarea id="input-instrucao" placeholder="Instrução ou observação..." rows="2"></textarea>
+                <form class="form-insercao oculto" id="form-nova-tarefa" style="margin-bottom: 16px;" onsubmit="event.preventDefault(); window.criarTarefa()">
+                    <h4 id="titulo-form-tarefa">Nova tarefa</h4>
+                    <label for="input-tarefa">Título</label>
+                    <input type="text" id="input-tarefa" placeholder="Título da tarefa" required>
+                    <label for="input-instrucao">Instruções</label>
+                    <textarea id="input-instrucao" rows="2"></textarea>
                     
                     <div class="flex-linha-mobile">
-                        <select id="select-categoria" style="flex: 1;">
+                        <select id="select-categoria" aria-label="Rotina" style="flex: 1;">
                             <option value="abertura" selected>Rotina de Abertura</option>
                             <option value="bonus">Manutenção (Turno)</option>
                             <option value="fechamento">Rotina de Fechamento</option>
                         </select>
-                        <select id="select-prioridade" style="flex: 1;">
+                        <select id="select-prioridade" aria-label="Prioridade" style="flex: 1;">
                             <option value="1">Urgente</option>
                             <option value="2">Moderada</option>
                             <option value="3" selected>Tranquilidade</option>
                         </select>
                     </div>
 
-                    <!-- CAMPO: HORÁRIO LIMITE PARA ALERTA DE ATRASO (OPCIONAL) -->
-                    <div style="margin-bottom: 10px;">
-                        <label style="font-size: 11px; font-weight: 700; color: var(--cor-texto);">⏰ Horário Limite de Conclusão (Opcional - Dispara Alerta)</label>
-                        <input type="time" id="input-horario-limite-alerta" style="width: 100%; font-size: 12px;">
+                    <div class="missao-horarios">
+                        <label for="input-inicio-previsto">Início previsto<input type="time" id="input-inicio-previsto"></label>
+                        <label for="input-horario-limite-alerta">Horário limite<input type="time" id="input-horario-limite-alerta"></label>
                     </div>
 
                     <!-- FILTRO DE SETOR DA TAREFA (PADRÃO FRENTE) -->
@@ -944,92 +946,81 @@
                     <!-- CHECKLIST DE SUBITENS -->
                     <div style="background: var(--input-bg); padding: 10px; border-radius: 8px; border: var(--vidro-borda); margin-bottom: 10px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                            <span style="font-size: 11px; font-weight: 700; color: var(--cor-primaria);">Checklist de Subitens (Opcional)</span>
+                            <span>Subtarefas</span>
                             <button type="button" class="btn-secundario" onclick="window.adicionarCampoSubitem()" style="padding: 2px 8px; font-size: 11px;">+ Item</button>
                         </div>
+                        <label class="missao-exigir-checklist">
+                            <input type="checkbox" id="check-tarefa-itens-obrigatorios" checked>
+                            Exigir os itens obrigatórios para finalizar
+                        </label>
                         <div id="container-campos-subitens" style="display: flex; flex-direction: column; gap: 6px;"></div>
                     </div>
 
-                    <button class="btn-principal" onclick="criarTarefa()">Emitir Ordem</button>
-                </div>
+                    <button class="btn-principal" id="salvar-form-tarefa" type="submit">Criar tarefa</button>
+                </form>
                 
                 <div id="lista-tarefas">
-                    <!-- BLOCO EXCLUSIVO FIXADO: TAREFAS EM SERVIÇO -->
-                    <div class="bloco-categoria-tarefas bloco-em-servico" id="bloco-tarefas-em-servico" style="border-color: #0F4C5C; background: rgba(15, 76, 92, 0.04);">
-                        <div class="cabecalho-categoria" onclick="toggleCategoriaTarefas('lista-tarefas-em-servico', this)">
-                            <div style="display:flex; align-items:center; gap:8px;">
-                                <span style="color: var(--cor-primaria); font-weight: 800;">⚡ Tarefas em Serviço</span>
-                                <span id="contador-em-servico" class="contador-categoria" style="background: var(--cor-primaria); color: white;">0</span>
-                            </div>
-                            <div style="display:flex; align-items:center;">
-                                <span class="btn-expandir-cat" id="btn-cat-em-servico">-</span>
-                            </div>
+                    <section class="bloco-categoria-tarefas" id="bloco-tarefas-em-servico">
+                        <div class="missao-categoria-cabecalho">
+                            <h4><button type="button" class="missao-categoria-toggle" aria-expanded="true" aria-controls="lista-tarefas-em-servico" onclick="toggleCategoriaTarefas('lista-tarefas-em-servico', this)">
+                                <span>Em andamento</span><span id="contador-em-servico" class="missao-contador">0</span>
+                            </button></h4>
                         </div>
                         <div id="lista-tarefas-em-servico"></div>
-                    </div>
-
-                    <!-- BLOCO ABERTURA -->
-                    <div class="bloco-categoria-tarefas">
-                        <div class="cabecalho-categoria" onclick="toggleCategoriaTarefas('lista-tarefas-abertura', this)">
-                            <div style="display:flex; align-items:center; gap:8px;">
-                                <span>🌅 Rotina de Abertura</span>
-                                <span id="contador-abertura" class="contador-categoria">0/0</span>
-                            </div>
-                            <div style="display:flex; align-items:center;">
-                                <span class="btn-reordenar-cat btn-admin-only" onclick="event.stopPropagation(); abrirModalReordenar('abertura')" title="Reordenar Tarefas">↕️</span>
-                                <span class="btn-expandir-cat" id="btn-cat-abertura">-</span>
-                            </div>
+                    </section>
+                    <section class="bloco-categoria-tarefas">
+                        <div class="missao-categoria-cabecalho">
+                            <h4><button type="button" class="missao-categoria-toggle" aria-expanded="false" aria-controls="lista-tarefas-abertura" onclick="toggleCategoriaTarefas('lista-tarefas-abertura', this)">
+                                <span>Rotina de abertura</span><span id="contador-abertura" class="missao-contador">0</span>
+                            </button></h4>
+                            <button type="button" class="missao-reordenar btn-admin-only" onclick="abrirModalReordenar('abertura')" aria-label="Reordenar tarefas de rotina de abertura" title="Reordenar tarefas">
+                                <span aria-hidden="true">↕</span>
+                            </button>
                         </div>
-                        <div class="barra-nivel-categoria"><div id="nivel-abertura" class="progresso-nivel-categoria" style="width: 0%;"></div></div>
-                        <div id="lista-tarefas-abertura"></div>
-                    </div>
-                    
-                    <!-- BLOCO MANUTENÇÃO -->
-                    <div class="bloco-categoria-tarefas">
-                        <div class="cabecalho-categoria" onclick="toggleCategoriaTarefas('lista-tarefas-bonus', this)">
-                            <div style="display:flex; align-items:center; gap:8px;">
-                                <span>⚙️ Manutenção do Turno</span>
-                                <span id="contador-bonus" class="contador-categoria">0/0</span>
-                            </div>
-                            <div style="display:flex; align-items:center;">
-                                <span class="btn-reordenar-cat btn-admin-only" onclick="event.stopPropagation(); abrirModalReordenar('bonus')" title="Reordenar Tarefas">↕️</span>
-                                <span class="btn-expandir-cat" id="btn-cat-bonus">-</span>
-                            </div>
+                        <div id="lista-tarefas-abertura" class="oculto"></div>
+                    </section>
+                    <section class="bloco-categoria-tarefas">
+                        <div class="missao-categoria-cabecalho">
+                            <h4><button type="button" class="missao-categoria-toggle" aria-expanded="false" aria-controls="lista-tarefas-bonus" onclick="toggleCategoriaTarefas('lista-tarefas-bonus', this)">
+                                <span>Manutenção do turno</span><span id="contador-bonus" class="missao-contador">0</span>
+                            </button></h4>
+                            <button type="button" class="missao-reordenar btn-admin-only" onclick="abrirModalReordenar('bonus')" aria-label="Reordenar tarefas de manutenção do turno" title="Reordenar tarefas">
+                                <span aria-hidden="true">↕</span>
+                            </button>
                         </div>
-                        <div class="barra-nivel-categoria"><div id="nivel-bonus" class="progresso-nivel-categoria" style="width: 0%;"></div></div>
-                        <div id="lista-tarefas-bonus"></div>
-                    </div>
-
-                    <!-- BLOCO FECHAMENTO -->
-                    <div class="bloco-categoria-tarefas">
-                        <div class="cabecalho-categoria" onclick="toggleCategoriaTarefas('lista-tarefas-fechamento', this)">
-                            <div style="display:flex; align-items:center; gap:8px;">
-                                <span>🌙 Rotina de Fechamento</span>
-                                <span id="contador-fechamento" class="contador-categoria">0/0</span>
-                            </div>
-                            <div style="display:flex; align-items:center;">
-                                <span class="btn-reordenar-cat btn-admin-only" onclick="event.stopPropagation(); abrirModalReordenar('fechamento')" title="Reordenar Tarefas">↕️</span>
-                                <span class="btn-expandir-cat" id="btn-cat-fechamento">-</span>
-                            </div>
+                        <div id="lista-tarefas-bonus" class="oculto"></div>
+                    </section>
+                    <section class="bloco-categoria-tarefas">
+                        <div class="missao-categoria-cabecalho">
+                            <h4><button type="button" class="missao-categoria-toggle" aria-expanded="false" aria-controls="lista-tarefas-fechamento" onclick="toggleCategoriaTarefas('lista-tarefas-fechamento', this)">
+                                <span>Rotina de fechamento</span><span id="contador-fechamento" class="missao-contador">0</span>
+                            </button></h4>
+                            <button type="button" class="missao-reordenar btn-admin-only" onclick="abrirModalReordenar('fechamento')" aria-label="Reordenar tarefas de rotina de fechamento" title="Reordenar tarefas">
+                                <span aria-hidden="true">↕</span>
+                            </button>
                         </div>
-                        <div class="barra-nivel-categoria"><div id="nivel-fechamento" class="progresso-nivel-categoria" style="width: 0%;"></div></div>
-                        <div id="lista-tarefas-fechamento"></div>
-                    </div>
-
-                    <!-- BLOCO CONCLUÍDAS -->
-                    <div class="bloco-categoria-tarefas" style="margin-bottom: 0; border-color: var(--cor-sucesso); background: rgba(4, 120, 87, 0.03);">
-                        <div class="cabecalho-categoria" onclick="toggleCategoriaTarefas('lista-tarefas-concluidas-main', this)">
-                            <div style="display:flex; align-items:center; gap:8px;">
-                                <span style="color: var(--cor-sucesso);">✅ Tarefas Concluídas</span>
-                                <span id="contador-concluidas-main" class="contador-categoria" style="background: var(--cor-sucesso); color: white;">0</span>
-                            </div>
-                            <div style="display:flex; align-items:center;">
-                                <span class="btn-expandir-cat" id="btn-cat-concluidas">-</span>
-                            </div>
+                        <div id="lista-tarefas-fechamento" class="oculto"></div>
+                    </section>
+                    <section class="bloco-categoria-tarefas">
+                        <div class="missao-categoria-cabecalho">
+                            <h4><button type="button" class="missao-categoria-toggle" aria-expanded="false" aria-controls="lista-tarefas-concluidas-main" onclick="toggleCategoriaTarefas('lista-tarefas-concluidas-main', this)">
+                                <span>Concluídas</span><span id="contador-concluidas-main" class="missao-contador">0</span>
+                            </button></h4>
                         </div>
-                        <div id="lista-tarefas-concluidas-main"></div>
-                    </div>
+                        <div id="lista-tarefas-concluidas-main" class="oculto"></div>
+                    </section>
                 </div>
+
+                <dialog id="missao-historico" aria-labelledby="missao-historico-titulo">
+                    <header class="missao-cabecalho">
+                        <h3 id="missao-historico-titulo">Histórico de realizações</h3>
+                        <form method="dialog"><button type="submit" class="btn-secundario">Fechar</button></form>
+                    </header>
+                    <p class="missao-historico-tarefa"></p>
+                    <ol class="missao-historico-lista"></ol>
+                    <p class="missao-historico-status" role="status"></p>
+                    <button type="button" class="btn-secundario missao-historico-mais" hidden>Carregar mais</button>
+                </dialog>
             </section>
 
             <hr class="divisor">
@@ -1301,9 +1292,10 @@
 
                 <div style="background: var(--input-bg); padding: 10px; border-radius: 8px; border: var(--vidro-borda); margin-bottom: 12px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                        <span style="font-size: 11px; font-weight: 700; color: var(--cor-primaria);">Checklist de Subitens (Opcional)</span>
+                        <span>Subtarefas</span>
                         <button type="button" class="btn-secundario" onclick="window.adicionarCampoSubitemAutonomo()" style="padding: 2px 8px; font-size: 11px;">+ Item</button>
                     </div>
+                    <label class="missao-exigir-checklist"><input type="checkbox" id="check-autonoma-itens-obrigatorios" checked> Exigir os itens obrigatórios para finalizar</label>
                     <div id="container-campos-subitens-autonoma" style="display: flex; flex-direction: column; gap: 6px;"></div>
                 </div>
 
@@ -1369,22 +1361,7 @@
     </div>
 
     <!-- MODAL DE GERENCIAMENTO DE SUBITENS -->
-    <div id="modal-gerenciar-subitens" class="modal-overlay oculto">
-        <div class="modal-conteudo">
-            <div class="modal-header">
-                <h3 id="titulo-modal-subitens">Gerenciar Subitens</h3>
-                <button class="btn-secundario" onclick="window.fecharModalSubitens()">✕</button>
-            </div>
-            <input type="hidden" id="subitem-tarefa-id">
-            <div id="lista-modal-subitens" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; max-height: 250px; overflow-y: auto;"></div>
-            
-            <div style="display: flex; gap: 6px; margin-bottom: 16px;">
-                <input type="text" id="input-novo-subitem-modal" placeholder="Adicionar novo subitem..." style="flex: 3;">
-                <button class="btn-principal" onclick="window.adicionarSubitemNaTarefa()" style="flex: 1; margin-top: 0;">+ Add</button>
-            </div>
-            <button class="btn-secundario" onclick="window.fecharModalSubitens()" style="width: 100%;">Fechar</button>
-        </div>
-    </div>
+
 
     <!-- MODAL DE ENVIAR MENSAGEM DIRETA COM A NOVA BARRA DE 3 BOTÕES ("Aqui", "WhatsApp" e "X") -->
     <div id="modal-enviar-mensagem-direta" class="modal-overlay oculto">
@@ -1515,21 +1492,21 @@
     </div>
 
     <!-- CONEXÃO COM OS ARQUIVOS JAVASCRIPT DIVIDIDOS (ARQUITETURA SUIRI 2.0) -->
-    <script src="suiri-config.js?v=cbbee4fc80f9-cb707149b45d"></script>
-    <script src="android/android-web.js?v=cbbee4fc80f9-cb707149b45d"></script>
-    <script src="app-core.js?v=cbbee4fc80f9-cb707149b45d"></script>
-    <script src="app-operacional.js?v=cbbee4fc80f9-cb707149b45d"></script>
-    <script src="app-gestao.js?v=cbbee4fc80f9-cb707149b45d"></script>
-    <script src="cardapio-original.js?v=cbbee4fc80f9-cb707149b45d"></script>
-    <script src="app-empresa.js?v=cbbee4fc80f9-cb707149b45d"></script>
-    <script src="app-categorias.js?v=cbbee4fc80f9-cb707149b45d"></script>
-    <script src="app-avatares.js?v=cbbee4fc80f9-cb707149b45d"></script>
-    <script src="app-interface.js?v=cbbee4fc80f9-cb707149b45d"></script>
-    <script src="app-segmentos.js?v=cbbee4fc80f9-cb707149b45d"></script>
-    <script src="app-ranking.js?v=cbbee4fc80f9-cb707149b45d"></script>
-    <script src="app-notificacoes.js?v=cbbee4fc80f9-cb707149b45d"></script>
-    <script src="app-consumo.js?v=cbbee4fc80f9-cb707149b45d"></script>
-    <script src="visual-suiri.js?v=cbbee4fc80f9-cb707149b45d"></script>
+    <script src="suiri-config.js?v=0ce845a98a62-81cdb5195fe2"></script>
+    <script src="android/android-web.js?v=0ce845a98a62-81cdb5195fe2"></script>
+    <script src="app-core.js?v=0ce845a98a62-81cdb5195fe2"></script>
+    <script src="app-operacional.js?v=0ce845a98a62-81cdb5195fe2"></script>
+    <script src="app-gestao.js?v=0ce845a98a62-81cdb5195fe2"></script>
+    <script src="cardapio-original.js?v=0ce845a98a62-81cdb5195fe2"></script>
+    <script src="app-empresa.js?v=0ce845a98a62-81cdb5195fe2"></script>
+    <script src="app-categorias.js?v=0ce845a98a62-81cdb5195fe2"></script>
+    <script src="app-avatares.js?v=0ce845a98a62-81cdb5195fe2"></script>
+    <script src="app-interface.js?v=0ce845a98a62-81cdb5195fe2"></script>
+    <script src="app-segmentos.js?v=0ce845a98a62-81cdb5195fe2"></script>
+    <script src="app-ranking.js?v=0ce845a98a62-81cdb5195fe2"></script>
+    <script src="app-notificacoes.js?v=0ce845a98a62-81cdb5195fe2"></script>
+    <script src="app-consumo.js?v=0ce845a98a62-81cdb5195fe2"></script>
+    <script src="visual-suiri.js?v=0ce845a98a62-81cdb5195fe2"></script>
 
     <!-- REGISTRO DO SERVICE WORKER (PWA) PROTEGIDO CONTRA ERRO FILE:// -->
     <script>

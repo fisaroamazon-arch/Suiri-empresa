@@ -1541,7 +1541,7 @@ window.gerarRelatorio = async function() {
             
             let tempoGastoTxt = '-';
             if (t.hora_inicio && t.hora_fim) {
-                const min = Math.round((new Date(t.hora_fim) - new Date(t.hora_inicio)) / 60000);
+                const min = Math.round(window.tempoAtivoTarefa(t) / 60000);
                 tempoGastoTxt = window.formatarTempoDuracao ? window.formatarTempoDuracao(min) : `${min} min`;
             }
 

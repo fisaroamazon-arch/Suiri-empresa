@@ -432,14 +432,6 @@ html[data-tema="escuro"] .tag-setor {background:var(--accent-soft)!important;col
 .suiri-mural[open] > :not(summary) { margin-inline: 16px; }
 .suiri-mural[open] > :last-child { padding-bottom: 12px; }
 .suiri-mural summary:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
-#secao-tarefas .bloco-categoria-tarefas {
-    background: transparent !important;
-    border: 0;
-    border-top: 1px solid var(--line) !important;
-    border-radius: 0;
-    padding-inline: 0;
-}
-
 .suiri-ranking { margin: 10px 0 18px; border-block: 1px solid var(--line); }
 .suiri-ranking summary { cursor: pointer; padding: 12px 0; min-height: 44px; font-weight: 650; }
 .suiri-ranking summary svg { vertical-align: middle; margin-inline-end: 6px; color: var(--cor-primaria); }
@@ -469,3 +461,233 @@ html[data-tema="escuro"] .tag-setor {background:var(--accent-soft)!important;col
 /* Keep the previous document covered until Auth reloads it with the new account. */
 body.suiri-sessao-transicao > :not(#abertura-suiri) { display: none !important; }
 body.suiri-sessao-transicao > #abertura-suiri { display: grid !important; }
+
+/* Missão · grupos do turno compartilhados pelo site e pelo Android. */
+#conteudo-operacional #secao-tarefas {
+    padding: 8px 0 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    animation: none;
+}
+.missao-cabecalho, .missao-categoria-cabecalho, .missao-tarefa-cabecalho, .missao-acoes {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.missao-cabecalho, .missao-tarefa-cabecalho { justify-content: space-between; }
+.missao-cabecalho h3 { margin: 0; font-size: 17px; }
+.missao-cabecalho .btn-secundario { min-height: 40px; padding: 0 12px; }
+#secao-tarefas > .missao-cabecalho { padding: 0 3px; }
+#lista-tarefas {
+    --missao-recuo: clamp(12px, 4vw, 20px);
+    display: grid;
+    gap: 12px;
+    margin-top: 14px;
+}
+#lista-tarefas .bloco-categoria-tarefas {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--vidro-bg);
+    box-shadow: var(--vidro-sombra);
+    animation: none;
+}
+.missao-categoria-cabecalho {
+    gap: 2px;
+    padding-inline-end: 6px;
+    border-radius: 15px 15px 0 0;
+    background: var(--surface-subtle);
+}
+.missao-categoria-cabecalho:has([aria-expanded="false"]) { border-radius: 15px; }
+.missao-categoria-cabecalho h4 { min-width: 0; flex: 1; margin: 0; }
+.missao-categoria-toggle, .missao-reordenar, .missao-historico-link {
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    color: var(--cor-texto);
+    transition: color .15s ease, background-color .15s ease;
+}
+.missao-categoria-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 50px;
+    padding: 8px var(--missao-recuo);
+    border-radius: 12px;
+    text-align: start;
+    font-size: 14px;
+    font-weight: 650;
+}
+.missao-categoria-toggle::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    flex: 0 0 6px;
+    margin-inline-start: auto;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+    color: var(--texto-suave);
+}
+.missao-categoria-toggle[aria-expanded="true"]::after { transform: rotate(225deg); }
+.missao-contador {
+    flex-shrink: 0;
+    min-width: 1ch;
+    padding: 1px 7px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--vidro-bg);
+    color: var(--texto-suave);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+}
+.missao-reordenar {
+    min-width: 40px;
+    min-height: 40px;
+    border-radius: 10px;
+    font-size: 18px;
+    color: var(--texto-suave);
+}
+.missao-reordenar:hover { background: var(--vidro-bg); }
+#bloco-tarefas-em-servico .missao-categoria-toggle { color: var(--accent-text); }
+.missao-categoria-toggle[aria-controls="lista-tarefas-concluidas-main"] { color: var(--cor-sucesso); }
+.missao-categoria-toggle:hover, .missao-reordenar:hover, .missao-historico-link:hover { color: var(--accent-text); }
+#lista-tarefas .missao-tarefa {
+    margin: 0;
+    padding: 13px var(--missao-recuo) 10px;
+    border: 0;
+    border-block-start: 1px solid var(--line) !important;
+    border-radius: 0;
+    background: none !important;
+    box-shadow: none;
+    animation: none !important;
+}
+.missao-tarefa-cabecalho { align-items: flex-start; }
+.missao-tarefa-resumo { min-width: 0; flex: 1; }
+.missao-tarefa-resumo h5 {
+    margin: 0 0 3px;
+    color: var(--cor-texto);
+    font-size: 15px;
+    font-weight: 650;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+.missao-concluida-marca { margin-inline-end: 6px; color: var(--cor-sucesso); }
+.missao-tarefa .btn-dots {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 6px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--texto-suave);
+    font-size: 21px;
+}
+.missao-tarefa .btn-dots:hover { background: var(--surface-subtle); }
+.missao-metadados, .missao-status, .missao-ultima-realizacao, .missao-vazio {
+    display: block;
+    margin: 2px 0;
+    color: var(--texto-suave);
+    line-height: 1.5;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+.missao-ultima-realizacao { color: var(--cor-texto); font-weight: 550; }
+.missao-urgente, .missao-status { color: var(--cor-texto); font-weight: 650; }
+.missao-urgente { color: #914407; }
+html[data-tema="escuro"] .missao-urgente { color: var(--cor-alerta); }
+.missao-tarefa .suiri-prazo-aviso:not([hidden]) {
+    display: block;
+    color: var(--cor-erro);
+    font-size: 12px;
+    font-weight: 650;
+}
+.missao-acoes { flex-wrap: wrap; margin-top: 9px; }
+.missao-acoes button, .missao-historico-link { min-height: 40px; padding: 6px 12px; }
+.missao-vazio { margin: 0; padding: 10px var(--missao-recuo) 12px; }
+.missao-detalhes { margin-top: 3px; color: var(--cor-texto); }
+.missao-detalhes summary {
+    width: fit-content;
+    min-height: 40px;
+    padding: 10px 4px 10px 0;
+    box-sizing: border-box;
+    cursor: pointer;
+    color: var(--accent-text);
+    font-weight: 650;
+    font-size: 12px;
+}
+.missao-instrucao { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.missao-itens, .missao-historico-lista { margin: 8px 0 0; padding: 0; list-style: none; }
+.missao-itens li, .missao-itens label {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+.missao-itens li, .missao-historico-lista li {
+    min-height: 40px;
+    padding: 8px 0;
+    box-sizing: border-box;
+    border-block-start: 1px solid var(--line);
+    overflow-wrap: anywhere;
+}
+.missao-itens li > span:first-child { flex: none; color: var(--cor-sucesso); }
+.missao-itens label { width: 100%; cursor: pointer; }
+.missao-itens label input { flex: none; width: 17px; height: 17px; margin: 2px 0 0; }
+.missao-itens small { display: block; color: var(--texto-suave); }
+.missao-historico-link { padding-inline: 0; color: var(--accent-text); font-size: 12px; }
+#missao-historico {
+    width: min(440px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    box-sizing: border-box;
+    overflow: auto;
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--vidro-bg);
+    color: var(--cor-texto);
+}
+#missao-historico::backdrop { background: #10172699; }
+.missao-historico-tarefa { font-weight: 650; overflow-wrap: anywhere; }
+.missao-historico-status, .missao-historico-tarefa { margin: 8px 0; }
+.missao-historico-mais { min-height: 40px; padding: 5px 12px; }
+
+.missao-horarios, .missao-item-editor {
+    display: grid;
+    gap: 8px;
+    align-items: end;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 8px 0;
+}
+.missao-horarios label { display: grid; gap: 4px; }
+.missao-horarios input, .missao-item-editor input[type="text"] { min-width: 0; margin: 0; }
+.missao-item-editor { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
+.missao-item-editor label, .missao-exigir-checklist { display: flex; gap: 6px; align-items: center; }
+.missao-item-editor button { min-width: 36px; min-height: 36px; }
+.missao-exigir-checklist { margin: 10px 0; }
+.missao-tempo-ativo { display: block; color: var(--texto-suave); font-size: 12px; }
+.missao-itens label { min-width: 0; }
+.missao-iniciar-item { flex: none; min-height: 36px; padding: 4px 8px; white-space: nowrap; }
+.linha-tempo-item.linha-tempo-expansivel { display: block; }
+.linha-tempo-expansivel summary { position: relative; cursor: pointer; display: block; padding-inline-end: 20px; }
+.linha-tempo-expansivel summary::-webkit-details-marker { display: none; }
+.linha-tempo-expansivel summary::after {
+    content: '';
+    position: absolute;
+    inset: 8px 2px auto auto;
+    width: 7px;
+    height: 7px;
+    border: solid var(--texto-suave);
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+}
+.linha-tempo-expansivel[open] summary::after { transform: rotate(225deg); }
+.linha-tempo-expansivel .linha-tempo-tarefa-status { margin-top: 8px; }
+.linha-tempo-subitens { margin: 10px 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.linha-tempo-subitens li { padding: 8px 0; border-top: 1px solid var(--line); }
+.linha-tempo-subitens small { display: block; color: var(--texto-suave); }

@@ -22,7 +22,10 @@ export async function query(req){
  }
  let sql;const tb='public.'+escId(table);
  if(method==='select'){
-  const columns=args[0]||'*';const cols=columns==='*'?'*':columns.split(',').map(escId).join(',');
+  const columns=args[0]||'*';const cols=columns==='*'?'*':columns.split(',').map(coluna=>{
+   const caminho=coluna.match(/^([a-z_][a-z_0-9]*):([a-z_][a-z_0-9]*)->>([a-z_][a-z_0-9]*)$/i);
+   return caminho ? escId(caminho[2])+'->>'+add(caminho[3])+' as '+escId(caminho[1]) : escId(coluna);
+  }).join(',');
   sql='select '+cols+' from '+tb;
  }else if(method==='insert'||method==='upsert'){
   const rows=Array.isArray(args[0])?args[0]:[args[0]],cols=[...new Set(rows.flatMap(Object.keys))];

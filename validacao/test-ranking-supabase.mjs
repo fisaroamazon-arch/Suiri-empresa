@@ -34,7 +34,7 @@ async function chamar(path, token, body, key = ANON_KEY) {
         headers: {apikey: key, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'},
         body: JSON.stringify(body)
     });
-    return {ok: resposta.ok, status: resposta.status, data: await resposta.json()};
+    return {ok: resposta.ok, status: resposta.status, data: resposta.status === 204 ? null : await resposta.json()};
 }
 const rpc = (nome, token, body = {}) => chamar('/rest/v1/rpc/' + nome, token, body);
 
@@ -173,13 +173,28 @@ sql(migracaoDependencias);
 assert.equal((await modulos(admin)).find(item => item.modulo === 'ranking').habilitado, true);
 console.log('Supabase local: dependências de módulos, isolamento, concorrência e proteção contra ciclos passaram.');
 
+async function aguardarCatalogo(consultar) {
+    let resposta = await consultar();
+    // As migrações são testadas com a Data API já em execução.
+    const cachePendente = new Set(['PGRST202', 'PGRST205']);
+    for (let tentativa = 0; cachePendente.has(resposta.data?.code) && tentativa < 16; tentativa++) {
+        await new Promise(resolve => setTimeout(resolve, 500));
+        resposta = await consultar();
+    }
+    return resposta;
+}
+
 sql(ler('../banco/13_MODELOS_E_SETORES_EMPRESA.sql'));
+sql("notify pgrst, 'reload schema'");
 const adminMercado = await criarMembro('Admin Mercado', 'admin-mercado@example.com', '11222333000181', 'mercado');
-const catalogo = await fetch(API_URL + '/rest/v1/suiri_modelos_segmento?select=codigo', {
-    headers: {apikey: ANON_KEY, Authorization: 'Bearer ' + ANON_KEY}
+const catalogo = await aguardarCatalogo(async () => {
+    const resposta = await fetch(API_URL + '/rest/v1/suiri_modelos_segmento?select=codigo', {
+        headers: {apikey: ANON_KEY, Authorization: 'Bearer ' + ANON_KEY}
+    });
+    return {ok: resposta.ok, status: resposta.status, data: await resposta.json()};
 });
-assert.ok(catalogo.ok);
-assert.equal((await catalogo.json()).length, 10);
+assert.ok(catalogo.ok, `Catálogo de segmentos: HTTP ${catalogo.status} ${catalogo.data?.code || ''}`);
+assert.equal(catalogo.data.length, 10);
 
 const setores = async token => {
     const resposta = await rpc('suiri_setores_empresa_v1', token);
@@ -201,3 +216,89 @@ assert.equal(restaurante.data.modelo, 'restaurante');
 assert.equal(restaurante.data.setores.find(item => item.codigo === 'cozinha').nome, 'Produção');
 assert.equal((await setores(adminMercado)).modelo, 'mercado');
 console.log('Supabase local: CNAE selecionável, cadastros, catálogo e setores por empresa passaram.');
+
+sql(ler('../banco/14_ULTIMA_REALIZACAO_TAREFAS.sql'));
+sql("notify pgrst, 'reload schema'");
+sql(`
+    begin;
+    set local suiri.interno = 'sim';
+
+    insert into public.tarefas (id, empresa_id, titulo, criado_por, assumido_por, status, recorrente, hora_fim)
+    select '1f106d26-dc24-40a3-914c-a63594f8e06b', empresa_id, 'Rotina antiga', id, id, 'concluida', true, '2024-01-14 12:40:00Z'
+    from public.perfis where nome = 'Admin A';
+
+    update public.tarefas set status = 'pendente', hora_fim = null, assumido_por = null
+    where id = '1f106d26-dc24-40a3-914c-a63594f8e06b';
+    commit;
+`);
+const tarefaMissao = '1f106d26-dc24-40a3-914c-a63594f8e06b';
+const ultimasRealizacoes = token => rpc('suiri_ultima_realizacao_tarefas_v1', token);
+const ultimaMissao = await aguardarCatalogo(() => ultimasRealizacoes(admin));
+assert.ok(ultimaMissao.ok, `Última realização: HTTP ${ultimaMissao.status} ${ultimaMissao.data?.code || ''}`);
+assert.equal(Date.parse(ultimaMissao.data[tarefaMissao].concluida_em), Date.parse('2024-01-14T12:40:00Z'));
+assert.deepEqual((await ultimasRealizacoes(externo)).data, {});
+assert.deepEqual((await ultimasRealizacoes(membro)).data, {});
+assert.ok(!(await ultimasRealizacoes(ANON_KEY)).ok);
+
+const consultaMissao = new URLSearchParams({
+    select: 'concluida_em,responsavel_id:registro->>assumido_por',
+    empresa_id: 'eq.' + empresaA,
+    tarefa_id: 'eq.' + tarefaMissao,
+    order: 'concluida_em.desc',
+    limit: '11'
+});
+const historicoMissao = token => fetch(API_URL + '/rest/v1/suiri_historico_tarefas?' + consultaMissao, {
+    headers: {apikey: ANON_KEY, Authorization: 'Bearer ' + token}
+});
+const respostaMissao = await historicoMissao(admin);
+assert.ok(respostaMissao.ok);
+const linhasMissao = await respostaMissao.json();
+assert.equal(linhasMissao.length, 1);
+assert.equal(linhasMissao[0].responsavel_id, ultimaMissao.data[tarefaMissao].responsavel_id);
+assert.deepEqual(await (await historicoMissao(externo)).json(), []);
+console.log('Supabase local: última realização após reinício, histórico pela Data API e isolamento passaram.');
+
+sql(ler('../banco/15_EXECUCAO_E_EDICAO_DE_TAREFAS.sql'));
+sql("notify pgrst, 'reload schema'");
+const tarefaExecucao = '620a259e-0dc7-4a43-8400-ba2e5f5c2538';
+sql(`
+    begin;
+    set local suiri.interno = 'sim';
+    insert into tarefas (id, empresa_id, titulo, criado_por, assumido_por, status, hora_inicio, subitens)
+    select '${tarefaExecucao}', empresa_id, 'Rotina para pausar', id, id, 'em_andamento', now(),
+        '[{"id":"a","texto":"Conferir","concluido":false}]'
+    from perfis where nome = 'Admin A';
+    commit;
+`);
+const cronometrar = (token, acao, subitem = null) => rpc('suiri_acao_tarefa_v1', token, {
+    p_tarefa: tarefaExecucao, p_acao: acao, p_subitem: subitem
+});
+const iniciouItem = await aguardarCatalogo(() => cronometrar(admin, 'iniciar_item', 'a'));
+assert.ok(iniciouItem.ok, `Iniciar item: HTTP ${iniciouItem.status} ${iniciouItem.data?.code || ''}`);
+assert.equal((await cronometrar(externo, 'pausar')).status, 403);
+assert.ok((await cronometrar(admin, 'pausar')).ok);
+assert.equal((await cronometrar(admin, 'concluir_item', 'a')).data.code, '22023');
+assert.ok((await cronometrar(admin, 'retomar')).ok);
+assert.ok((await cronometrar(admin, 'concluir_item', 'a')).ok);
+const edicaoAoVivo = {
+    p_tarefa: tarefaExecucao, p_dados: {
+        titulo: 'Rotina revisada', categoria: 'bonus', prioridade: '2', recorrente: true,
+        horario_reinicio: '01:00', suiri_inicio_previsto: '08:00', suiri_checklist_obrigatorio: false,
+        subitens: [{id: 'a', texto: 'Conferir materiais'}]
+    }
+};
+assert.ok((await aguardarCatalogo(() => rpc('suiri_editar_tarefa_v1', admin, edicaoAoVivo))).ok);
+assert.equal((await rpc('suiri_editar_tarefa_v1', externo, edicaoAoVivo)).status, 403);
+const resultadoExecucao = await fetch(API_URL + '/rest/v1/tarefas?id=eq.' + tarefaExecucao
+    + '&select=suiri_inicio_previsto,suiri_pausa_inicio,suiri_checklist_obrigatorio,subitens', {
+    headers: {apikey: ANON_KEY, Authorization: 'Bearer ' + admin}
+});
+assert.ok(resultadoExecucao.ok);
+const [registroExecucao] = await resultadoExecucao.json();
+assert.equal(registroExecucao.suiri_checklist_obrigatorio, false);
+assert.equal(registroExecucao.suiri_inicio_previsto, '08:00:00');
+assert.equal(registroExecucao.suiri_pausa_inicio, null);
+assert.equal(registroExecucao.subitens[0].texto, 'Conferir materiais');
+assert.ok(registroExecucao.subitens[0].concluido_em);
+assert.ok(registroExecucao.subitens[0].duracao_segundos >= 0);
+console.log('Supabase local: pausa, horários por item, edição e isolamento das tarefas passaram.');
