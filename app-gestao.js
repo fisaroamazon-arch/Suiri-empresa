@@ -1554,12 +1554,28 @@ window.gerarRelatorio = async function() {
     if (ponto.length > 0) {
         html += `<p style="font-size:12px; font-weight:700; margin:14px 0 4px 0; color:#000;">Registro de Frequência (Livro Ponto)</p>
         <table class="relatorio-tabela">
-            <tr><th>Data</th><th>Colaborador</th><th>Status</th><th>Entrada</th><th style="text-align:right;">Saída</th></tr>`;
+            <tr><th>Data</th><th>Colaborador</th><th>Status</th><th>Entrada</th><th>Saída</th><th>Descanso</th><th>Horas trabalhadas</th></tr>`;
+        const agoraRelatorio = Date.now();
+        const formatoJornada = ms => window.formatarTempoDuracao(Math.floor(ms / 60000));
         ponto.forEach(p => {
             const nome = window.obterNomeColaborador ? window.obterNomeColaborador(p.perfil_id, 'Equipe') : 'Equipe';
-            let ent = p.horario_entrada ? new Date(p.horario_entrada).toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'}) : '-';
-            let sai = p.horario_saida ? new Date(p.horario_saida).toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'}) : '-';
-            html += `<tr><td>${p.data_registro.split('-').reverse().join('/')}</td><td>${esc(nome)}</td><td>${p.status_turno.toUpperCase()}</td><td>${ent}</td><td style="text-align:right;">${sai}</td></tr>`;
+            const horario = instante => instante
+                ? new Date(instante).toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'}) : '-';
+            const entrada = Date.parse(p.horario_entrada);
+            const saida = Date.parse(p.horario_saida);
+            const temTurno = Number.isFinite(entrada);
+            const fechado = Number.isFinite(saida) && saida >= entrada;
+            const limite = fechado ? saida : agoraRelatorio;
+            const descansos = Array.isArray(p.suiri_descansos) ? p.suiri_descansos : [];
+            const tempoDescanso = descansos.reduce((total, descanso) => {
+                const inicio = Math.max(entrada, Date.parse(descanso.inicio));
+                const fim = Math.min(limite, descanso.fim ? Date.parse(descanso.fim) : limite);
+                return Number.isFinite(fim - inicio) ? total + Math.max(0, fim - inicio) : total;
+            }, 0);
+            const tempoTrabalho = fechado ? formatoJornada(Math.max(0, saida - entrada - tempoDescanso)) : '-';
+            const descansoTxt = temTurno ? formatoJornada(tempoDescanso) : '-';
+            const emDescanso = !fechado && descansos.length > 0 && !descansos.at(-1).fim;
+            html += `<tr><td>${p.data_registro.split('-').reverse().join('/')}</td><td>${esc(nome)}</td><td>${esc((p.status_turno || '').toUpperCase())}</td><td>${horario(p.horario_entrada)}</td><td>${horario(p.horario_saida)}</td><td>${descansoTxt}${emDescanso ? ' (em curso)' : ''}</td><td>${tempoTrabalho}</td></tr>`;
         });
         html += `</table>`;
     }

@@ -95,6 +95,65 @@ assert.deepEqual(await ranking(responsavel), []);
 await configurar(true);
 assert.deepEqual((await ranking(responsavel)).map(p => p.pontos), [15.25, 3.25, 0]);
 
+for (const arquivo of ['11_VINCULOS_E_ACESSO_POR_EMPRESA', '12_DEPENDENCIAS_MODULOS', '18_PROGRESSO_DAS_TAREFAS']) {
+    const sql = readFileSync(new URL('../banco/' + arquivo + '.sql', import.meta.url), 'utf8');
+    await db.exec(sql);
+    await db.exec(sql);
+}
+await db.query(`
+    insert into suiri_private.pontos_execucao (empresa_id, perfil_id, execucao, fim, pontos_centavos)
+    values ($1, $2, gen_random_uuid(), '2020-01-15T12:00:00Z', 1000)
+`, [empresa, responsavel]);
+assert.equal((await respostaRanking(responsavel)).xp_acumulado, 25.25);
+assert.equal((await respostaRanking(ajudante)).xp_acumulado, 3.25);
+assert.equal((await respostaRanking(concorrente)).xp_acumulado, 0);
+assert.deepEqual((await ranking(responsavel)).map(p => p.pontos), [15.25, 3.25, 0]);
+assert.ok((await ranking(responsavel)).every(pessoa => !Object.hasOwn(pessoa, 'xp_acumulado')));
+await configurar(false);
+assert.equal((await respostaRanking(responsavel)).xp_acumulado, undefined);
+await configurar(true);
+assert.equal((await respostaRanking(responsavel)).xp_acumulado, 25.25);
+await db.query('update suiri_private.vinculos_empresa set ativo = false where usuario_id = $1', [responsavel]);
+assert.equal((await respostaRanking(responsavel)).xp_acumulado, undefined);
+assert.equal((await db.query(
+    "select has_function_privilege('anon', 'public.suiri_campeoes_mes()', 'execute') as permitido"
+)).rows[0].permitido, false);
+
+const configuracaoRecompensas = readFileSync(new URL('../banco/19_CONFIGURACAO_RECOMPENSAS.sql', import.meta.url), 'utf8');
+await db.exec(configuracaoRecompensas);
+await db.exec(configuracaoRecompensas);
+const lerRecompensas = async id => (await como(db, id, 'select suiri_recompensas_v1() as regras')).rows[0].regras;
+const gravarRecompensas = async (id, versao, configuracao) => (await como(
+    db, id, 'select suiri_salvar_recompensas_v1($1,$2) as regras', [versao, JSON.stringify(configuracao)]
+)).rows[0].regras;
+const regras = {
+    modo: 'recompensas', dinheiro: 'solicitacao', centavos_por_100: 500,
+    catalogo: [{nome: 'Folga de um turno', tipo: 'folga', pontos: 800}]
+};
+assert.equal((await lerRecompensas(admin)).versao, 0);
+assert.equal(await lerRecompensas(ajudante), null);
+await assert.rejects(() => gravarRecompensas(ajudante, 0, regras), {code: '42501'});
+await assert.rejects(() => gravarRecompensas(admin, 0, {...regras, centavos_por_100: 0}), {code: '22023'});
+await assert.rejects(() => gravarRecompensas(admin, 0, {
+    ...regras, catalogo: [{nome: 'Refeição', tipo: 'consumo', pontos: -1}]
+}), {code: '22023'});
+assert.deepEqual((await gravarRecompensas(admin, 0, regras)).configuracao, regras);
+assert.equal((await lerRecompensas(concorrente)).configuracao, null);
+await assert.rejects(() => gravarRecompensas(admin, 0, regras), {code: '40001'});
+const antesRanking = await respostaRanking(ajudante);
+const soRanking = {...regras, modo: 'ranking'};
+assert.equal((await gravarRecompensas(admin, 1, soRanking)).versao, 2);
+assert.equal((await respostaRanking(ajudante)).xp_acumulado, undefined);
+assert.equal((await respostaRanking(ajudante)).somente_ranking, true);
+assert.equal((await respostaRanking(concorrente)).xp_acumulado, 0);
+assert.deepEqual(await ranking(ajudante), antesRanking.participantes);
+assert.deepEqual((await lerRecompensas(admin)).configuracao.catalogo, regras.catalogo);
+await gravarRecompensas(admin, 2, {...regras, dinheiro: 'desligado', catalogo: []});
+assert.equal((await respostaRanking(ajudante)).xp_acumulado, 3.25);
+assert.deepEqual((await lerRecompensas(admin)).configuracao.catalogo, []);
+console.log('Recompensas: configuração por empresa, catálogo, permissões, concorrência e modo só ranking passaram.');
+
 await db.close();
 console.log('Ranking por empresa: consulta isolada, pontuação preservada e reativação passaram.');
 console.log('Ranking: previsão congelada, rateio, conclusão repetida, atraso, aprovação, isolamento e permissões passaram.');
+console.log('XP: histórico entre meses, isolamento individual e por empresa, módulo e vínculo ativo passaram.');

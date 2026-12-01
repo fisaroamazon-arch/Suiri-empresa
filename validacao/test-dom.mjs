@@ -47,6 +47,12 @@ const el=id=>win.document.getElementById(id),sel=s=>win.document.querySelector(s
 async function esperar(fn){for(let i=0;i<150;i++){await new Promise(r=>setTimeout(r,15));if(fn())return;}throw Error('Tempo esgotado: '+fn);}
 function input(id,value){el(id).value=value;el(id).dispatchEvent(new win.Event('input',{bubbles:true}));}
 function click(s){const x=typeof s==='string'?sel(s):s;assert.ok(x,'Elemento ausente: '+s);x.click();}
+async function responderOperacao(selector, pergunta, confirmar = true) {
+    click(selector);
+    await esperar(() => el('confirmar-operacao-suiri').open);
+    assert.match(el('confirmar-operacao-titulo').textContent, pergunta);
+    click(confirmar ? '[data-operacao-confirmar]' : '[data-operacao-cancelar]');
+}
 async function submit(id){const f=el(id);const e=new win.Event('submit',{bubbles:true,cancelable:true});Object.defineProperty(e,'submitter',{value:f.querySelector('[type="submit"]')});f.dispatchEvent(e);await fila;}
 function nav(t){win.alternarTelas(t);}
 await abrir(users['admin@example.com'], () => {
@@ -168,7 +174,12 @@ const acionarTarefa = botao => vm.runInContext(
 ).call(botao);
 const pegar = cardMissao(rotinaAoVivo).querySelector('.btn-iniciar');
 assert.equal(pegar.textContent, 'Pegar');
-await acionarTarefa(pegar);
+const inicioTarefa = acionarTarefa(pegar);
+assert.match(el('confirmar-operacao-titulo').textContent, /iniciar esta tarefa/);
+assert.equal(el('confirmar-operacao-detalhe').textContent, 'Rotina QA do Ao vivo');
+assert.equal(el('confirmar-operacao-itens').children.length, 2);
+click('[data-operacao-confirmar]');
+await inicioTarefa;
 assert.equal(el(emServico).classList.contains('oculto'), false);
 assert.equal(toggleServico.getAttribute('aria-expanded'), 'true');
 assert.ok(el(emServico).contains(cardMissao(rotinaAoVivo)));
@@ -188,11 +199,11 @@ await acionarTarefa(botoesItens()[0]);
 assert.deepEqual(botoesItens().map(b => b.textContent), ['Reabrir', 'Iniciar']);
 const finalizarTarefa = cardMissao(rotinaAoVivo).querySelector('.missao-acoes .btn-concluir');
 assert.equal(finalizarTarefa.textContent, 'Finalizar tarefa');
-let confirmouTarefa = false;
-win.confirm = () => { confirmouTarefa = true; return false; };
-await acionarTarefa(finalizarTarefa);
-win.confirm = () => true;
-assert.ok(confirmouTarefa);
+const tentativaFinalizacao = acionarTarefa(finalizarTarefa);
+assert.match(el('confirmar-operacao-titulo').textContent, /finalizar esta tarefa/);
+assert.match(el('confirmar-operacao-itens').textContent, /Concluído.*Item que ficará pendente.*Pendente/);
+click('[data-operacao-cancelar]');
+await tentativaFinalizacao;
 assert.equal((await db.query('select status from tarefas where id=$1', [rotinaAoVivo.id])).rows[0].status, 'em_andamento');
 await como(db, adminMissao, `update tarefas set status='concluida', hora_fim=$2 where id=$1`,
     [rotinaAoVivo.id, hojeOperacao + 'T10:03:00-03:00']);
@@ -268,6 +279,11 @@ await esperar(() => !el('suiri-ranking').hidden && el('suiri-ranking-ajustes').h
 for (const arquivo of ['06_PONTUACAO_TAREFAS','09_CONFIGURACAO_MODULOS','10_RANKING_POR_EMPRESA']) {
     await db.exec(fs.readFileSync('banco/' + arquivo + '.sql','utf8'));
 }
+nav('perfil');
+el('suiri-ranking').open = true;
+await esperar(() => el('suiri-ranking-posicao').textContent.includes('ainda não marcou pontos'));
+assert.equal(el('suiri-progresso-xp').hidden, true);
+el('suiri-ranking').open = false;
 nav('configuracoes');
 await esperar(() => !el('suiri-ranking-habilitado').disabled);
 assert.equal(el('suiri-ranking-habilitado').checked, true);
@@ -310,6 +326,89 @@ nav('configuracoes');
 await esperar(() => el('suiri-ranking-config-status').textContent.includes('Depende de Tarefas.'));
 assert.equal(el('suiri-ranking-habilitado').disabled, false);
 console.log('Ajustes do ranking mostram a dependência de Tarefas: PASS');
+
+await db.exec(fs.readFileSync('banco/18_PROGRESSO_DAS_TAREFAS.sql', 'utf8'));
+nav('perfil');
+el('suiri-ranking').open = true;
+await esperar(() => el('suiri-total-xp').textContent === '0 XP no total' && !el('suiri-progresso-xp').hidden);
+assert.equal(el('suiri-nivel-xp').textContent, 'Nível 1');
+assert.equal(el('suiri-conquistas-xp').hidden, true);
+const registrarXpTeste = pontos => db.query(`
+    insert into suiri_private.pontos_execucao (empresa_id, perfil_id, execucao, fim, pontos_centavos)
+    values ($1, $2, gen_random_uuid(), '2020-01-15T12:00:00Z', $3)
+`, [empresaMissao, adminMissao, pontos]);
+await registrarXpTeste(3025);
+click('#suiri-ranking-atualizar');
+await esperar(() => el('suiri-total-xp').textContent === '30,25 XP no total');
+assert.equal(el('suiri-nivel-xp').textContent, 'Nível 2');
+assert.equal(el('suiri-barra-xp').value, 5.25);
+assert.equal(el('suiri-barra-xp').max, 50);
+assert.match(el('suiri-conquistas-xp').textContent, /Primeiro XP · 25 XP/);
+assert.match(el('suiri-ranking-posicao').textContent, /ainda não marcou pontos/);
+await registrarXpTeste(11975);
+click('#suiri-ranking-atualizar');
+await esperar(() => el('suiri-nivel-xp').textContent === 'Nível 4');
+assert.equal(el('suiri-barra-xp').hidden, true);
+assert.match(el('suiri-conquistas-xp').textContent, /150 XP/);
+await abrir(users['other@example.com']);
+nav('perfil');
+await esperar(() => !el('suiri-ranking').hidden);
+assert.equal(el('suiri-progresso-xp').hidden, true);
+el('suiri-ranking').open = true;
+await esperar(() => !el('suiri-progresso-xp').hidden);
+assert.equal(el('suiri-total-xp').textContent, '0 XP no total');
+await abrir(users['admin@example.com']);
+console.log('Progresso no Perfil: ranking legado, XP acumulado, níveis, conquistas e isolamento passaram.');
+
+await db.exec(fs.readFileSync('banco/19_CONFIGURACAO_RECOMPENSAS.sql', 'utf8'));
+nav('configuracoes');
+const gamificacao = el('suiri-config-gamificacao');
+gamificacao.open = true;
+await esperar(() => !gamificacao.querySelector('[type=submit]').disabled);
+const premiacao = gamificacao.querySelector('[data-premiacao]');
+const escolherModo = modo => {
+    const seletor = gamificacao.querySelector('[name=modo]');
+    seletor.value = modo;
+    seletor.dispatchEvent(new win.Event('change'));
+};
+escolherModo('recompensas');
+assert.equal(premiacao.hidden, false);
+assert.equal(gamificacao.querySelectorAll('[data-nome]').length, 5);
+const dinheiroRegras = gamificacao.querySelector('[name=dinheiro]');
+dinheiroRegras.value = 'solicitacao';
+dinheiroRegras.dispatchEvent(new win.Event('change'));
+gamificacao.querySelector('[name=valor]').value = '5.00';
+gamificacao.querySelector('[data-nome]').value = 'Folga combinada';
+gamificacao.querySelector('[data-pontos]').value = '950';
+click(gamificacao.querySelector('[data-remover]'));
+const custoRefeicao = gamificacao.querySelector('[data-pontos]');
+custoRefeicao.value = '310';
+click(gamificacao.querySelector('[data-adicionar]'));
+Array.from(gamificacao.querySelectorAll('[data-nome]')).at(-1).value = 'Café da manhã';
+Array.from(gamificacao.querySelectorAll('[data-pontos]')).at(-1).value = '160';
+click(gamificacao.querySelector('[type=submit]'));
+await esperar(() => gamificacao.querySelector('[role=status]').textContent === 'Configuração salva.');
+const configSalva = (await db.query('select configuracao from suiri_private.recompensas_empresa')).rows[0].configuracao;
+assert.equal(configSalva.centavos_por_100, 500);
+assert.equal(configSalva.catalogo[0].pontos, 310);
+assert.equal(configSalva.catalogo.length, 5);
+assert.equal(configSalva.catalogo.at(-1).nome, 'Café da manhã');
+assert.ok(configSalva.catalogo.every(item => !item.nome.startsWith('Folga')));
+escolherModo('ranking');
+assert.equal(premiacao.hidden, true);
+click(gamificacao.querySelector('[type=submit]'));
+await esperar(() => gamificacao.querySelector('[role=status]').textContent === 'Configuração salva.');
+nav('perfil');
+await db.query(`
+    insert into suiri_private.pontos_execucao (empresa_id, perfil_id, execucao, fim, pontos_centavos)
+    values ($1, $2, gen_random_uuid(), now(), 250)
+`, [empresaMissao, adminMissao]);
+el('suiri-ranking').open = true;
+await esperar(() => el('suiri-ranking-posicao').textContent.includes('Sua posição: 1º'));
+assert.equal(el('suiri-progresso-xp').hidden, true);
+assert.equal(el('suiri-ranking-titulo').textContent, 'Mural dos Campeões');
+assert.doesNotMatch(el('suiri-ranking').textContent, /\b(?:pts|pontos)\b/);
+console.log('Configuração de recompensas: exemplos, edição, exclusão, criação, conversão e modo só ranking passaram.');
 
 await db.exec(fs.readFileSync('banco/13_MODELOS_E_SETORES_EMPRESA.sql','utf8'));
 await win.iniciarApp();
@@ -441,28 +540,73 @@ simularGPS(() => localPonto);
 const empresaGPS = (await como(db, users['admin@example.com'].id, 'select id from empresas')).rows[0].id;
 await como(db, users['admin@example.com'].id,
     'update empresas set ponto_raio_m = 75 where id = $1', [empresaGPS]);
-click('#btn-ponto-entrada');
+await responderOperacao('#btn-ponto-entrada', /entrar no turno/, false);
+assert.equal((await db.query('select id from livro_ponto where perfil_id = $1', [funcionarioGPS])).rows.length, 0);
+await responderOperacao('#btn-ponto-entrada', /entrar no turno/);
 await esperar(() => el('toast-container').textContent.includes('fora da área'));
 assert.equal((await db.query('select id from livro_ponto where perfil_id = $1', [funcionarioGPS])).rows.length, 0);
 localPonto = coordenadasQA;
-click('#btn-ponto-entrada');
+await responderOperacao('#btn-ponto-entrada', /entrar no turno/);
 await esperar(() => !el('btn-ponto-saida').classList.contains('oculto'));
 localPonto = {...coordenadasQA, latitude: -27.49};
 el('toast-container').replaceChildren();
-click('#btn-ponto-saida');
+await responderOperacao('#btn-ponto-saida', /sair do turno/);
 await esperar(() => el('toast-container').textContent.includes('fora da área'));
 await esperar(() => !el('btn-ponto-saida').disabled);
 assert.equal((await db.query('select horario_saida from livro_ponto where perfil_id = $1', [funcionarioGPS])).rows[0].horario_saida, null);
 localPonto = coordenadasQA;
-click('#btn-ponto-saida');
+await db.exec(fs.readFileSync('banco/20_MOMENTOS_DE_DESCANSO.sql', 'utf8'));
+const turnoGPS = (await db.query('select id from livro_ponto where perfil_id = $1', [funcionarioGPS])).rows[0].id;
+const registrarDescanso = (id, iniciar, quantidade) => como(db, id,
+    'select suiri_registrar_descanso_v1($1,$2,$3)', [turnoGPS, iniciar, quantidade]);
+await assert.rejects(() => registrarDescanso(users['other@example.com'].id, true, 0), {code: '22023'});
+await assert.rejects(() => como(db, funcionarioGPS,
+    "update livro_ponto set suiri_descansos = '[{\"inicio\":\"2020-01-01\"}]' where id = $1", [turnoGPS]));
+await win.carregarStatusPonto();
+assert.equal(el('btn-ponto-descanso').classList.contains('oculto'), false);
+await responderOperacao('#btn-ponto-descanso', /iniciar o momento de descanso/);
+await esperar(() => el('status-ponto').textContent.includes('Em descanso'));
+await assert.rejects(() => registrarDescanso(funcionarioGPS, true, 0), {code: '40001'});
+await assert.rejects(() => como(db, funcionarioGPS, `
+    insert into tarefas (empresa_id, titulo, criado_por, assumido_por, status, autonoma)
+    values ($1, 'Tarefa no descanso', $2, $2, 'em_andamento', true)
+`, [empresaGPS, funcionarioGPS]), {code: '22023'});
+assert.equal(win.verificarPontoParaOperar(), false);
+await responderOperacao('#btn-ponto-descanso', /finalizar o momento de descanso/);
+await esperar(() => el('btn-ponto-descanso').textContent.startsWith('Iniciar'));
+await responderOperacao('#btn-ponto-descanso', /iniciar o momento de descanso/);
+await esperar(() => el('status-ponto').textContent.includes('Em descanso'));
+await responderOperacao('#btn-ponto-saida', /sair do turno/);
 await esperar(() => el('status-ponto').textContent.includes('Concluído'));
-const pontoGPS = (await db.query(
-    'select horario_saida, ponto_geolocalizacao from livro_ponto where perfil_id = $1', [funcionarioGPS])).rows[0];
+const pontoGPS = (await db.query(`
+    select horario_saida, ponto_geolocalizacao, suiri_descansos,
+        (suiri_descansos->1->>'fim')::timestamptz =
+            greatest(horario_saida, (suiri_descansos->1->>'inicio')::timestamptz) as descanso_encerrado
+    from livro_ponto where perfil_id = $1
+`, [funcionarioGPS])).rows[0];
 assert.ok(pontoGPS.horario_saida);
 assert.equal(pontoGPS.ponto_geolocalizacao, null);
+assert.equal(pontoGPS.suiri_descansos.length, 2);
+assert.equal(pontoGPS.descanso_encerrado, true);
 console.log('Ponto pela interface: raio atualizado, entrada e saída dentro e fora da área: PASS');
 
 await abrir(users['admin@example.com']);
+await db.query(`
+    update livro_ponto set horario_entrada = $1::date + time '08:00',
+        horario_saida = $1::date + time '16:00', suiri_descansos = jsonb_build_array(
+            jsonb_build_object('inicio', $1::date + time '12:00', 'fim', $1::date + time '13:00'))
+    where perfil_id = $2
+`, [win.dataLocal(), funcionarioGPS]);
+nav('relatorios');
+input('data-inicio', win.dataLocal());
+input('data-fim', win.dataLocal());
+input('tipo-relatorio', 'frequencia');
+await win.gerarRelatorio();
+const linhaJornada = [...el('area-resultados-relatorio').querySelectorAll('tr')].find(linha => linha.textContent.includes('Funcionária'));
+assert.deepEqual([...linhaJornada.cells].slice(-2).map(celula => celula.textContent), [
+    win.formatarTempoDuracao(60), win.formatarTempoDuracao(420)
+]);
+console.log('Descanso: confirmações, encerramento automático e relatório de horas trabalhadas passaram.');
 await win.carregarDadosEmpresa();
 abrirEmpresa();
 input('empresa-localizacao', '');
@@ -544,8 +688,8 @@ await abrir(users['novo@example.com']);
 const offlineUser=users['novo@example.com'].id;
 await esperar(()=>!el('btn-ponto-entrada').classList.contains('oculto'));
 Object.defineProperty(win.navigator,'onLine',{value:false,configurable:true});
-click('#btn-ponto-entrada');await esperar(()=>win.obterFilaOffline().length===1 && !el('btn-ponto-saida').classList.contains('oculto'));
-click('#btn-ponto-saida');await esperar(()=>win.obterFilaOffline().length===2 && el('status-ponto').textContent.includes('Aguardando sincronização'));
+await responderOperacao('#btn-ponto-entrada', /entrar no turno/);await esperar(()=>win.obterFilaOffline().length===1 && !el('btn-ponto-saida').classList.contains('oculto'));
+await responderOperacao('#btn-ponto-saida', /sair do turno/);await esperar(()=>win.obterFilaOffline().length===2 && el('status-ponto').textContent.includes('Aguardando sincronização'));
 Object.defineProperty(win.navigator,'onLine',{value:true,configurable:true});await win.processarFilaOffline();assert.equal(win.obterFilaOffline().length,0);
 const pontosOffline=(await db.query('select * from livro_ponto where perfil_id=$1',[offlineUser])).rows;assert.equal(pontosOffline.length,1);assert.ok(pontosOffline[0].horario_saida);console.log('offline clock in/out then replay: one complete record PASS');
 const parsed=win.parseCardapioSuiri('Água; 1.234,56\nágua; 7,00\nLinha sem preço');assert.equal(parsed.itens.length,1);assert.equal(parsed.itens[0].valor_padrao,7);assert.deepEqual([...parsed.erros],[3]);console.log('menu decimal comma / thousands / dedupe / invalid line: PASS');

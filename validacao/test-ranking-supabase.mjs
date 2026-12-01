@@ -351,3 +351,83 @@ const invalidoHorario = await salvarHorariosEmpresa(admin, {suiri_historico_inic
 assert.ok(!invalidoHorario.ok);
 assert.equal((await invalidoHorario.json()).code, '23514');
 console.log('Supabase local: horários da empresa, validação e isolamento passaram.');
+
+const migracaoXp = ler('../banco/18_PROGRESSO_DAS_TAREFAS.sql');
+sql(migracaoXp);
+sql(migracaoXp);
+const antesXp = await ranking(admin);
+sql(`
+    insert into suiri_private.pontos_execucao (empresa_id, perfil_id, execucao, fim, pontos_centavos)
+    select empresa_id, id, gen_random_uuid(), '2020-01-15T12:00:00Z', 7500
+    from public.perfis where nome = 'Admin A'
+`);
+const depoisXp = await ranking(admin);
+assert.equal(depoisXp.xp_acumulado, antesXp.xp_acumulado + 75);
+assert.deepEqual(depoisXp.participantes, antesXp.participantes);
+assert.ok(depoisXp.participantes.every(pessoa => !Object.hasOwn(pessoa, 'xp_acumulado')));
+assert.equal((await ranking(externo)).xp_acumulado, 0);
+assert.equal((await ranking(membro)).xp_acumulado, undefined);
+assert.equal((await configurar(admin, false)).data, false);
+assert.equal((await ranking(admin)).xp_acumulado, undefined);
+assert.equal((await configurar(admin, true)).data, true);
+assert.equal((await ranking(admin)).xp_acumulado, depoisXp.xp_acumulado);
+console.log('Supabase local: XP acumulado isolado e ranking mensal preservado.');
+
+sql(ler('../banco/19_CONFIGURACAO_RECOMPENSAS.sql'));
+const lerRecompensas = token => rpc('suiri_recompensas_v1', token);
+const alterarRecompensas = (token, modo, versao) => rpc('suiri_salvar_recompensas_v1', token, {
+    p_versao: versao,
+    p_configuracao: {
+        modo, dinheiro: 'folha', centavos_por_100: 800,
+        catalogo: [{nome: 'Vale de consumo', tipo: 'consumo', pontos: 400}]
+    }
+});
+const regrasIniciais = await aguardarCatalogo(() => lerRecompensas(admin));
+assert.ok(regrasIniciais.ok);
+assert.equal(regrasIniciais.data.versao, 0);
+assert.equal((await lerRecompensas(novo)).data, null);
+assert.ok(!(await lerRecompensas(ANON_KEY)).ok);
+assert.equal((await alterarRecompensas(novo, 'ranking', 0)).status, 403);
+assert.equal((await alterarRecompensas(admin, 'ranking', 0)).data.versao, 1);
+assert.equal((await ranking(admin)).xp_acumulado, undefined);
+assert.equal((await ranking(admin)).somente_ranking, true);
+assert.deepEqual((await ranking(admin)).participantes, depoisXp.participantes);
+assert.equal((await lerRecompensas(externo)).data.versao, 0);
+assert.equal((await alterarRecompensas(admin, 'recompensas', 0)).data.code, '40001');
+assert.equal((await alterarRecompensas(admin, 'recompensas', 1)).data.configuracao.centavos_por_100, 800);
+assert.equal((await ranking(admin)).xp_acumulado, depoisXp.xp_acumulado);
+console.log('Supabase local: configuração de recompensas, isolamento e modo só ranking passaram.');
+
+const migracaoDescanso = ler('../banco/20_MOMENTOS_DE_DESCANSO.sql');
+sql(migracaoDescanso);
+sql(migracaoDescanso);
+const turnoDescanso = '055ef0eb-b725-454f-924e-f81011145bdd';
+sql(`
+    begin;
+    set local suiri.interno = 'sim';
+    insert into public.livro_ponto (id, perfil_id, empresa_id, data_registro, horario_entrada, status_turno)
+    select '${turnoDescanso}', id, empresa_id, current_date, now() - interval '1 hour', 'presente'
+    from public.perfis where nome = 'Membro B';
+    commit;
+`);
+const descanso = (token, iniciar, quantidade) => rpc('suiri_registrar_descanso_v1', token, {
+    p_turno: turnoDescanso, p_iniciar: iniciar, p_quantidade: quantidade
+});
+assert.ok(!(await aguardarCatalogo(() => descanso(ANON_KEY, true, 0))).ok);
+assert.equal((await aguardarCatalogo(() => descanso(admin, true, 0))).data.code, '22023');
+assert.equal((await descanso(novo, true, 0)).data[0].fim, null);
+assert.equal((await descanso(novo, true, 0)).data.code, '40001');
+assert.ok((await descanso(novo, false, 1)).data[0].fim);
+assert.equal((await descanso(novo, true, 1)).data[1].fim, null);
+const testarEncerrar = await fetch(API_URL + '/rest/v1/livro_ponto?id=eq.' + turnoDescanso, {
+    method: 'PATCH',
+    headers: {apikey: ANON_KEY, Authorization: 'Bearer ' + novo, 'Content-Type': 'application/json', Prefer: 'return=representation'},
+    body: JSON.stringify({horario_saida: new Date().toISOString(), status_turno: 'presente'})
+});
+const registrosDescanso = await testarEncerrar.json();
+assert.ok(testarEncerrar.ok, JSON.stringify(registrosDescanso));
+const ultimoDescanso = registrosDescanso[0].suiri_descansos[1];
+assert.equal(Date.parse(ultimoDescanso.fim), Math.max(
+    Date.parse(registrosDescanso[0].horario_saida), Date.parse(ultimoDescanso.inicio)));
+assert.equal((await descanso(novo, false, 2)).data.code, '22023');
+console.log('Supabase local: descanso isolado, horários do servidor, reenvio e fechamento do turno passaram.');
