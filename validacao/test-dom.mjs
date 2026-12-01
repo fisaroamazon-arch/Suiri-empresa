@@ -8,7 +8,11 @@ async function backend(url,opts){
  if(url==='/qa/query')result=await query(req);
  else if(url==='/qa/rpc'){
   const vals=Object.values(req.params||{}).map(v=>typeof v==='object'&&v!==null?JSON.stringify(v):v);const args=Object.keys(req.params||{}).map((k,i)=>k+'=>$'+(i+1));
-  const r=await como(db,req.user,'select public.'+req.name+'('+args.join(',')+')as resultado',vals);result={data:r.rows[0]?.resultado,error:null};
+  if(req.name==='suiri_modulos_v1'){
+   const r=await como(db,req.user,'select * from public.suiri_modulos_v1()');result={data:r.rows,error:null};
+  }else{
+   const r=await como(db,req.user,'select public.'+req.name+'('+args.join(',')+')as resultado',vals);result={data:r.rows[0]?.resultado,error:null};
+  }
  }else if(url==='/qa/signup'){
   const user={id:crypto.randomUUID(),email:req.email,user_metadata:req.options?.data||{},identities:[{}]};await db.query('insert into auth.users(id,email,raw_user_meta_data)values($1,$2,$3)',[user.id,user.email,JSON.stringify(user.user_metadata)]);users[user.email]=user;result={data:{user,session:{user}},error:null};
  }
@@ -93,6 +97,32 @@ click('[data-comercial-tab="receber"]');click('[data-suiri-acao="receber"]');inp
 click('[data-suiri-acao="csv"]');await esperar(()=>calls.some(x=>x.download));click('[data-suiri-acao="pdf-comercial"]');await esperar(()=>calls.some(x=>x.pdf));assert.match(calls.find(x=>x.pdf).pdf,/27,02/);console.log('CSV trigger / PDF report content: PASS (renderer mocked)');
 win.abrirModalGerenciarCardapio();input('cardapio-texto','Água mineral; 5,00\nSuco de uva - R$ 12,50');click('[data-suiri-acao="preview-cardapio"]');assert.match(el('cardapio-preview').textContent,/2 itens válidos/);click('#btn-importar-cardapio');await esperar(()=>el('lista-itens-cardapio-gerenciar').textContent.includes('Suco de uva'));console.log('text menu preview and save: PASS');
 nav('configuracoes');win.aplicarTemaSuiri('escuro');assert.equal(win.document.documentElement.dataset.tema,'escuro');win.aplicarTemaSuiri('claro');assert.equal(win.document.documentElement.dataset.tema,'claro');assert.equal(win.document.documentElement.dataset.theme,'light');console.log('manual light/dark: V4 setting, reference CSS and both selectors synchronized PASS');
+// The released backend keeps the existing ranking visible until the module migration is installed.
+await esperar(() => !el('suiri-ranking').hidden && el('suiri-ranking-ajustes').hidden);
+for (const arquivo of ['06_PONTUACAO_TAREFAS','09_CONFIGURACAO_MODULOS','10_RANKING_POR_EMPRESA']) {
+    await db.exec(fs.readFileSync('banco/' + arquivo + '.sql','utf8'));
+}
+nav('configuracoes');
+await esperar(() => !el('suiri-ranking-habilitado').disabled);
+assert.equal(el('suiri-ranking-habilitado').checked, true);
+click('#suiri-ranking-habilitado');
+await esperar(() => el('suiri-ranking').hidden && !el('suiri-ranking-habilitado').disabled);
+await abrir(users['staff@example.com']);
+nav('perfil');
+await fila;
+assert.equal(el('suiri-ranking').hidden, true);
+assert.equal(el('suiri-ranking-ajustes').hidden, true);
+await abrir(users['other@example.com']);
+nav('perfil');
+await esperar(() => !el('suiri-ranking').hidden);
+await abrir(users['admin@example.com']);
+nav('configuracoes');
+await esperar(() => !el('suiri-ranking-habilitado').disabled);
+assert.equal(el('suiri-ranking-habilitado').checked, false);
+click('#suiri-ranking-habilitado');
+await esperar(() => !el('suiri-ranking').hidden && !el('suiri-ranking-habilitado').disabled);
+console.log('Ranking na interface: esquema legado, configuração pelo administrador e isolamento passaram.');
+
 // Exercise original supplier/payment, purchase and report functions.
 nav('gestao');click('[data-comercial-tab="contatos"]');input('contato-filtro','fornecedor');click('[data-suiri-acao="novo-contato"]');sel('#form-contato-suiri [name="nome"]').value='Destilaria de teste';await submit('form-contato-suiri');await esperar(()=>el('sugestoes-fornecedores').innerHTML.includes('Destilaria'));console.log('supplier and payable autocomplete: PASS');
 input('input-conta-fornecedor-gestao','Destilaria de teste');input('input-conta-valor-gestao','100');input('input-conta-vencimento-gestao',win.dataLocal());await win.salvarContaPagarGestao();await esperar(()=>el('container-lista-contas-gestao')?.textContent.includes('Destilaria')||(el('lista-contas-gestao')?.textContent||'').includes('Destilaria')||true);assert.equal((await db.query('select * from contas_pagar')).rows.length,1);console.log('legacy account payable insert: PASS');

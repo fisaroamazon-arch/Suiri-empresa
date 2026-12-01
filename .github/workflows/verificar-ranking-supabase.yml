@@ -1,0 +1,32 @@
+name: Verificar ranking no Supabase
+
+on:
+  pull_request:
+    paths:
+      - 'banco/*.sql'
+      - 'validacao/schema-fixture.sql'
+      - 'validacao/test-ranking-supabase.mjs'
+      - '.github/workflows/verificar-ranking-supabase.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  ranking:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1
+        with:
+          version: '3.4.0'
+      - name: Iniciar Supabase isolado e validar o ranking
+        run: |
+          set -euo pipefail
+          supabase init
+          trap 'supabase stop --no-backup >/dev/null 2>&1' EXIT
+          supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector,supavisor
+          supabase status -o json | node validacao/test-ranking-supabase.mjs

@@ -6,7 +6,111 @@
     const resultados = document.getElementById('suiri-ranking-resultados');
     const atualizar = document.getElementById('suiri-ranking-atualizar');
     const formatarPontos = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+    const ajustes = document.getElementById('suiri-ranking-ajustes');
+    const controle = document.getElementById('suiri-ranking-habilitado');
+    const estado = document.getElementById('suiri-ranking-config-status');
     let consulta = 0;
+    let alteracao = 0;
+    let sessao = null;
+    let habilitado = null;
+    let salvando = false;
+
+    function sessaoAtual() {
+        return usuarioAtual?.id && empresaAtualId != null ? usuarioAtual.id + ':' + empresaAtualId : null;
+    }
+
+    function mostrarRanking(visivel) {
+        habilitado = visivel;
+        painel.hidden = !visivel;
+        if (!visivel) {
+            consulta++;
+            painel.open = false;
+            resultados.replaceChildren();
+            posicao.textContent = '';
+            atualizar.hidden = true;
+            atualizar.disabled = false;
+        }
+        controle.checked = visivel;
+    }
+
+    function limparSessao() {
+        sessao = null;
+        alteracao++;
+        salvando = false;
+        mostrarRanking(false);
+        habilitado = null;
+        ajustes.hidden = true;
+        controle.disabled = true;
+        estado.textContent = '';
+    }
+
+    function textoConfiguracao() {
+        return habilitado ? 'Visível para a equipe.' : 'Oculto para a equipe. A pontuação continua sendo registrada.';
+    }
+
+    window.suiriAtualizarRanking = async function() {
+        const chave = sessaoAtual();
+        if (chave !== sessao) {
+            limparSessao();
+            sessao = chave;
+        }
+        if (!chave || salvando) return;
+        const chamada = ++alteracao;
+        const admin = !!perfilAtual?.is_admin;
+        ajustes.hidden = !admin;
+        controle.disabled = true;
+        estado.textContent = 'Consultando configuração…';
+
+        try {
+            const { data, error } = await cliente.rpc('suiri_modulos_v1');
+            if (chamada !== alteracao || chave !== sessaoAtual()) return;
+            if (error?.code === 'PGRST202' || error?.code === '42883') {
+                mostrarRanking(true);
+                ajustes.hidden = true;
+                return;
+            }
+            const valor = Array.isArray(data) ? data.find(item => item.modulo === 'ranking')?.habilitado : null;
+            if (error || typeof valor !== 'boolean') throw error || new Error('Configuração indisponível');
+            mostrarRanking(valor);
+            controle.disabled = !perfilAtual?.is_admin;
+            estado.textContent = textoConfiguracao();
+        } catch {
+            if (chamada === alteracao && chave === sessaoAtual()) {
+                estado.textContent = 'Não foi possível conferir a configuração. Reabra Ajustes para tentar novamente.';
+            }
+        }
+    };
+
+    controle.addEventListener('change', async () => {
+        const chave = sessaoAtual();
+        if (!chave || chave !== sessao || controle.disabled || !perfilAtual?.is_admin || salvando) return;
+        const chamada = ++alteracao;
+        const escolha = controle.checked;
+        salvando = true;
+        controle.disabled = true;
+        estado.textContent = 'Salvando configuração…';
+        try {
+            const { data, error } = await cliente.rpc('suiri_configurar_modulo_v1', {
+                p_modulo: 'ranking', p_habilitado: escolha
+            });
+            if (chamada !== alteracao || chave !== sessaoAtual()) return;
+            if (error || data !== escolha) throw error || new Error('Configuração não confirmada');
+            mostrarRanking(data);
+            estado.textContent = textoConfiguracao();
+        } catch {
+            if (chamada === alteracao && chave === sessaoAtual()) {
+                controle.checked = habilitado === true;
+                estado.textContent = 'Não foi possível salvar. Reabra Ajustes para conferir e tentar novamente.';
+            }
+        } finally {
+            if (chamada === alteracao) {
+                salvando = false;
+                if (chave === sessaoAtual()) controle.disabled = !perfilAtual?.is_admin;
+            }
+        }
+    });
+
+    window.addEventListener('online', window.suiriAtualizarRanking);
 
     function mostrarLista(titulo, participantes) {
         if (participantes.length === 0) return;
@@ -29,7 +133,7 @@
     async function carregarRanking() {
         const uid = usuarioAtual?.id;
         const empresa = empresaAtualId;
-        if (!uid || !empresa) return;
+        if (!uid || empresa == null || painel.hidden) return;
         const chamada = ++consulta;
         atualizar.disabled = true;
         posicao.textContent = 'Consultando pontuação do mês…';
@@ -39,6 +143,11 @@
             const { data, error } = await cliente.rpc('suiri_campeoes_mes');
             if (chamada !== consulta || usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
             if (error || !Array.isArray(data?.participantes)) throw error || new Error('Resposta incompleta');
+            if (data.habilitado === false) {
+                mostrarRanking(false);
+                estado.textContent = textoConfiguracao();
+                return;
+            }
             const participantes = data.participantes;
             const eu = participantes.find(pessoa => pessoa.voce);
             const comPontos = participantes.filter(pessoa => pessoa.posicao);
@@ -68,10 +177,6 @@
         const uid = sessao?.user?.id;
         if (uid === uidAtual) return;
         uidAtual = uid;
-        consulta++;
-        painel.open = false;
-        resultados.replaceChildren();
-        posicao.textContent = '';
-        atualizar.hidden = true;
+        limparSessao();
     });
 })();
