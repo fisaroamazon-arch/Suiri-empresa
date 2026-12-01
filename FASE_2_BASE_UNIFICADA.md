@@ -48,3 +48,9 @@ O primeiro APK com a nova assinatura definitiva usa o canal `oficial`, com o ide
 O controle **Ranking mensal** fica em **Perfil → Configurações** para administradores. A configuração usa a empresa da sessão. Quando o ranking está oculto, a consulta não retorna nomes ou pontos. As execuções de tarefas continuam produzindo pontuação e a reativação restaura o acesso ao mês corrente.
 
 Instale as migrações 09 e 10, nessa ordem, após a 06. O workflow **Verificar ranking no Supabase** usa um Supabase descartável no GitHub Actions, com contas e empresas fictícias. Ele testa o login e as chamadas à Data API sem depender de um projeto publicado.
+
+## Vínculo e permissões por empresa
+
+A migração 11 cria os vínculos a partir dos perfis existentes e registra novos cadastros na mesma transação do perfil. A empresa indicada no perfil é validada contra o vínculo ativo da conta. As permissões continuam sendo administradas no perfil da equipe, e o servidor aplica essas permissões somente na empresa do vínculo. O login, as políticas de acesso, o ranking, os módulos e a revisão de consumo usam essa validação.
+
+O fluxo atual usa uma empresa por sessão. Convites, escolha entre empresas e administração de vínculos pertencem a uma entrega posterior. Instale a 11 após as migrações 01, 02, 09 e 10. O Supabase descartável valida contas antigas e novas, inativação e isolamento pela Data API.
