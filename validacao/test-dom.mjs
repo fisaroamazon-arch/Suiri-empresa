@@ -51,6 +51,73 @@ await abrir(users['admin@example.com']);assert.equal(el('suiri-nav').children.le
 const faltando=[];for(const n of win.document.querySelectorAll('*'))for(const at of n.attributes)if(at.name.startsWith('on')){for(const m of at.value.matchAll(/(?<![.\w])(?:window\.)?([a-zA-Z_$][\w$]*)\s*\(/g)){if(['if','confirm'].includes(m[1]))continue;try{if(vm.runInContext('typeof '+m[1],domContext())!=='function')faltando.push(m[1]);}catch{faltando.push(m[1]);}}}
 assert.deepEqual([...new Set(faltando)],[]);console.log('unique element IDs and all static handler bindings: PASS');
 assert.equal(win.document.querySelectorAll('#suiri-nav svg').length,6);assert.equal(win.document.querySelectorAll('.suiri-marca-app img[src="marca-suiri.png"]').length,1);console.log('admin nav: 6 tabs with SVG icons and original Suiri logo PASS');
+// Uma conclusão antiga precisa aparecer mesmo depois de um reinício e fora da amostra recente.
+const adminMissao = users['admin@example.com'].id;
+const externaMissao = users['other@example.com'].id;
+const agoraMissao = Date.now();
+const diasAtras = dias => new Date(agoraMissao - dias * 86400000).toISOString();
+const empresaMissao = (await db.query('select empresa_id from perfis where id=$1', [adminMissao])).rows[0].empresa_id;
+const missaoDados = [
+    {titulo: 'Rua', responsavel: adminMissao, status: 'pendente', empresa: empresaMissao},
+    {titulo: 'Abertura concluída', responsavel: adminMissao, status: 'concluida', empresa: empresaMissao},
+    {titulo: 'Tarefa inédita', responsavel: adminMissao, status: 'pendente', empresa: empresaMissao},
+    {titulo: 'Aprovação pendente', responsavel: adminMissao, status: 'aguardando_aprovacao', empresa: empresaMissao}
+];
+for (const t of missaoDados) {
+    t.id = (await db.query(`insert into tarefas (empresa_id, titulo, status, criado_por, assumido_por,
+        hora_fim, recorrente, horario_reinicio, subitens)
+        values ($1,$2,$3,$4,$4,$5,true,'01:00',$6) returning id`,
+        [t.empresa,t.titulo,t.status,t.responsavel,t.status === 'pendente' ? null : diasAtras(0.12),
+            JSON.stringify([{id: 'qa-salão', texto: 'Conferir mesas', concluido: t.status === 'concluida', feito_por: t.responsavel}])])).rows[0].id;
+}
+const [rua, concluida, inedita, aprovacao] = missaoDados;
+await db.query(`insert into suiri_historico_tarefas (empresa_id, tarefa_id, concluida_em, registro)
+    select $1, $2, $3::timestamptz - i * interval '1 day',
+        jsonb_build_object('assumido_por', $4::text)
+    from generate_series(0, 11) i`, [empresaMissao, rua.id, diasAtras(2.1), adminMissao]);
+await db.query(`insert into suiri_historico_tarefas (empresa_id, tarefa_id, concluida_em, registro)
+    select $1, $2, $3::timestamptz + i * interval '1 second',
+        jsonb_build_object('id', $2::text, 'hora_fim', $3::text)
+    from generate_series(1, 1001) i`, [empresaMissao, concluida.id, diasAtras(1)]);
+await db.exec(fs.readFileSync('banco/14_ULTIMA_REALIZACAO_TAREFAS.sql', 'utf8'));
+const ultimasMissao = async id => (await como(db, id,
+    'select public.suiri_ultima_realizacao_tarefas_v1() as resultado')).rows[0].resultado;
+assert.deepEqual(await ultimasMissao(externaMissao), {});
+assert.equal((await ultimasMissao(adminMissao))[rua.id].responsavel_id, adminMissao);
+await win.carregarTarefas();
+const cardMissao = t => el('card-tarefa-' + t.id);
+const rotuloMissao = t => cardMissao(t).querySelector('.missao-ultima-realizacao').textContent;
+assert.match(rotuloMissao(rua), /há 2 dias/);
+assert.match(rotuloMissao(concluida), /há 2 horas/);
+assert.equal(rotuloMissao(inedita), 'Ainda não realizada');
+assert.equal(rotuloMissao(aprovacao), 'Ainda não realizada');
+assert.ok(cardMissao(rua).querySelector('.btn-iniciar'));
+assert.ok(cardMissao(rua).querySelector('h5').textContent.includes('Rua'));
+assert.equal(cardMissao(rua).querySelector('details').open, false);
+assert.equal(el('lista-tarefas-concluidas-main').classList.contains('oculto'), true);
+const toggleConcluidas = sel('[aria-controls="lista-tarefas-concluidas-main"]');
+win.toggleCategoriaTarefas('lista-tarefas-concluidas-main', toggleConcluidas);
+assert.equal(toggleConcluidas.getAttribute('aria-expanded'), 'true');
+cardMissao(rua).querySelector('details').open = true;
+await win.carregarTarefas();
+assert.equal(cardMissao(rua).querySelector('details').open, true);
+
+win.abrirHistoricoMissao(rua.id);
+await esperar(() => el('missao-historico').querySelectorAll('li').length === 10);
+const maisMissao = sel('.missao-historico-mais');
+assert.equal(maisMissao.hidden, false);
+await maisMissao.onclick();
+assert.equal(el('missao-historico').querySelectorAll('li').length, 12);
+assert.match(sel('.missao-historico-lista time').textContent, /Administrador/);
+assert.equal(maisMissao.hidden, true);
+el('missao-historico').close();
+win.toggleCategoriaTarefas('lista-tarefas-concluidas-main', toggleConcluidas);
+// Mantém os testes dos outros fluxos independentes das tarefas deste cenário.
+await db.query('delete from suiri_historico_tarefas where tarefa_id=any($1::text[])', [missaoDados.map(t => t.id)]);
+await db.query('delete from tarefas where id=any($1::uuid[])', [missaoDados.map(t => t.id)]);
+await win.carregarTarefas();
+console.log('Missão: última realização antiga, tarefa reaberta, aprovação pendente, isolamento e histórico paginado: PASS');
+
 const coordenadasQA = {latitude: -27.5, longitude: -48.5, accuracy: 8};
 function simularGPS(obterCoordenadas) {
     Object.defineProperty(win.navigator, 'geolocation', {

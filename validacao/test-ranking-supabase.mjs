@@ -201,3 +201,46 @@ assert.equal(restaurante.data.modelo, 'restaurante');
 assert.equal(restaurante.data.setores.find(item => item.codigo === 'cozinha').nome, 'Produção');
 assert.equal((await setores(adminMercado)).modelo, 'mercado');
 console.log('Supabase local: CNAE selecionável, cadastros, catálogo e setores por empresa passaram.');
+
+sql(ler('../banco/14_ULTIMA_REALIZACAO_TAREFAS.sql'));
+sql(`
+    insert into public.tarefas (id, empresa_id, titulo, criado_por, assumido_por, status, recorrente, hora_fim)
+    select '1f106d26-dc24-40a3-914c-a63594f8e06b', empresa_id, 'Rotina antiga', id, id, 'concluida', true, '2024-01-14 12:40:00Z'
+    from public.perfis where nome = 'Admin A';
+
+    begin;
+    set local suiri.interno = 'sim';
+    update public.tarefas set status = 'pendente', hora_fim = null, assumido_por = null
+    where id = '1f106d26-dc24-40a3-914c-a63594f8e06b';
+    commit;
+`);
+const tarefaMissao = '1f106d26-dc24-40a3-914c-a63594f8e06b';
+const ultimasRealizacoes = token => rpc('suiri_ultima_realizacao_tarefas_v1', token);
+let ultimaMissao = await ultimasRealizacoes(admin);
+for (let tentativa = 0; ultimaMissao.data?.code === 'PGRST202' && tentativa < 10; tentativa++) {
+    await new Promise(resolve => setTimeout(resolve, 400));
+    ultimaMissao = await ultimasRealizacoes(admin);
+}
+assert.ok(ultimaMissao.ok);
+assert.equal(Date.parse(ultimaMissao.data[tarefaMissao].concluida_em), Date.parse('2024-01-14T12:40:00Z'));
+assert.deepEqual((await ultimasRealizacoes(externo)).data, {});
+assert.deepEqual((await ultimasRealizacoes(membro)).data, {});
+assert.ok(!(await ultimasRealizacoes(ANON_KEY)).ok);
+
+const consultaMissao = new URLSearchParams({
+    select: 'concluida_em,responsavel_id:registro->>assumido_por',
+    empresa_id: 'eq.' + empresaA,
+    tarefa_id: 'eq.' + tarefaMissao,
+    order: 'concluida_em.desc',
+    limit: '11'
+});
+const historicoMissao = token => fetch(API_URL + '/rest/v1/suiri_historico_tarefas?' + consultaMissao, {
+    headers: {apikey: ANON_KEY, Authorization: 'Bearer ' + token}
+});
+const respostaMissao = await historicoMissao(admin);
+assert.ok(respostaMissao.ok);
+const linhasMissao = await respostaMissao.json();
+assert.equal(linhasMissao.length, 1);
+assert.equal(linhasMissao[0].responsavel_id, ultimaMissao.data[tarefaMissao].responsavel_id);
+assert.deepEqual(await (await historicoMissao(externo)).json(), []);
+console.log('Supabase local: última realização após reinício, histórico pela Data API e isolamento passaram.');

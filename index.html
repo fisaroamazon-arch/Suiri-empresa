@@ -885,11 +885,11 @@
 
             <!-- TAREFAS OPERACIONAIS -->
             <section class="cartao-geral" id="secao-tarefas">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                    <h3 style="margin-bottom: 0;">Tarefas do turno</h3>
-                    <button id="btn-toggle-form-tarefa" class="btn-secundario oculto btn-admin-only" onclick="window.toggleFormDelegar()">+ Delegar</button>
-                </div>
-                
+                <header class="missao-cabecalho">
+                    <h3>Tarefas do turno</h3>
+                    <button id="btn-toggle-form-tarefa" class="btn-secundario oculto btn-admin-only" onclick="window.toggleFormDelegar()">Delegar tarefa</button>
+                </header>
+
                 <!-- FORMULÁRIO DE NOVA TAREFA COM HORÁRIO LIMITE, RECORRÊNCIA E SUBITENS -->
                 <div class="form-insercao oculto" id="form-nova-tarefa" style="margin-bottom: 16px;">
                     <input type="text" id="input-tarefa" placeholder="Título da tarefa principal...">
@@ -954,82 +954,67 @@
                 </div>
                 
                 <div id="lista-tarefas">
-                    <!-- BLOCO EXCLUSIVO FIXADO: TAREFAS EM SERVIÇO -->
-                    <div class="bloco-categoria-tarefas bloco-em-servico" id="bloco-tarefas-em-servico" style="border-color: #0F4C5C; background: rgba(15, 76, 92, 0.04);">
-                        <div class="cabecalho-categoria" onclick="toggleCategoriaTarefas('lista-tarefas-em-servico', this)">
-                            <div style="display:flex; align-items:center; gap:8px;">
-                                <span style="color: var(--cor-primaria); font-weight: 800;">⚡ Tarefas em Serviço</span>
-                                <span id="contador-em-servico" class="contador-categoria" style="background: var(--cor-primaria); color: white;">0</span>
-                            </div>
-                            <div style="display:flex; align-items:center;">
-                                <span class="btn-expandir-cat" id="btn-cat-em-servico">-</span>
-                            </div>
+                    <section class="bloco-categoria-tarefas bloco-em-servico" id="bloco-tarefas-em-servico">
+                        <div class="missao-categoria-cabecalho">
+                            <h4><button type="button" class="missao-categoria-toggle" aria-expanded="true" aria-controls="lista-tarefas-em-servico" onclick="toggleCategoriaTarefas('lista-tarefas-em-servico', this)">
+                                <span>Em andamento</span><span id="contador-em-servico" class="missao-contador">0</span>
+                            </button></h4>
                         </div>
                         <div id="lista-tarefas-em-servico"></div>
-                    </div>
-
-                    <!-- BLOCO ABERTURA -->
-                    <div class="bloco-categoria-tarefas">
-                        <div class="cabecalho-categoria" onclick="toggleCategoriaTarefas('lista-tarefas-abertura', this)">
-                            <div style="display:flex; align-items:center; gap:8px;">
-                                <span>🌅 Rotina de Abertura</span>
-                                <span id="contador-abertura" class="contador-categoria">0/0</span>
-                            </div>
-                            <div style="display:flex; align-items:center;">
-                                <span class="btn-reordenar-cat btn-admin-only" onclick="event.stopPropagation(); abrirModalReordenar('abertura')" title="Reordenar Tarefas">↕️</span>
-                                <span class="btn-expandir-cat" id="btn-cat-abertura">-</span>
-                            </div>
+                    </section>
+                    <section class="bloco-categoria-tarefas">
+                        <div class="missao-categoria-cabecalho">
+                            <h4><button type="button" class="missao-categoria-toggle" aria-expanded="false" aria-controls="lista-tarefas-abertura" onclick="toggleCategoriaTarefas('lista-tarefas-abertura', this)">
+                                <span>Rotina de abertura</span><span id="contador-abertura" class="missao-contador">0</span>
+                            </button></h4>
+                            <button type="button" class="missao-reordenar btn-admin-only" onclick="abrirModalReordenar('abertura')" aria-label="Reordenar tarefas de rotina de abertura" title="Reordenar tarefas">
+                                <span aria-hidden="true">↕</span>
+                            </button>
                         </div>
-                        <div class="barra-nivel-categoria"><div id="nivel-abertura" class="progresso-nivel-categoria" style="width: 0%;"></div></div>
-                        <div id="lista-tarefas-abertura"></div>
-                    </div>
-                    
-                    <!-- BLOCO MANUTENÇÃO -->
-                    <div class="bloco-categoria-tarefas">
-                        <div class="cabecalho-categoria" onclick="toggleCategoriaTarefas('lista-tarefas-bonus', this)">
-                            <div style="display:flex; align-items:center; gap:8px;">
-                                <span>⚙️ Manutenção do Turno</span>
-                                <span id="contador-bonus" class="contador-categoria">0/0</span>
-                            </div>
-                            <div style="display:flex; align-items:center;">
-                                <span class="btn-reordenar-cat btn-admin-only" onclick="event.stopPropagation(); abrirModalReordenar('bonus')" title="Reordenar Tarefas">↕️</span>
-                                <span class="btn-expandir-cat" id="btn-cat-bonus">-</span>
-                            </div>
+                        <div id="lista-tarefas-abertura" class="oculto"></div>
+                    </section>
+                    <section class="bloco-categoria-tarefas">
+                        <div class="missao-categoria-cabecalho">
+                            <h4><button type="button" class="missao-categoria-toggle" aria-expanded="false" aria-controls="lista-tarefas-bonus" onclick="toggleCategoriaTarefas('lista-tarefas-bonus', this)">
+                                <span>Manutenção do turno</span><span id="contador-bonus" class="missao-contador">0</span>
+                            </button></h4>
+                            <button type="button" class="missao-reordenar btn-admin-only" onclick="abrirModalReordenar('bonus')" aria-label="Reordenar tarefas de manutenção do turno" title="Reordenar tarefas">
+                                <span aria-hidden="true">↕</span>
+                            </button>
                         </div>
-                        <div class="barra-nivel-categoria"><div id="nivel-bonus" class="progresso-nivel-categoria" style="width: 0%;"></div></div>
-                        <div id="lista-tarefas-bonus"></div>
-                    </div>
-
-                    <!-- BLOCO FECHAMENTO -->
-                    <div class="bloco-categoria-tarefas">
-                        <div class="cabecalho-categoria" onclick="toggleCategoriaTarefas('lista-tarefas-fechamento', this)">
-                            <div style="display:flex; align-items:center; gap:8px;">
-                                <span>🌙 Rotina de Fechamento</span>
-                                <span id="contador-fechamento" class="contador-categoria">0/0</span>
-                            </div>
-                            <div style="display:flex; align-items:center;">
-                                <span class="btn-reordenar-cat btn-admin-only" onclick="event.stopPropagation(); abrirModalReordenar('fechamento')" title="Reordenar Tarefas">↕️</span>
-                                <span class="btn-expandir-cat" id="btn-cat-fechamento">-</span>
-                            </div>
+                        <div id="lista-tarefas-bonus" class="oculto"></div>
+                    </section>
+                    <section class="bloco-categoria-tarefas">
+                        <div class="missao-categoria-cabecalho">
+                            <h4><button type="button" class="missao-categoria-toggle" aria-expanded="false" aria-controls="lista-tarefas-fechamento" onclick="toggleCategoriaTarefas('lista-tarefas-fechamento', this)">
+                                <span>Rotina de fechamento</span><span id="contador-fechamento" class="missao-contador">0</span>
+                            </button></h4>
+                            <button type="button" class="missao-reordenar btn-admin-only" onclick="abrirModalReordenar('fechamento')" aria-label="Reordenar tarefas de rotina de fechamento" title="Reordenar tarefas">
+                                <span aria-hidden="true">↕</span>
+                            </button>
                         </div>
-                        <div class="barra-nivel-categoria"><div id="nivel-fechamento" class="progresso-nivel-categoria" style="width: 0%;"></div></div>
-                        <div id="lista-tarefas-fechamento"></div>
-                    </div>
-
-                    <!-- BLOCO CONCLUÍDAS -->
-                    <div class="bloco-categoria-tarefas" style="margin-bottom: 0; border-color: var(--cor-sucesso); background: rgba(4, 120, 87, 0.03);">
-                        <div class="cabecalho-categoria" onclick="toggleCategoriaTarefas('lista-tarefas-concluidas-main', this)">
-                            <div style="display:flex; align-items:center; gap:8px;">
-                                <span style="color: var(--cor-sucesso);">✅ Tarefas Concluídas</span>
-                                <span id="contador-concluidas-main" class="contador-categoria" style="background: var(--cor-sucesso); color: white;">0</span>
-                            </div>
-                            <div style="display:flex; align-items:center;">
-                                <span class="btn-expandir-cat" id="btn-cat-concluidas">-</span>
-                            </div>
+                        <div id="lista-tarefas-fechamento" class="oculto"></div>
+                    </section>
+                    <section class="bloco-categoria-tarefas">
+                        <div class="missao-categoria-cabecalho">
+                            <h4><button type="button" class="missao-categoria-toggle" aria-expanded="false" aria-controls="lista-tarefas-concluidas-main" onclick="toggleCategoriaTarefas('lista-tarefas-concluidas-main', this)">
+                                <span>Concluídas</span><span id="contador-concluidas-main" class="missao-contador">0</span>
+                            </button></h4>
                         </div>
-                        <div id="lista-tarefas-concluidas-main"></div>
-                    </div>
+                        <div id="lista-tarefas-concluidas-main" class="oculto"></div>
+                    </section>
                 </div>
+
+                <dialog id="missao-historico" aria-labelledby="missao-historico-titulo">
+                    <header class="missao-cabecalho">
+                        <h3 id="missao-historico-titulo">Histórico de realizações</h3>
+                        <form method="dialog"><button type="submit" class="btn-secundario">Fechar</button></form>
+                    </header>
+                    <p class="missao-historico-tarefa"></p>
+                    <ol class="missao-historico-lista"></ol>
+                    <p class="missao-historico-status" role="status"></p>
+                    <button type="button" class="btn-secundario missao-historico-mais" hidden>Carregar mais</button>
+                </dialog>
             </section>
 
             <hr class="divisor">
