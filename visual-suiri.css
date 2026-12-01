@@ -656,3 +656,38 @@ html[data-tema="escuro"] .missao-urgente { color: var(--cor-alerta); }
 .missao-historico-tarefa { font-weight: 650; overflow-wrap: anywhere; }
 .missao-historico-status, .missao-historico-tarefa { margin: 8px 0; }
 .missao-historico-mais { min-height: 40px; padding: 5px 12px; }
+
+.missao-horarios, .missao-item-editor {
+    display: grid;
+    gap: 8px;
+    align-items: end;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 8px 0;
+}
+.missao-horarios label { display: grid; gap: 4px; }
+.missao-horarios input, .missao-item-editor input[type="text"] { min-width: 0; margin: 0; }
+.missao-item-editor { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
+.missao-item-editor label, .missao-exigir-checklist { display: flex; gap: 6px; align-items: center; }
+.missao-item-editor button { min-width: 36px; min-height: 36px; }
+.missao-exigir-checklist { margin: 10px 0; }
+.missao-tempo-ativo { display: block; color: var(--texto-suave); font-size: 12px; }
+.missao-itens label { min-width: 0; }
+.missao-iniciar-item { flex: none; min-height: 36px; padding: 4px 8px; white-space: nowrap; }
+.linha-tempo-item.linha-tempo-expansivel { display: block; }
+.linha-tempo-expansivel summary { position: relative; cursor: pointer; display: block; padding-inline-end: 20px; }
+.linha-tempo-expansivel summary::-webkit-details-marker { display: none; }
+.linha-tempo-expansivel summary::after {
+    content: '';
+    position: absolute;
+    inset: 8px 2px auto auto;
+    width: 7px;
+    height: 7px;
+    border: solid var(--texto-suave);
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+}
+.linha-tempo-expansivel[open] summary::after { transform: rotate(225deg); }
+.linha-tempo-expansivel .linha-tempo-tarefa-status { margin-top: 8px; }
+.linha-tempo-subitens { margin: 10px 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.linha-tempo-subitens li { padding: 8px 0; border-top: 1px solid var(--line); }
+.linha-tempo-subitens small { display: block; color: var(--texto-suave); }

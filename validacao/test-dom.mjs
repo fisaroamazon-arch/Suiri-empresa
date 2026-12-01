@@ -118,6 +118,60 @@ await db.query('delete from tarefas where id=any($1::uuid[])', [missaoDados.map(
 await win.carregarTarefas();
 console.log('Missão: última realização antiga, tarefa reaberta, aprovação pendente, isolamento e histórico paginado: PASS');
 
+await db.exec(fs.readFileSync('banco/06_PONTUACAO_TAREFAS.sql', 'utf8'));
+await db.exec(fs.readFileSync('banco/15_EXECUCAO_E_EDICAO_DE_TAREFAS.sql', 'utf8'));
+win.toggleFormDelegar();
+input('input-tarefa', 'Rotina QA do Ao vivo');
+input('input-inicio-previsto', '08:20');
+input('input-horario-limite-alerta', '10:30');
+win.adicionarCampoSubitem();
+const campoMissao = sel('#form-nova-tarefa .input-subitem-dinamico');
+campoMissao.value = 'Conferir materiais';
+sel('#form-nova-tarefa .subitem-opcional').checked = true;
+await win.criarTarefa();
+const {rows: [rotinaAoVivo]} = await db.query("select * from tarefas where titulo='Rotina QA do Ao vivo'");
+assert.equal(rotinaAoVivo.suiri_inicio_previsto, '08:20:00');
+assert.equal(rotinaAoVivo.subitens[0].opcional, true);
+win.editarTarefaCompleta(rotinaAoVivo.id);
+assert.equal(el('input-inicio-previsto').value, '08:20');
+el('check-tarefa-itens-obrigatorios').checked = false;
+input('input-instrucao', 'Orientação da operação');
+win.adicionarCampoSubitem();
+win.document.querySelectorAll('#form-nova-tarefa .input-subitem-dinamico')[1].value = 'Item que ficará pendente';
+await win.criarTarefa();
+
+const hojeOperacao = win.dataLocal();
+await como(db, adminMissao, `update tarefas set status='em_andamento', assumido_por=$2, hora_inicio=$3
+    where id=$1`, [rotinaAoVivo.id, adminMissao, hojeOperacao + 'T09:58:00-03:00']);
+await win.carregarTarefas();
+const itemAoVivo = rotinaAoVivo.subitens[0].id;
+await win.acaoTarefaSuiri(rotinaAoVivo.id, 'iniciar_item', itemAoVivo);
+await win.acaoTarefaSuiri(rotinaAoVivo.id, 'pausar');
+assert.match(cardMissao(rotinaAoVivo).textContent, /Retomar/);
+assert.doesNotMatch(cardMissao(rotinaAoVivo).textContent, /Finalizar/);
+await win.acaoTarefaSuiri(rotinaAoVivo.id, 'retomar');
+await win.acaoTarefaSuiri(rotinaAoVivo.id, 'concluir_item', itemAoVivo);
+assert.match(cardMissao(rotinaAoVivo).textContent, /Finalizar/);
+await como(db, adminMissao, `update tarefas set status='concluida', hora_fim=$2 where id=$1`,
+    [rotinaAoVivo.id, hojeOperacao + 'T10:03:00-03:00']);
+await como(db, adminMissao, "update tarefas set status='pendente', hora_inicio=null, hora_fim=null where id=$1", [rotinaAoVivo.id]);
+await win.carregarTarefas();
+await win.carregarPainelAoVivo();
+const detalheAoVivo = [...win.document.querySelectorAll('#lista-historico-diario details')]
+    .find(registro => registro.querySelector('summary').textContent.includes('Rotina QA do Ao vivo'));
+assert.ok(detalheAoVivo);
+assert.equal(detalheAoVivo.open, false);
+detalheAoVivo.open = true;
+assert.match(detalheAoVivo.textContent, /Conferir materiais/);
+assert.match(detalheAoVivo.textContent, /Feita às.*Duração de/);
+assert.match(detalheAoVivo.textContent, /Item que ficará pendente.*Opcional/s);
+await win.carregarPainelAoVivo();
+assert.equal(sel('#lista-historico-diario details').open, true);
+await db.query('delete from suiri_historico_tarefas where tarefa_id=$1', [rotinaAoVivo.id]);
+await db.query('delete from tarefas where id=$1', [rotinaAoVivo.id]);
+await win.carregarTarefas();
+console.log('Ao vivo e Missão: formulário único, pausa e checklist arquivado expansível: PASS');
+
 const coordenadasQA = {latitude: -27.5, longitude: -48.5, accuracy: 8};
 function simularGPS(obterCoordenadas) {
     Object.defineProperty(win.navigator, 'geolocation', {

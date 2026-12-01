@@ -256,17 +256,6 @@ window.toggleBloco = function(id) {
     if (el) el.classList.toggle('oculto');
 };
 
-window.toggleFormDelegar = function() {
-    window.somPop();
-    const form = document.getElementById('form-nova-tarefa');
-    const btn = document.getElementById('btn-toggle-form-tarefa');
-    if (!form || !btn) return;
-    form.classList.toggle('oculto');
-    const aberto = !form.classList.contains('oculto');
-    btn.textContent = aberto ? '✕ Fechar' : '+ Delegar';
-    btn.classList.toggle('btn-toggle-aberto', aberto);
-};
-
 window.toggleFormAviso = function() {
     window.somPop();
     const form = document.getElementById('form-novo-aviso');
@@ -454,6 +443,7 @@ window.abrirModalTarefaAutonoma = function() {
     if (inTitulo) inTitulo.value = '';
     if (inObs) inObs.value = '';
     if (contSub) contSub.innerHTML = '';
+    document.getElementById('check-autonoma-itens-obrigatorios').checked = true;
 
     document.getElementById('modal-tarefa-autonoma')?.classList.remove('oculto');
 };
@@ -2362,8 +2352,10 @@ window.iniciarAppSeguro = async function() {
 
     const selFuncTarefa = document.getElementById('select-funcionario');
     if (selFuncTarefa) {
+        const selecionado = selFuncTarefa.value;
         selFuncTarefa.innerHTML = '<option value="">Qualquer Pessoa</option>';
         funcs?.forEach(f => selFuncTarefa.innerHTML += `<option value="${f.id}">${esc(f.nome)}</option>`);
+        if ([...selFuncTarefa.options].some(opcao => opcao.value === selecionado)) selFuncTarefa.value = selecionado;
     }
 
     const selFuncRelatorio = document.getElementById('filtro-func-relatorio');

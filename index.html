@@ -622,7 +622,7 @@
                                 <label class="card-permissao-item">
                                     <div class="card-permissao-info">
                                         <span class="icone-perm">⚡</span>
-                                        <span>Delegar / Gerir Tarefas</span>
+                                        <span>Criar, editar e gerenciar tarefas</span>
                                     </div>
                                     <input type="checkbox" class="perm-socio-check" value="tarefas">
                                 </label>
@@ -887,31 +887,33 @@
             <section class="cartao-geral" id="secao-tarefas">
                 <header class="missao-cabecalho">
                     <h3>Tarefas do turno</h3>
-                    <button id="btn-toggle-form-tarefa" class="btn-secundario oculto btn-admin-only" onclick="window.toggleFormDelegar()">Delegar tarefa</button>
+                    <button id="btn-toggle-form-tarefa" class="btn-secundario oculto" onclick="window.toggleFormDelegar()">Delegar tarefa</button>
                 </header>
 
                 <!-- FORMULÁRIO DE NOVA TAREFA COM HORÁRIO LIMITE, RECORRÊNCIA E SUBITENS -->
-                <div class="form-insercao oculto" id="form-nova-tarefa" style="margin-bottom: 16px;">
-                    <input type="text" id="input-tarefa" placeholder="Título da tarefa principal...">
-                    <textarea id="input-instrucao" placeholder="Instrução ou observação..." rows="2"></textarea>
+                <form class="form-insercao oculto" id="form-nova-tarefa" style="margin-bottom: 16px;" onsubmit="event.preventDefault(); window.criarTarefa()">
+                    <h4 id="titulo-form-tarefa">Nova tarefa</h4>
+                    <label for="input-tarefa">Título</label>
+                    <input type="text" id="input-tarefa" placeholder="Título da tarefa" required>
+                    <label for="input-instrucao">Instruções</label>
+                    <textarea id="input-instrucao" rows="2"></textarea>
                     
                     <div class="flex-linha-mobile">
-                        <select id="select-categoria" style="flex: 1;">
+                        <select id="select-categoria" aria-label="Rotina" style="flex: 1;">
                             <option value="abertura" selected>Rotina de Abertura</option>
                             <option value="bonus">Manutenção (Turno)</option>
                             <option value="fechamento">Rotina de Fechamento</option>
                         </select>
-                        <select id="select-prioridade" style="flex: 1;">
+                        <select id="select-prioridade" aria-label="Prioridade" style="flex: 1;">
                             <option value="1">Urgente</option>
                             <option value="2">Moderada</option>
                             <option value="3" selected>Tranquilidade</option>
                         </select>
                     </div>
 
-                    <!-- CAMPO: HORÁRIO LIMITE PARA ALERTA DE ATRASO (OPCIONAL) -->
-                    <div style="margin-bottom: 10px;">
-                        <label style="font-size: 11px; font-weight: 700; color: var(--cor-texto);">⏰ Horário Limite de Conclusão (Opcional - Dispara Alerta)</label>
-                        <input type="time" id="input-horario-limite-alerta" style="width: 100%; font-size: 12px;">
+                    <div class="missao-horarios">
+                        <label for="input-inicio-previsto">Início previsto<input type="time" id="input-inicio-previsto"></label>
+                        <label for="input-horario-limite-alerta">Horário limite<input type="time" id="input-horario-limite-alerta"></label>
                     </div>
 
                     <!-- FILTRO DE SETOR DA TAREFA (PADRÃO FRENTE) -->
@@ -944,14 +946,18 @@
                     <!-- CHECKLIST DE SUBITENS -->
                     <div style="background: var(--input-bg); padding: 10px; border-radius: 8px; border: var(--vidro-borda); margin-bottom: 10px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                            <span style="font-size: 11px; font-weight: 700; color: var(--cor-primaria);">Checklist de Subitens (Opcional)</span>
+                            <span>Subtarefas</span>
                             <button type="button" class="btn-secundario" onclick="window.adicionarCampoSubitem()" style="padding: 2px 8px; font-size: 11px;">+ Item</button>
                         </div>
+                        <label class="missao-exigir-checklist">
+                            <input type="checkbox" id="check-tarefa-itens-obrigatorios" checked>
+                            Exigir os itens obrigatórios para finalizar
+                        </label>
                         <div id="container-campos-subitens" style="display: flex; flex-direction: column; gap: 6px;"></div>
                     </div>
 
-                    <button class="btn-principal" onclick="criarTarefa()">Emitir Ordem</button>
-                </div>
+                    <button class="btn-principal" id="salvar-form-tarefa" type="submit">Criar tarefa</button>
+                </form>
                 
                 <div id="lista-tarefas">
                     <section class="bloco-categoria-tarefas" id="bloco-tarefas-em-servico">
@@ -1286,9 +1292,10 @@
 
                 <div style="background: var(--input-bg); padding: 10px; border-radius: 8px; border: var(--vidro-borda); margin-bottom: 12px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                        <span style="font-size: 11px; font-weight: 700; color: var(--cor-primaria);">Checklist de Subitens (Opcional)</span>
+                        <span>Subtarefas</span>
                         <button type="button" class="btn-secundario" onclick="window.adicionarCampoSubitemAutonomo()" style="padding: 2px 8px; font-size: 11px;">+ Item</button>
                     </div>
+                    <label class="missao-exigir-checklist"><input type="checkbox" id="check-autonoma-itens-obrigatorios" checked> Exigir os itens obrigatórios para finalizar</label>
                     <div id="container-campos-subitens-autonoma" style="display: flex; flex-direction: column; gap: 6px;"></div>
                 </div>
 
@@ -1354,22 +1361,7 @@
     </div>
 
     <!-- MODAL DE GERENCIAMENTO DE SUBITENS -->
-    <div id="modal-gerenciar-subitens" class="modal-overlay oculto">
-        <div class="modal-conteudo">
-            <div class="modal-header">
-                <h3 id="titulo-modal-subitens">Gerenciar Subitens</h3>
-                <button class="btn-secundario" onclick="window.fecharModalSubitens()">✕</button>
-            </div>
-            <input type="hidden" id="subitem-tarefa-id">
-            <div id="lista-modal-subitens" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; max-height: 250px; overflow-y: auto;"></div>
-            
-            <div style="display: flex; gap: 6px; margin-bottom: 16px;">
-                <input type="text" id="input-novo-subitem-modal" placeholder="Adicionar novo subitem..." style="flex: 3;">
-                <button class="btn-principal" onclick="window.adicionarSubitemNaTarefa()" style="flex: 1; margin-top: 0;">+ Add</button>
-            </div>
-            <button class="btn-secundario" onclick="window.fecharModalSubitens()" style="width: 100%;">Fechar</button>
-        </div>
-    </div>
+
 
     <!-- MODAL DE ENVIAR MENSAGEM DIRETA COM A NOVA BARRA DE 3 BOTÕES ("Aqui", "WhatsApp" e "X") -->
     <div id="modal-enviar-mensagem-direta" class="modal-overlay oculto">

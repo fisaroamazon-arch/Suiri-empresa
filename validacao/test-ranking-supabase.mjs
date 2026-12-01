@@ -34,7 +34,7 @@ async function chamar(path, token, body, key = ANON_KEY) {
         headers: {apikey: key, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'},
         body: JSON.stringify(body)
     });
-    return {ok: resposta.ok, status: resposta.status, data: await resposta.json()};
+    return {ok: resposta.ok, status: resposta.status, data: resposta.status === 204 ? null : await resposta.json()};
 }
 const rpc = (nome, token, body = {}) => chamar('/rest/v1/rpc/' + nome, token, body);
 
@@ -257,3 +257,48 @@ assert.equal(linhasMissao.length, 1);
 assert.equal(linhasMissao[0].responsavel_id, ultimaMissao.data[tarefaMissao].responsavel_id);
 assert.deepEqual(await (await historicoMissao(externo)).json(), []);
 console.log('Supabase local: última realização após reinício, histórico pela Data API e isolamento passaram.');
+
+sql(ler('../banco/15_EXECUCAO_E_EDICAO_DE_TAREFAS.sql'));
+sql("notify pgrst, 'reload schema'");
+const tarefaExecucao = '620a259e-0dc7-4a43-8400-ba2e5f5c2538';
+sql(`
+    begin;
+    set local suiri.interno = 'sim';
+    insert into tarefas (id, empresa_id, titulo, criado_por, assumido_por, status, hora_inicio, subitens)
+    select '${tarefaExecucao}', empresa_id, 'Rotina para pausar', id, id, 'em_andamento', now(),
+        '[{"id":"a","texto":"Conferir","concluido":false}]'
+    from perfis where nome = 'Admin A';
+    commit;
+`);
+const cronometrar = (token, acao, subitem = null) => rpc('suiri_acao_tarefa_v1', token, {
+    p_tarefa: tarefaExecucao, p_acao: acao, p_subitem: subitem
+});
+const iniciouItem = await aguardarCatalogo(() => cronometrar(admin, 'iniciar_item', 'a'));
+assert.ok(iniciouItem.ok, `Iniciar item: HTTP ${iniciouItem.status} ${iniciouItem.data?.code || ''}`);
+assert.equal((await cronometrar(externo, 'pausar')).status, 403);
+assert.ok((await cronometrar(admin, 'pausar')).ok);
+assert.equal((await cronometrar(admin, 'concluir_item', 'a')).data.code, '22023');
+assert.ok((await cronometrar(admin, 'retomar')).ok);
+assert.ok((await cronometrar(admin, 'concluir_item', 'a')).ok);
+const edicaoAoVivo = {
+    p_tarefa: tarefaExecucao, p_dados: {
+        titulo: 'Rotina revisada', categoria: 'bonus', prioridade: '2', recorrente: true,
+        horario_reinicio: '01:00', suiri_inicio_previsto: '08:00', suiri_checklist_obrigatorio: false,
+        subitens: [{id: 'a', texto: 'Conferir materiais'}]
+    }
+};
+assert.ok((await aguardarCatalogo(() => rpc('suiri_editar_tarefa_v1', admin, edicaoAoVivo))).ok);
+assert.equal((await rpc('suiri_editar_tarefa_v1', externo, edicaoAoVivo)).status, 403);
+const resultadoExecucao = await fetch(API_URL + '/rest/v1/tarefas?id=eq.' + tarefaExecucao
+    + '&select=suiri_inicio_previsto,suiri_pausa_inicio,suiri_checklist_obrigatorio,subitens', {
+    headers: {apikey: ANON_KEY, Authorization: 'Bearer ' + admin}
+});
+assert.ok(resultadoExecucao.ok);
+const [registroExecucao] = await resultadoExecucao.json();
+assert.equal(registroExecucao.suiri_checklist_obrigatorio, false);
+assert.equal(registroExecucao.suiri_inicio_previsto, '08:00:00');
+assert.equal(registroExecucao.suiri_pausa_inicio, null);
+assert.equal(registroExecucao.subitens[0].texto, 'Conferir materiais');
+assert.ok(registroExecucao.subitens[0].concluido_em);
+assert.ok(registroExecucao.subitens[0].duracao_segundos >= 0);
+console.log('Supabase local: pausa, horários por item, edição e isolamento das tarefas passaram.');
