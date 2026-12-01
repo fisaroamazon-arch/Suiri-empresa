@@ -691,3 +691,14 @@ html[data-tema="escuro"] .missao-urgente { color: var(--cor-alerta); }
 .linha-tempo-subitens { margin: 10px 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
 .linha-tempo-subitens li { padding: 8px 0; border-top: 1px solid var(--line); }
 .linha-tempo-subitens small { display: block; color: var(--texto-suave); }
+
+.suiri-ajustes-navegacao { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; }
+.suiri-ajustes-navegacao fieldset { border: 0; margin: 0; min-width: 0; padding: 0; }
+.suiri-lista-atalhos { list-style: none; padding: 0; margin: 10px 0; }
+.suiri-lista-atalhos li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: center; border-bottom: 1px solid var(--line); padding: 6px 0; }
+.suiri-lista-atalhos label { min-height: 44px; display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.suiri-lista-atalhos input { width: 18px; height: 18px; flex: none; }
+.suiri-lista-atalhos button { min-width: 44px; min-height: 44px; font-size: 1rem; }
+.suiri-lista-atalhos button:disabled { opacity: .45; }
+.suiri-acoes-atalhos { display: flex; gap: 8px; flex-wrap: wrap; }
+.suiri-acoes-atalhos button { flex: 1 1 140px; min-height: 44px; padding: 8px 12px; margin: 0; }

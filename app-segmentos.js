@@ -148,6 +148,7 @@
             if (error || !Array.isArray(data?.setores)) throw error || new Error('Alteração indisponível.');
             aplicarSetores(data);
             suiriDesenharNav();
+            window.suiriNavegacao?.atualizarPadrao();
             const lista = await carregarModelos();
             if (chave !== sessao()) return false;
             renderizarAjustes(lista);
@@ -173,7 +174,7 @@
                     <label for="suiri-modelo-empresa">Segmento</label>
                     <select id="suiri-modelo-empresa"></select>
                     <button id="suiri-aplicar-modelo" class="btn-secundario" type="submit" disabled>Aplicar modelo</button>
-                    <small>Adiciona setores sugeridos, preserva os nomes atuais e organiza os atalhos.</small>
+                    <small>Adiciona setores sugeridos, preserva os nomes atuais e define a ordem padrão dos atalhos.</small>
                 </form>
                 <form id="suiri-form-novo-setor" class="suiri-form">
                     <label for="suiri-novo-setor">Novo setor</label>
@@ -189,7 +190,7 @@
         el('suiri-form-modelo').addEventListener('submit', ev => {
             ev.preventDefault();
             editar('suiri_aplicar_modelo_empresa_v1', {p_modelo: el('suiri-modelo-empresa').value},
-                el('suiri-aplicar-modelo'), 'Modelo aplicado. Confira os setores e os atalhos.');
+                el('suiri-aplicar-modelo'), 'Modelo aplicado. Confira os setores.');
         });
         el('suiri-form-novo-setor').addEventListener('submit', async ev => {
             ev.preventDefault();

@@ -203,6 +203,7 @@ window.alternarTelas = function(tela, secaoGestao) {
     if (tela === 'configuracoes') {
         suiriAtualizarAjustes();
         window.suiriSegmentos?.abrirAjustes();
+        window.suiriNavegacao?.abrirAjustes();
     }
     if (tela === 'perfil' || tela === 'configuracoes') window.suiriAtualizarRanking?.();
     window.scrollTo({top:0,behavior:'instant'});
@@ -210,13 +211,15 @@ window.alternarTelas = function(tela, secaoGestao) {
 window.abrirPainelPerfil = () => window.alternarTelas('perfil');
 window.abrirPainelAoVivo = () => window.alternarTelas('painel');
 window.fecharPainelPerfil = window.fecharPainelAoVivo = () => window.alternarTelas('operacao');
+function suiriOrdemPadraoNav() {
+    const catalogo = suiriTelas.filter(([id]) => id !== 'configuracoes').map(([id]) => id);
+    const modelo = window.suiriSegmentos?.ordemTelas() || [];
+    return [...new Set([...modelo.filter(id => catalogo.includes(id)), ...catalogo])];
+}
 function suiriTelasNoMenu() {
-    const telas = suiriTelasPermitidas().filter(([id]) => id !== 'configuracoes');
-    const ordem = window.suiriSegmentos?.ordemTelas() || [];
-    return [
-        ...ordem.map(id => telas.find(tela => tela[0] === id)).filter(Boolean),
-        ...telas.filter(([id]) => !ordem.includes(id))
-    ];
+    const permitidas = suiriTelasPermitidas().filter(([id]) => id !== 'configuracoes');
+    const ordem = window.suiriNavegacao?.atalhos() ?? suiriOrdemPadraoNav();
+    return ordem.map(id => permitidas.find(tela => tela[0] === id)).filter(Boolean);
 }
 function suiriDesenharNav() {
     const nav = suiriEl('suiri-nav'); if (!nav) return;
@@ -650,8 +653,11 @@ function suiriMontarUI() {
         const dx=e.changedTouches[0].clientX-inicio.x,dy=e.changedTouches[0].clientY-inicio.y,dt=Date.now()-inicio.t;inicio=null;
         if(Math.abs(dx)<85||Math.abs(dx)<Math.abs(dy)*1.8||dt>850)return;
         if (suiriTelaAtual === 'configuracoes') return;
-        const telas=suiriTelasNoMenu(),i=telas.findIndex(t=>t[0]===suiriTelaAtual),destino=telas[i+(dx<0?1:-1)];
-        if(destino)window.alternarTelas(destino[0]);
+        const telas = suiriTelasNoMenu();
+        const atual = telas.findIndex(([id]) => id === suiriTelaAtual);
+        if (atual < 0) return;
+        const destino = telas[atual + (dx < 0 ? 1 : -1)];
+        if (destino) window.alternarTelas(destino[0]);
     },{passive:true});
     document.addEventListener('touchcancel',()=>inicio=null,{passive:true});
 }

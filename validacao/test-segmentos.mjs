@@ -4,6 +4,7 @@ import {como, criarBanco} from './test-db.mjs';
 
 const ler = nome => readFileSync(new URL('../banco/' + nome + '.sql', import.meta.url), 'utf8');
 const migracao = ler('13_MODELOS_E_SETORES_EMPRESA');
+const migracaoNavegacao = ler('16_NAVEGACAO_POR_EMPRESA');
 const cnpjA = '19131243000197';
 const cnpjB = '00000000000191';
 
@@ -75,7 +76,39 @@ for (const tipo of ['uuid', 'bigint']) {
         assert.equal(setor(await lerSetores(adminA), codigo), 'Eventos');
         assert.equal((await db.query('select setor_destinado from public.tarefas where id = $1', [tarefa.id])).rows[0].setor_destinado, 'lavagem');
         assert.equal((await db.query('select setor from public.perfis where id = $1', [membroA])).rows[0].setor, codigo);
-        console.log(`Segmentos (${tipo}): catálogo, cadastro, isolamento e setores históricos passaram.`);
+        await db.exec(migracaoNavegacao);
+        const navegacao = uid => rpc(uid, 'public.suiri_navegacao_empresa_v1()');
+        const salvarAtalhos = (uid, atalhos) =>
+            rpc(uid, 'public.suiri_salvar_navegacao_empresa_v1($1)', [JSON.stringify(atalhos)]);
+        const ordemA = ['gestao', 'perfil', 'operacao'];
+        const ordemB = ['painel', 'operacao', 'perfil'];
+        assert.equal((await navegacao(membroA)).atalhos, null);
+        assert.equal((await navegacao(membroB)).atalhos, null);
+        assert.notEqual((await navegacao(membroA)).empresa_id, (await navegacao(membroB)).empresa_id);
+        await assert.rejects(salvarAtalhos(membroA, ordemA), {code: '42501'});
+        assert.deepEqual((await salvarAtalhos(adminA, ordemA)).atalhos, ordemA);
+        assert.deepEqual((await salvarAtalhos(adminB, ordemB)).atalhos, ordemB);
+        assert.deepEqual((await navegacao(membroA)).atalhos, ordemA);
+        assert.deepEqual((await navegacao(membroB)).atalhos, ordemB);
+        for (const invalida of [[], ['operacao'], ['gestao','perfil'], ['operacao','perfil','admin','admin'],
+            ['operacao','perfil',null], ['operacao','perfil','configuracoes'], {atalhos: ordemA}]) {
+            await assert.rejects(salvarAtalhos(adminA, invalida), {code: '22023'});
+        }
+        await aplicar(adminA, 'administrativo');
+        await db.exec(migracaoNavegacao);
+        assert.deepEqual((await navegacao(adminA)).atalhos, ordemA);
+        assert.equal((await salvarAtalhos(adminA, null)).atalhos, null);
+        assert.deepEqual((await lerSetores(adminA)).ordem_telas, ['operacao', 'relatorios', 'gestao']);
+        assert.deepEqual((await navegacao(adminB)).atalhos, ordemB);
+        await db.query('update suiri_private.vinculos_empresa set ativo=false where usuario_id=$1', [adminA]);
+        assert.equal(await navegacao(adminA), null);
+        await assert.rejects(salvarAtalhos(adminA, ordemA), {code: '42501'});
+        const {rows: [acessoNav]} = await db.query(`select
+            has_table_privilege('authenticated', 'suiri_private.navegacao_empresa', 'select') as tabela,
+            has_function_privilege('anon', 'public.suiri_navegacao_empresa_v1()', 'execute') as ler,
+            has_function_privilege('anon', 'public.suiri_salvar_navegacao_empresa_v1(jsonb)', 'execute') as salvar`);
+        assert.deepEqual(acessoNav, {tabela: false, ler: false, salvar: false});
+        console.log(`Segmentos (${tipo}): catálogo, cadastro, isolamento, setores históricos e atalhos por empresa passaram.`);
     } finally {
         await db.close();
     }

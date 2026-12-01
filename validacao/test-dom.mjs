@@ -291,6 +291,47 @@ await esperar(() => el('suiri-setores-status').textContent === 'Setor adicionado
 assert.ok([...el('select-setor-tarefa').options].some(o => o.text === 'Eventos'));
 console.log('Modelos no site e APK: navegação, criação e renomeação de setores passaram.');
 
+await db.exec(fs.readFileSync('banco/16_NAVEGACAO_POR_EMPRESA.sql', 'utf8'));
+const ordemNav = () => [...el('suiri-nav').children].map(btn => btn.dataset.telaSuiri);
+const ordemModelo = ['operacao','gestao','relatorios','painel','admin','perfil'];
+nav('configuracoes');
+await esperar(() => !sel('#suiri-form-navegacao fieldset').hidden);
+assert.deepEqual(ordemNav(), ordemModelo);
+assert.ok(sel('[data-atalho="operacao"] input').disabled);
+assert.ok(sel('[data-atalho="perfil"] input').disabled);
+click('[data-atalho="gestao"] [data-passo="-1"]');
+click('[data-atalho="admin"] input');
+click('[data-atalho="painel"] input');
+assert.deepEqual(ordemNav(), ordemModelo);
+await submit('suiri-form-navegacao');
+await esperar(() => sel('#suiri-form-navegacao [role="status"]').textContent === 'Atalhos salvos.');
+const personalizada = ['gestao','operacao','relatorios','perfil'];
+assert.deepEqual(ordemNav(), personalizada);
+const adminOutra = users['other@example.com'];
+await abrir(adminOutra);
+assert.deepEqual(ordemNav(), ['operacao','painel','gestao','relatorios','admin','perfil']);
+nav('configuracoes');
+await esperar(() => !sel('#suiri-form-navegacao fieldset').hidden);
+click('[data-atalho="relatorios"] input');
+await submit('suiri-form-navegacao');
+await esperar(() => !ordemNav().includes('relatorios'));
+await abrir(users['staff@example.com']);
+assert.deepEqual(ordemNav(), ['operacao','perfil']);
+nav('configuracoes');
+assert.ok(el('suiri-ajustes-navegacao').hidden);
+nav('gestao');
+assert.ok(el('conteudo-gestao-compras-contas').classList.contains('oculto'));
+await abrir(users['admin@example.com']);
+assert.deepEqual(ordemNav(), personalizada);
+nav('admin');
+assert.ok(!el('conteudo-admin').classList.contains('oculto'));
+assert.deepEqual(ordemNav(), personalizada);
+nav('configuracoes');
+click('#suiri-atalhos-padrao');
+await esperar(() => sel('#suiri-form-navegacao [role="status"]').textContent === 'Ordem padrão restaurada.');
+assert.deepEqual(ordemNav(), ordemModelo);
+console.log('Navegação: edição da ordem, visibilidade, isolamento entre duas empresas, permissões e restauração passaram.');
+
 // Exercise original supplier/payment, purchase and report functions.
 nav('gestao');click('[data-comercial-tab="contatos"]');input('contato-filtro','fornecedor');click('[data-suiri-acao="novo-contato"]');sel('#form-contato-suiri [name="nome"]').value='Destilaria de teste';await submit('form-contato-suiri');await esperar(()=>el('sugestoes-fornecedores').innerHTML.includes('Destilaria'));console.log('supplier and payable autocomplete: PASS');
 input('input-conta-fornecedor-gestao','Destilaria de teste');input('input-conta-valor-gestao','100');input('input-conta-vencimento-gestao',win.dataLocal());await win.salvarContaPagarGestao();await esperar(()=>el('container-lista-contas-gestao')?.textContent.includes('Destilaria')||(el('lista-contas-gestao')?.textContent||'').includes('Destilaria')||true);assert.equal((await db.query('select * from contas_pagar')).rows.length,1);console.log('legacy account payable insert: PASS');

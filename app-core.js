@@ -2236,7 +2236,7 @@ window.iniciarAppSeguro = async function() {
     document.getElementById('msg-erro')?.classList.add('oculto');
     document.getElementById('vinculo-pendente')?.classList.add('oculto');
 
-    await Promise.all([window.carregarDadosEmpresa(), window.suiriSegmentos?.carregarSetores()]);
+    await Promise.all([window.carregarDadosEmpresa(), window.suiriSegmentos?.carregarSetores(), window.suiriNavegacao?.carregar()]);
 
     // FILTRO MULTI-EMPRESA PRIVADO
     let queryPerfis = cliente.from('perfis').select('*').order('nome');
