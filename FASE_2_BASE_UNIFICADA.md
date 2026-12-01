@@ -60,3 +60,11 @@ O fluxo atual usa uma empresa por sessão. Convites, escolha entre empresas e ad
 A migração 12 registra que o ranking depende das tarefas. **Tarefas** é a base operacional deste piloto. O administrador controla a visibilidade do ranking em **Perfil → Configurações**, onde também vê essa dependência. O servidor valida os pré-requisitos ao ativar módulos e os módulos dependentes ao desativá-los. A configuração é conferida na empresa do vínculo ativo.
 
 A versão 1 da consulta de módulos continua retornando os módulos configuráveis. A versão 2 acrescenta a lista de pré-requisitos. Instale a 12 após a 11 antes de publicar os novos Ajustes.
+
+## Modelos por segmento e setores editáveis
+
+A migração 13 instala dez modelos que combinam setores iniciais e uma ordem de atalhos. O cadastro sugere um modelo pelo CNAE principal retornado pela consulta ao CNPJ. A pessoa pode confirmar a sugestão, escolher outro modelo ou deixar a seleção para depois. A escolha do cadastro se aplica quando o CNPJ cria uma empresa nova.
+
+Administradores podem aplicar um modelo, criar um setor ou renomeá-lo em **Perfil → Configurações → Modelo e setores da empresa**. A aplicação adiciona os setores que faltam e reorganiza os atalhos que a sessão pode abrir. Os códigos dos setores são preservados no perfil, nas tarefas e nos avisos. O catálogo público contém os modelos iniciais. As escolhas e os setores de cada empresa dependem do vínculo ativo.
+
+A mesma interface é usada na web e no APK. Os códigos de atividade selecionados foram conferidos na classificação do IBGE. [API de CNAE do IBGE](https://servicodados.ibge.gov.br/api/v2/cnae/subclasses)

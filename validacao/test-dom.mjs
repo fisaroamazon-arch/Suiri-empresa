@@ -1,9 +1,12 @@
 import vm from'node:vm';import {JSDOM,VirtualConsole}from'jsdom';import fs from'node:fs';import assert from'node:assert/strict';import {webcrypto}from'node:crypto';
 import {db,users,query}from'./dom-backend.mjs';import{como}from'./test-db.mjs';
-const errors=[],calls=[];let fila=Promise.resolve();let win,contextoAtual;const domContext=()=>contextoAtual;
+const errors=[],calls=[];let fila=Promise.resolve();let win,contextoAtual,consultasCnpj=0;const domContext=()=>contextoAtual;
 async function backend(url,opts){
  if(win && !win.navigator.onLine && String(url).startsWith('/qa/'))return{ok:false,json:async()=>({data:null,error:{message:'Failed to fetch'}})};
- if(String(url).includes('brasilapi'))return{ok:true,json:async()=>({nome_fantasia:'Suiri • Empresa de teste',municipio:'Florianópolis',uf:'SC'})};
+ if(String(url).includes('brasilapi')){
+  consultasCnpj++;
+  return{ok:true,json:async()=>({nome_fantasia:'Suiri • Empresa de teste',municipio:'Florianópolis',uf:'SC',cnae_fiscal:5611201})};
+ }
  const req=JSON.parse(opts?.body||'{}');let result;
  if(url==='/qa/query')result=await query(req);
  else if(url==='/qa/rpc'){
@@ -145,6 +148,28 @@ await esperar(() => el('suiri-ranking-config-status').textContent.includes('Depe
 assert.equal(el('suiri-ranking-habilitado').disabled, false);
 console.log('Ajustes do ranking mostram a dependência de Tarefas: PASS');
 
+await db.exec(fs.readFileSync('banco/13_MODELOS_E_SETORES_EMPRESA.sql','utf8'));
+await win.iniciarApp();
+nav('configuracoes');
+await esperar(() => el('suiri-modelo-empresa').options.length === 11);
+el('suiri-modelo-empresa').value = 'mercado';
+el('suiri-modelo-empresa').dispatchEvent(new win.Event('change', {bubbles:true}));
+await submit('suiri-form-modelo');
+await esperar(() => el('suiri-setores-status').textContent.includes('Modelo aplicado'));
+assert.equal(el('suiri-nav').children[1].dataset.telaSuiri, 'gestao');
+const cozinha = sel('#suiri-lista-setores input[aria-label="Nome de Cozinha"]');
+cozinha.value = 'Produção da cozinha';
+cozinha.form.dispatchEvent(new win.Event('submit', {bubbles:true,cancelable:true}));
+await esperar(() => el('suiri-setores-status').textContent === 'Setor renomeado.');
+for (const id of ['admin-select-novo-setor','select-setor-tarefa','select-setor-aviso','filtro-setor-relatorio']) {
+    assert.equal(el(id).querySelector('option[value="cozinha"]').textContent, 'Produção da cozinha');
+}
+input('suiri-novo-setor','Eventos');
+await submit('suiri-form-novo-setor');
+await esperar(() => el('suiri-setores-status').textContent === 'Setor adicionado.');
+assert.ok([...el('select-setor-tarefa').options].some(o => o.text === 'Eventos'));
+console.log('Modelos no site e APK: navegação, criação e renomeação de setores passaram.');
+
 // Exercise original supplier/payment, purchase and report functions.
 nav('gestao');click('[data-comercial-tab="contatos"]');input('contato-filtro','fornecedor');click('[data-suiri-acao="novo-contato"]');sel('#form-contato-suiri [name="nome"]').value='Destilaria de teste';await submit('form-contato-suiri');await esperar(()=>el('sugestoes-fornecedores').innerHTML.includes('Destilaria'));console.log('supplier and payable autocomplete: PASS');
 input('input-conta-fornecedor-gestao','Destilaria de teste');input('input-conta-valor-gestao','100');input('input-conta-vencimento-gestao',win.dataLocal());await win.salvarContaPagarGestao();await esperar(()=>el('container-lista-contas-gestao')?.textContent.includes('Destilaria')||(el('lista-contas-gestao')?.textContent||'').includes('Destilaria')||true);assert.equal((await db.query('select * from contas_pagar')).rows.length,1);console.log('legacy account payable insert: PASS');
@@ -197,7 +222,17 @@ await abrir(users['staff@example.com']);
 const bad=await win.executarOuOffline('vale_insert',{valor:1},async()=>({error:{code:'42501',message:'Sem permissão'}}));assert.ok(bad.error);assert.equal(win.obterFilaOffline().length,0);console.log('server rejection is not offline success: PASS');
 const gesture=(target)=>{const start=new win.Event('touchstart',{bubbles:true});Object.defineProperty(start,'touches',{value:[{clientX:300,clientY:400}]});target.dispatchEvent(start);const end=new win.Event('touchend',{bubbles:true});Object.defineProperty(end,'changedTouches',{value:[{clientX:70,clientY:405}]});target.dispatchEvent(end);};
 gesture(el('secao-tarefas'));assert.ok(!el('conteudo-perfil').classList.contains('oculto'));console.log('swipe between permitted screens: PASS');
-await abrir();win.alternarModoCadastro();input('nome-cadastro','Novo funcionário');input('email','novo@example.com');input('senha','TesteSenha123!');await submit('form-login');input('input-onboarding-cnpj','19.131.243/0001-97');await win.confirmarValidacaoCNPJeCriarConta();assert.ok(!el('onboarding-empresa-encontrada').classList.contains('oculto'));await win.confirmarValidacaoCNPJeCriarConta();await esperar(()=>el('suiri-nav').children.length===2);console.log('two-step signup / CNPJ confirmation / staff role: PASS');
+const consultasAntesDoCadastro = consultasCnpj;
+await abrir();win.alternarModoCadastro();input('nome-cadastro','Novo funcionário');input('email','novo@example.com');input('senha','TesteSenha123!');await submit('form-login');input('input-onboarding-cnpj','19.131.243/0001-97');await win.confirmarValidacaoCNPJeCriarConta();
+assert.ok(!el('onboarding-empresa-encontrada').classList.contains('oculto'));
+assert.equal(el('onboarding-modelo-empresa').value, 'restaurante');
+el('onboarding-modelo-empresa').value = 'padaria';
+await win.confirmarValidacaoCNPJeCriarConta();
+await esperar(()=>el('suiri-nav').children.length===2);
+assert.equal(consultasCnpj - consultasAntesDoCadastro, 1);
+assert.equal(users['novo@example.com'].user_metadata.suiri_empresa.modelo, 'padaria');
+assert.equal((await como(db, users['novo@example.com'].id, 'select public.suiri_setores_empresa_v1() as ajustes')).rows[0].ajustes.modelo, 'mercado');
+console.log('Cadastro em dois passos: sugestão pelo CNAE, escolha manual e modelo da empresa existente passaram.');
 // Submit as staff, review in another session, then use the approved catalog price.
 await abrir(users['staff@example.com']);
 assert.ok(el('btn-consumo-pendencias').classList.contains('oculto'));
@@ -260,6 +295,8 @@ const pontosOffline=(await db.query('select * from livro_ponto where perfil_id=$
 const parsed=win.parseCardapioSuiri('Água; 1.234,56\nágua; 7,00\nLinha sem preço');assert.equal(parsed.itens.length,1);assert.equal(parsed.itens[0].valor_padrao,7);assert.deepEqual([...parsed.erros],[3]);console.log('menu decimal comma / thousands / dedupe / invalid line: PASS');
 // Actual handlers against the in-memory database; no live account is accessed.
 await abrir(users['admin@example.com']);nav('configuracoes');
+await esperar(() => !win.inicializacaoSuiri && !el('suiri-ranking-habilitado').disabled);
+await fila;
 let promptUsado=false;win.prompt=()=>{promptUsado=true;throw Error('Não usar prompt para exclusão.');};
 click('[data-suiri-acao="excluir-empresa"]');assert.ok(el('confirmar-exclusao-suiri').open);
 const antesInvalido=win.qaChamadas.length;

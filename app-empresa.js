@@ -200,7 +200,10 @@ window.alternarTelas = function(tela, secaoGestao) {
         suiriMostrarBlocoGestao(secaoGestao);
         if (suiriComercial()) window.carregarComercialSuiri();
     }
-    if (tela === 'configuracoes') suiriAtualizarAjustes();
+    if (tela === 'configuracoes') {
+        suiriAtualizarAjustes();
+        window.suiriSegmentos?.abrirAjustes();
+    }
     if (tela === 'perfil' || tela === 'configuracoes') window.suiriAtualizarRanking?.();
     window.scrollTo({top:0,behavior:'instant'});
 };
@@ -208,7 +211,12 @@ window.abrirPainelPerfil = () => window.alternarTelas('perfil');
 window.abrirPainelAoVivo = () => window.alternarTelas('painel');
 window.fecharPainelPerfil = window.fecharPainelAoVivo = () => window.alternarTelas('operacao');
 function suiriTelasNoMenu() {
-    return suiriTelasPermitidas().filter(([id]) => id !== 'configuracoes');
+    const telas = suiriTelasPermitidas().filter(([id]) => id !== 'configuracoes');
+    const ordem = window.suiriSegmentos?.ordemTelas() || [];
+    return [
+        ...ordem.map(id => telas.find(tela => tela[0] === id)).filter(Boolean),
+        ...telas.filter(([id]) => !ordem.includes(id))
+    ];
 }
 function suiriDesenharNav() {
     const nav = suiriEl('suiri-nav'); if (!nav) return;

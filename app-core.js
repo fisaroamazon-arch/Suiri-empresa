@@ -817,7 +817,7 @@ window.prepararTelaAdministracao = function() {
         else if (p.is_gerente) papel = 'Gerente';
 
         const permCaixaStr = p.pode_fechar_caixa ? ' • 💵 Caixa' : '';
-        selColab.innerHTML += `<option value="${p.id}">${esc(p.nome)} (${papel} - ${esc(p.setor || 'Sem setor')}${permCaixaStr})</option>`;
+        selColab.innerHTML += `<option value="${p.id}">${esc(p.nome)} (${papel} - ${esc(window.suiriSegmentos?.rotulo(p.setor) ?? (p.setor || 'Sem setor'))}${permCaixaStr})</option>`;
 
     });
 
@@ -2051,7 +2051,13 @@ function garantirModalValidacaoCNPJ() {
                 <label for="input-onboarding-cnpj" style="font-size: 11px; font-weight: 700;">CNPJ da Empresa</label>
                 <input type="text" id="input-onboarding-cnpj" placeholder="00.000.000/0000-00" maxlength="18" autocapitalize="characters">
             </div>
-            <p id="onboarding-empresa-encontrada" class="empresa-encontrada oculto" aria-live="polite"></p><p id="msg-erro-onboarding-cnpj" class="mensagem-erro oculto" style="margin-bottom: 10px;"></p>
+            <p id="onboarding-empresa-encontrada" class="empresa-encontrada oculto" aria-live="polite"></p>
+            <div id="onboarding-grupo-modelo" class="input-group" hidden>
+                <label for="onboarding-modelo-empresa">Modelo da empresa</label>
+                <select id="onboarding-modelo-empresa"></select>
+                <small id="onboarding-modelo-sugestao"></small>
+            </div>
+            <p id="msg-erro-onboarding-cnpj" class="mensagem-erro oculto" style="margin-bottom: 10px;"></p>
             <div style="display: flex; gap: 8px;">
                 <button type="button" class="btn-secundario" id="btn-voltar-onboarding-cnpj" style="flex: 1;">Voltar</button>
                 <button type="button" class="btn-principal" id="btn-confirmar-onboarding-cnpj" style="flex: 2; margin-top: 0;">Buscar empresa</button>
@@ -2071,6 +2077,8 @@ function abrirModalValidacaoCNPJ() {
     const inCnpj = document.getElementById('input-onboarding-cnpj');
     const msgErro = document.getElementById('msg-erro-onboarding-cnpj');
     if (inCnpj) inCnpj.value = ''; window.cnpjConfirmado = null; document.getElementById('onboarding-empresa-encontrada')?.classList.add('oculto');
+    const grupoModelo = document.getElementById('onboarding-grupo-modelo');
+    if (grupoModelo) grupoModelo.hidden = true;
     if (msgErro) msgErro.classList.add('oculto');
     modal.classList.remove('oculto');
 }
@@ -2115,6 +2123,7 @@ async function confirmarValidacaoCNPJeCriarConta() {
         if (!window.cnpjConfirmado || window.cnpjConfirmado !== cnpj) {
             info.textContent = nomeEmpresa + ' • ' + (dados.municipio || '') + '/' + (dados.uf || '');
             info.classList.remove('oculto'); window.cnpjConfirmado = cnpj; window.cnpjDadosConfirmados=dados;
+            await window.suiriSegmentos?.prepararCadastro(dados.cnae_fiscal, cnpj);
             btn.textContent = 'Confirmar empresa e criar conta'; return;
         }
         const {email, senha, nome} = dadosPreCadastroTemporario;
@@ -2125,6 +2134,7 @@ async function confirmarValidacaoCNPJeCriarConta() {
             emailRedirectTo: window.suiriAndroid?.site || location.href.split('#')[0].split('?')[0],
             data: {nome, suiri_cnpj: cnpj, suiri_empresa: {
                 nome_fantasia: nomeEmpresa, razao_social: dados.razao_social || nomeEmpresa,
+                modelo: document.getElementById('onboarding-modelo-empresa')?.value || null,
                 telefone: dados.ddd_telefone_1 || '',
                 endereco: [dados.logradouro, dados.numero, dados.bairro, dados.municipio, dados.uf].filter(Boolean).join(', ')
             }}
@@ -2236,7 +2246,7 @@ window.iniciarAppSeguro = async function() {
     document.getElementById('msg-erro')?.classList.add('oculto');
     document.getElementById('vinculo-pendente')?.classList.add('oculto');
 
-    await window.carregarDadosEmpresa();
+    await Promise.all([window.carregarDadosEmpresa(), window.suiriSegmentos?.carregarSetores()]);
 
     // FILTRO MULTI-EMPRESA PRIVADO
     let queryPerfis = cliente.from('perfis').select('*').order('nome');
@@ -2257,7 +2267,7 @@ window.iniciarAppSeguro = async function() {
     if(perfilAtual?.nome && nomeUsr) nomeUsr.textContent = perfilAtual.nome;
 
     const tagSetor = document.getElementById('tag-meu-setor');
-    if (tagSetor && perfilAtual?.setor) tagSetor.textContent = perfilAtual.setor;
+    if (tagSetor && perfilAtual?.setor) tagSetor.textContent = window.suiriSegmentos?.rotulo(perfilAtual.setor) ?? perfilAtual.setor;
 
     await window.prepararAvataresSuiri?.([perfilAtual, ...funcs]);
     const fotoPerfil = window.urlAvatarSuiri ? window.urlAvatarSuiri(perfilAtual?.avatar_url) : perfilAtual?.avatar_url;

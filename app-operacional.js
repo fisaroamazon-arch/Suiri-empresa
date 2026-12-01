@@ -1273,7 +1273,7 @@ window.desenharTarefas = function(tarefas) {
 
         const prio = tarefa.prioridade || '3';
         const badgePrioHTML = `<span class="badge-prio badge-prio-${prio}">${prio === '1' || prio === 1 ? 'Urgente' : (prio === '2' || prio === 2 ? 'Moderada' : 'Tranquilidade')}</span>`;
-        const tagSetorTarefa = tarefa.setor_destinado ? `<span class="tag-setor" style="font-size:9px; padding:2px 6px;">${esc(tarefa.setor_destinado)}</span>` : '';
+        const tagSetorTarefa = tarefa.setor_destinado ? `<span class="tag-setor" style="font-size:9px; padding:2px 6px;">${esc(window.suiriSegmentos?.rotulo(tarefa.setor_destinado) ?? tarefa.setor_destinado)}</span>` : '';
         const tagDestinoHTML = tarefa.destinado_a ? `<span style="font-size:10px; font-weight:700; color:var(--cor-socio);">👤 Para: ${esc(window.obterNomeColaborador(tarefa.destinado_a, 'Específico'))}</span>` : '';
         const tagRecorrencia = tarefa.recorrente ? `<span style="font-size:10px; color:var(--cor-primaria); font-weight:700;">🔁 Reinício: ${tarefa.horario_reinicio || '01:00'}</span>` : '';
         const tagAutonoma = tarefa.autonoma ? `<span style="font-size:10px; color:var(--cor-alerta); font-weight:700;">⚡ Autônoma</span>` : '';
@@ -1500,7 +1500,7 @@ window.carregarPainelAoVivo = async function() {
                     <div class="colab-card-perfil-box">
                         ${avatarHTML}
                         <div>
-                            <h4 style="margin:0 0 2px 0; font-size:14px; font-weight:800; color:var(--cor-texto);">${esc(nomeExibicao)} <span class="tag-setor" style="font-size:9px;">${esc(f.setor || 'Equipe')}</span></h4>
+                            <h4 style="margin:0 0 2px 0; font-size:14px; font-weight:800; color:var(--cor-texto);">${esc(nomeExibicao)} <span class="tag-setor" style="font-size:9px;">${esc(window.suiriSegmentos?.rotulo(f.setor, 'Equipe') ?? (f.setor || 'Equipe'))}</span></h4>
                             <div style="font-size:12px; line-height:1.3;">${textoAcao}</div>
                         </div>
                     </div>
@@ -1519,7 +1519,7 @@ window.carregarPainelAoVivo = async function() {
                     <div class="colab-card-perfil-box">
                         ${avatarHTML}
                         <div>
-                            <h4 style="margin:0 0 2px 0; font-size:14px; font-weight:800; color:var(--cor-texto);">${esc(nomeExibicao)} <span class="tag-setor" style="font-size:9px;">${esc(f.setor || 'Equipe')}</span></h4>
+                            <h4 style="margin:0 0 2px 0; font-size:14px; font-weight:800; color:var(--cor-texto);">${esc(nomeExibicao)} <span class="tag-setor" style="font-size:9px;">${esc(window.suiriSegmentos?.rotulo(f.setor, 'Equipe') ?? (f.setor || 'Equipe'))}</span></h4>
                             <div style="font-size:12px; color:var(--cor-sucesso); font-weight:700;">Expediente Concluído hoje.</div>
                         </div>
                     </div>
@@ -1866,7 +1866,7 @@ window.carregarAvisos = async function() {
         card.className = 'cartao-lista cartao-aviso';
         const dataAviso = new Date(aviso.criado_em).toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
         
-        let tagDestino = aviso.setor_destino === 'todos' ? 'Geral' : (aviso.setor_destino.charAt(0).toUpperCase() + aviso.setor_destino.slice(1));
+        let tagDestino = window.suiriSegmentos?.rotulo(aviso.setor_destino, 'Geral') ?? (aviso.setor_destino || 'Geral');
         if (aviso.destinado_a) {
             tagDestino = `Direto para ${window.obterNomeColaborador(aviso.destinado_a, 'Você')}`;
         }
