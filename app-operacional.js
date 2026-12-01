@@ -1215,7 +1215,7 @@ window.desenharTarefas = function(tarefas) {
                 }
                 acoes += `<button type="button" class="btn-secundario" onclick="window.acaoTarefaSuiri(${tarefaJS}, '${pausada ? 'retomar' : 'pausar'}', null, this)">${pausada ? 'Retomar' : 'Pausar'}</button>`;
             }
-            if (!pausada && !participa && !podeGerirTarefas) {
+            if (!pausada && !participa) {
                 acoes += `<button type="button" class="btn-secundario" onclick="window.entrarComoAjudante(${tarefaJS})">Ajudar</button>`;
             }
         } else if (aguardaAprovacao) {
