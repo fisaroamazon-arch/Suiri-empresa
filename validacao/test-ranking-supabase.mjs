@@ -113,8 +113,14 @@ console.log('Supabase local: vínculos anteriores, novos cadastros, inativação
 const migracaoDependencias = ler('../banco/12_DEPENDENCIAS_MODULOS.sql');
 sql(migracaoDependencias);
 const modulos = async (token, versao = 'v2') => {
-    const resposta = await rpc('suiri_modulos_' + versao, token);
-    assert.ok(resposta.ok, 'Consulta de módulos falhou (HTTP ' + resposta.status + ').');
+    const nome = 'suiri_modulos_' + versao;
+    let resposta = await rpc(nome, token);
+    // A Data API recarrega o catálogo de funções de forma assíncrona após a migração.
+    for (let tentativa = 0; resposta.data.code === 'PGRST202' && tentativa < 15; tentativa++) {
+        await new Promise(resolve => setTimeout(resolve, 200));
+        resposta = await rpc(nome, token);
+    }
+    assert.ok(resposta.ok, 'Consulta de módulos falhou (HTTP ' + resposta.status + ', ' + (resposta.data.code || 'sem código') + ').');
     return resposta.data;
 };
 assert.deepEqual(await modulos(admin), [{
