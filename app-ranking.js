@@ -6,6 +6,13 @@
     const resultados = document.getElementById('suiri-ranking-resultados');
     const atualizar = document.getElementById('suiri-ranking-atualizar');
     const formatarPontos = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+    const progresso = document.getElementById('suiri-progresso-xp');
+    const nivelXp = document.getElementById('suiri-nivel-xp');
+    const totalXp = document.getElementById('suiri-total-xp');
+    const metaXp = document.getElementById('suiri-meta-xp');
+    const barraXp = document.getElementById('suiri-barra-xp');
+    const conquistasXp = document.getElementById('suiri-conquistas-xp');
+    const niveisXp = [0, 25, 75, 150];
     const ajustes = document.getElementById('suiri-ranking-ajustes');
     const controle = document.getElementById('suiri-ranking-habilitado');
     const estado = document.getElementById('suiri-ranking-config-status');
@@ -28,6 +35,7 @@
             painel.open = false;
             resultados.replaceChildren();
             posicao.textContent = '';
+            progresso.hidden = true;
             atualizar.hidden = true;
             atualizar.disabled = false;
         }
@@ -127,6 +135,30 @@
 
     window.addEventListener('online', window.suiriAtualizarRanking);
 
+    function mostrarProgresso(xp) {
+        if (!Number.isFinite(xp) || xp < 0) return;
+
+        const alcancados = niveisXp.filter(limite => xp >= limite);
+        const nivel = alcancados.length;
+        const proximo = niveisXp[nivel];
+        const conquistas = alcancados.slice(1).map(limite => `${limite} XP`);
+        if (xp > 0) conquistas.unshift('Primeiro XP');
+
+        nivelXp.textContent = `Nível ${nivel}`;
+        totalXp.textContent = `${formatarPontos.format(xp)} XP no total`;
+        barraXp.hidden = proximo === undefined;
+        if (proximo !== undefined) {
+            metaXp.textContent = `Nível ${nivel + 1} com mais ${formatarPontos.format(proximo - xp)} XP.`;
+            barraXp.max = proximo - niveisXp[nivel - 1];
+            barraXp.value = xp - niveisXp[nivel - 1];
+        } else {
+            metaXp.textContent = 'Você chegou ao nível máximo.';
+        }
+        conquistasXp.hidden = conquistas.length === 0;
+        conquistasXp.textContent = conquistas.length ? `Conquistas: ${conquistas.join(' · ')}` : '';
+        progresso.hidden = false;
+    }
+
     function mostrarLista(titulo, participantes) {
         if (participantes.length === 0) return;
         const cabecalho = document.createElement('h4');
@@ -152,6 +184,7 @@
         const chamada = ++consulta;
         atualizar.disabled = true;
         posicao.textContent = 'Consultando pontuação do mês…';
+        progresso.hidden = true;
         resultados.replaceChildren();
 
         try {
@@ -163,6 +196,7 @@
                 estado.textContent = textoConfiguracao();
                 return;
             }
+            mostrarProgresso(data.xp_acumulado);
             const participantes = data.participantes;
             const eu = participantes.find(pessoa => pessoa.voce);
             const comPontos = participantes.filter(pessoa => pessoa.posicao);

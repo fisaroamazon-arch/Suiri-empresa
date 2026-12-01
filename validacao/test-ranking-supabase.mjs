@@ -351,3 +351,24 @@ const invalidoHorario = await salvarHorariosEmpresa(admin, {suiri_historico_inic
 assert.ok(!invalidoHorario.ok);
 assert.equal((await invalidoHorario.json()).code, '23514');
 console.log('Supabase local: horários da empresa, validação e isolamento passaram.');
+
+const migracaoXp = ler('../banco/18_PROGRESSO_DAS_TAREFAS.sql');
+sql(migracaoXp);
+sql(migracaoXp);
+const antesXp = await ranking(admin);
+sql(`
+    insert into suiri_private.pontos_execucao (empresa_id, perfil_id, execucao, fim, pontos_centavos)
+    select empresa_id, id, gen_random_uuid(), '2020-01-15T12:00:00Z', 7500
+    from public.perfis where nome = 'Admin A'
+`);
+const depoisXp = await ranking(admin);
+assert.equal(depoisXp.xp_acumulado, antesXp.xp_acumulado + 75);
+assert.deepEqual(depoisXp.participantes, antesXp.participantes);
+assert.ok(depoisXp.participantes.every(pessoa => !Object.hasOwn(pessoa, 'xp_acumulado')));
+assert.equal((await ranking(externo)).xp_acumulado, 0);
+assert.equal((await ranking(membro)).xp_acumulado, undefined);
+assert.equal((await configurar(admin, false)).data, false);
+assert.equal((await ranking(admin)).xp_acumulado, undefined);
+assert.equal((await configurar(admin, true)).data, true);
+assert.equal((await ranking(admin)).xp_acumulado, depoisXp.xp_acumulado);
+console.log('Supabase local: XP acumulado isolado e ranking mensal preservado.');

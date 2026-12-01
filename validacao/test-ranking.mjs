@@ -95,6 +95,31 @@ assert.deepEqual(await ranking(responsavel), []);
 await configurar(true);
 assert.deepEqual((await ranking(responsavel)).map(p => p.pontos), [15.25, 3.25, 0]);
 
+for (const arquivo of ['11_VINCULOS_E_ACESSO_POR_EMPRESA', '12_DEPENDENCIAS_MODULOS', '18_PROGRESSO_DAS_TAREFAS']) {
+    const sql = readFileSync(new URL('../banco/' + arquivo + '.sql', import.meta.url), 'utf8');
+    await db.exec(sql);
+    await db.exec(sql);
+}
+await db.query(`
+    insert into suiri_private.pontos_execucao (empresa_id, perfil_id, execucao, fim, pontos_centavos)
+    values ($1, $2, gen_random_uuid(), '2020-01-15T12:00:00Z', 1000)
+`, [empresa, responsavel]);
+assert.equal((await respostaRanking(responsavel)).xp_acumulado, 25.25);
+assert.equal((await respostaRanking(ajudante)).xp_acumulado, 3.25);
+assert.equal((await respostaRanking(concorrente)).xp_acumulado, 0);
+assert.deepEqual((await ranking(responsavel)).map(p => p.pontos), [15.25, 3.25, 0]);
+assert.ok((await ranking(responsavel)).every(pessoa => !Object.hasOwn(pessoa, 'xp_acumulado')));
+await configurar(false);
+assert.equal((await respostaRanking(responsavel)).xp_acumulado, undefined);
+await configurar(true);
+assert.equal((await respostaRanking(responsavel)).xp_acumulado, 25.25);
+await db.query('update suiri_private.vinculos_empresa set ativo = false where usuario_id = $1', [responsavel]);
+assert.equal((await respostaRanking(responsavel)).xp_acumulado, undefined);
+assert.equal((await db.query(
+    "select has_function_privilege('anon', 'public.suiri_campeoes_mes()', 'execute') as permitido"
+)).rows[0].permitido, false);
+
 await db.close();
 console.log('Ranking por empresa: consulta isolada, pontuação preservada e reativação passaram.');
 console.log('Ranking: previsão congelada, rateio, conclusão repetida, atraso, aprovação, isolamento e permissões passaram.');
+console.log('XP: histórico entre meses, isolamento individual e por empresa, módulo e vínculo ativo passaram.');

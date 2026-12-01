@@ -268,6 +268,11 @@ await esperar(() => !el('suiri-ranking').hidden && el('suiri-ranking-ajustes').h
 for (const arquivo of ['06_PONTUACAO_TAREFAS','09_CONFIGURACAO_MODULOS','10_RANKING_POR_EMPRESA']) {
     await db.exec(fs.readFileSync('banco/' + arquivo + '.sql','utf8'));
 }
+nav('perfil');
+el('suiri-ranking').open = true;
+await esperar(() => el('suiri-ranking-posicao').textContent.includes('ainda não marcou pontos'));
+assert.equal(el('suiri-progresso-xp').hidden, true);
+el('suiri-ranking').open = false;
 nav('configuracoes');
 await esperar(() => !el('suiri-ranking-habilitado').disabled);
 assert.equal(el('suiri-ranking-habilitado').checked, true);
@@ -310,6 +315,39 @@ nav('configuracoes');
 await esperar(() => el('suiri-ranking-config-status').textContent.includes('Depende de Tarefas.'));
 assert.equal(el('suiri-ranking-habilitado').disabled, false);
 console.log('Ajustes do ranking mostram a dependência de Tarefas: PASS');
+
+await db.exec(fs.readFileSync('banco/18_PROGRESSO_DAS_TAREFAS.sql', 'utf8'));
+nav('perfil');
+el('suiri-ranking').open = true;
+await esperar(() => el('suiri-total-xp').textContent === '0 XP no total' && !el('suiri-progresso-xp').hidden);
+assert.equal(el('suiri-nivel-xp').textContent, 'Nível 1');
+assert.equal(el('suiri-conquistas-xp').hidden, true);
+const registrarXpTeste = pontos => db.query(`
+    insert into suiri_private.pontos_execucao (empresa_id, perfil_id, execucao, fim, pontos_centavos)
+    values ($1, $2, gen_random_uuid(), '2020-01-15T12:00:00Z', $3)
+`, [empresaMissao, adminMissao, pontos]);
+await registrarXpTeste(3025);
+click('#suiri-ranking-atualizar');
+await esperar(() => el('suiri-total-xp').textContent === '30,25 XP no total');
+assert.equal(el('suiri-nivel-xp').textContent, 'Nível 2');
+assert.equal(el('suiri-barra-xp').value, 5.25);
+assert.equal(el('suiri-barra-xp').max, 50);
+assert.match(el('suiri-conquistas-xp').textContent, /Primeiro XP · 25 XP/);
+assert.match(el('suiri-ranking-posicao').textContent, /ainda não marcou pontos/);
+await registrarXpTeste(11975);
+click('#suiri-ranking-atualizar');
+await esperar(() => el('suiri-nivel-xp').textContent === 'Nível 4');
+assert.equal(el('suiri-barra-xp').hidden, true);
+assert.match(el('suiri-conquistas-xp').textContent, /150 XP/);
+await abrir(users['other@example.com']);
+nav('perfil');
+await esperar(() => !el('suiri-ranking').hidden);
+assert.equal(el('suiri-progresso-xp').hidden, true);
+el('suiri-ranking').open = true;
+await esperar(() => !el('suiri-progresso-xp').hidden);
+assert.equal(el('suiri-total-xp').textContent, '0 XP no total');
+await abrir(users['admin@example.com']);
+console.log('Progresso no Perfil: ranking legado, XP acumulado, níveis, conquistas e isolamento passaram.');
 
 await db.exec(fs.readFileSync('banco/13_MODELOS_E_SETORES_EMPRESA.sql','utf8'));
 await win.iniciarApp();
