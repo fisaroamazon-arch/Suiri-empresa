@@ -176,7 +176,7 @@ console.log('Supabase local: dependências de módulos, isolamento, concorrênci
 async function aguardarCatalogo(consultar) {
     let resposta = await consultar();
     // As migrações são testadas com a Data API já em execução.
-    const cachePendente = new Set(['PGRST202', 'PGRST205']);
+    const cachePendente = new Set(['PGRST202', 'PGRST204', 'PGRST205']);
     for (let tentativa = 0; cachePendente.has(resposta.data?.code) && tentativa < 16; tentativa++) {
         await new Promise(resolve => setTimeout(resolve, 500));
         resposta = await consultar();
@@ -339,9 +339,12 @@ const padraoHorarios = await aguardarCatalogo(async () => {
 });
 assert.ok(padraoHorarios.ok);
 assert.deepEqual(padraoHorarios.data, [{suiri_historico_inicio: '06:00:00', suiri_entrada_prevista: '09:30:00'}]);
-const novosHorarios = await salvarHorariosEmpresa(admin, {suiri_historico_inicio: '07:00', suiri_entrada_prevista: '10:00'});
-assert.ok(novosHorarios.ok);
-assert.equal((await novosHorarios.json())[0].suiri_historico_inicio, '07:00:00');
+const novosHorarios = await aguardarCatalogo(async () => {
+    const r = await salvarHorariosEmpresa(admin, {suiri_historico_inicio: '07:00', suiri_entrada_prevista: '10:00'});
+    return {ok: r.ok, status: r.status, data: await r.json()};
+});
+assert.ok(novosHorarios.ok, `Salvar horários: HTTP ${novosHorarios.status} ${novosHorarios.data?.code || ''}`);
+assert.equal(novosHorarios.data[0].suiri_historico_inicio, '07:00:00');
 assert.deepEqual(await (await salvarHorariosEmpresa(externo, {suiri_historico_inicio: '08:00'})).json(), []);
 assert.equal((await (await lerHorariosEmpresa(externo)).json())[0].suiri_historico_inicio, '06:00:00');
 const invalidoHorario = await salvarHorariosEmpresa(admin, {suiri_historico_inicio: '23:40'});
