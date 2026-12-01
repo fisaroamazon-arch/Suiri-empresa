@@ -1138,6 +1138,13 @@ window.carregarTarefas = async function() {
     }
 };
 
+window.abrirChecklistMissao = function(id) {
+    const detalhes = document.getElementById(`card-tarefa-${id}`)?.querySelector('.missao-detalhes');
+    if (!detalhes) return;
+    detalhes.open = true;
+    detalhes.querySelector('input:not(:checked):enabled')?.focus();
+};
+
 window.abrirHistoricoMissao = function(id) {
     const tarefa = cacheTarefas.find(t => String(t.id) === id);
     const card = document.getElementById(`card-tarefa-${id}`);
@@ -1262,14 +1269,17 @@ window.desenharTarefas = function(tarefas) {
         const recorrencia = (tarefa.horario_reinicio || '01:00').slice(0, 5);
         const tarefaJS = window.atributoJS(tarefa.id);
         const ultima = ultimaRealizacaoDaTarefa(tarefa);
+        const subitens = Array.isArray(tarefa.subitens) ? tarefa.subitens : [];
 
         let textoStatus = '';
         let acoes = '';
         if (emAndamento) {
             const nomesAjudantes = ajudantesLista.map(id => window.obterNomeColaborador(id, 'Colega')).join(', ');
-            textoStatus = `Em andamento com ${esc([responsavelNome || 'Equipe', nomesAjudantes].filter(Boolean).join(' · '))}`;
+            textoStatus = `Com ${esc([responsavelNome || 'a equipe', nomesAjudantes].filter(Boolean).join(' · '))}`;
             if (tarefa.assumido_por === usuarioAtual.id || perfilAtual?.is_admin) {
-                acoes += `<button type="button" class="btn-acao btn-concluir" onclick="window.concluirTarefa(${tarefaJS})">Finalizar</button>`;
+                acoes = subitens.some(item => !item.concluido)
+                    ? `<button type="button" class="btn-acao btn-iniciar" onclick="window.abrirChecklistMissao(${tarefaJS})">Continuar</button>`
+                    : `<button type="button" class="btn-acao btn-concluir" onclick="window.concluirTarefa(${tarefaJS})">Finalizar</button>`;
             }
             if (tarefa.assumido_por !== usuarioAtual.id && !ajudantesLista.includes(usuarioAtual.id)) {
                 acoes += `<button type="button" class="btn-secundario" onclick="window.entrarComoAjudante(${tarefaJS})">Ajudar</button>`;
@@ -1306,7 +1316,6 @@ window.desenharTarefas = function(tarefas) {
             }
         }
 
-        const subitens = Array.isArray(tarefa.subitens) ? tarefa.subitens : [];
         const contagemPorPessoa = new Map();
         let totalFeitos = 0;
         const itens = subitens.map(subitem => {

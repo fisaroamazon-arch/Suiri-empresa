@@ -204,12 +204,13 @@ console.log('Supabase local: CNAE selecionável, cadastros, catálogo e setores 
 
 sql(ler('../banco/14_ULTIMA_REALIZACAO_TAREFAS.sql'));
 sql(`
+    begin;
+    set local suiri.interno = 'sim';
+
     insert into public.tarefas (id, empresa_id, titulo, criado_por, assumido_por, status, recorrente, hora_fim)
     select '1f106d26-dc24-40a3-914c-a63594f8e06b', empresa_id, 'Rotina antiga', id, id, 'concluida', true, '2024-01-14 12:40:00Z'
     from public.perfis where nome = 'Admin A';
 
-    begin;
-    set local suiri.interno = 'sim';
     update public.tarefas set status = 'pendente', hora_fim = null, assumido_por = null
     where id = '1f106d26-dc24-40a3-914c-a63594f8e06b';
     commit;
