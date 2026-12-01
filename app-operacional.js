@@ -1287,7 +1287,7 @@ window.desenharTarefas = function(tarefas) {
         } else if (aguardaAprovacao) {
             textoStatus = 'Aguardando aprovação';
         } else if (!concluida) {
-            acoes = `<button type="button" class="btn-acao btn-iniciar" onclick="window.iniciarTarefa(${tarefaJS})">Iniciar</button>`;
+            acoes = `<button type="button" class="btn-acao btn-iniciar" onclick="window.iniciarTarefa(${tarefaJS})">Pegar</button>`;
         }
 
         let avisoPrazo = '';

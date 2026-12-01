@@ -432,14 +432,6 @@ html[data-tema="escuro"] .tag-setor {background:var(--accent-soft)!important;col
 .suiri-mural[open] > :not(summary) { margin-inline: 16px; }
 .suiri-mural[open] > :last-child { padding-bottom: 12px; }
 .suiri-mural summary:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
-#secao-tarefas .bloco-categoria-tarefas {
-    background: transparent !important;
-    border: 0;
-    border-top: 1px solid var(--line) !important;
-    border-radius: 0;
-    padding-inline: 0;
-}
-
 .suiri-ranking { margin: 10px 0 18px; border-block: 1px solid var(--line); }
 .suiri-ranking summary { cursor: pointer; padding: 12px 0; min-height: 44px; font-weight: 650; }
 .suiri-ranking summary svg { vertical-align: middle; margin-inline-end: 6px; color: var(--cor-primaria); }
@@ -470,13 +462,14 @@ html[data-tema="escuro"] .tag-setor {background:var(--accent-soft)!important;col
 body.suiri-sessao-transicao > :not(#abertura-suiri) { display: none !important; }
 body.suiri-sessao-transicao > #abertura-suiri { display: grid !important; }
 
-/* Missão · lista do turno compartilhada pelo site e pelo Android. */
-#secao-tarefas {
-    padding: 18px clamp(14px, 4vw, 24px);
-    border: 1px solid var(--line);
-    border-radius: 18px;
-    background: var(--vidro-bg);
+/* Missão · grupos do turno compartilhados pelo site e pelo Android. */
+#conteudo-operacional #secao-tarefas {
+    padding: 8px 0 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
     box-shadow: none;
+    animation: none;
 }
 .missao-cabecalho, .missao-categoria-cabecalho, .missao-tarefa-cabecalho, .missao-acoes {
     display: flex;
@@ -486,17 +479,30 @@ body.suiri-sessao-transicao > #abertura-suiri { display: grid !important; }
 .missao-cabecalho, .missao-tarefa-cabecalho { justify-content: space-between; }
 .missao-cabecalho h3 { margin: 0; font-size: 17px; }
 .missao-cabecalho .btn-secundario { min-height: 40px; padding: 0 12px; }
-#lista-tarefas { margin-top: 8px; }
+#secao-tarefas > .missao-cabecalho { padding: 0 3px; }
+#lista-tarefas {
+    --missao-recuo: clamp(12px, 4vw, 20px);
+    display: grid;
+    gap: 12px;
+    margin-top: 14px;
+}
 #lista-tarefas .bloco-categoria-tarefas {
+    min-width: 0;
     margin: 0;
     padding: 0;
-    border: 0;
-    border-block-start: 1px solid var(--line);
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--vidro-bg);
+    box-shadow: var(--vidro-sombra);
     animation: none;
 }
+.missao-categoria-cabecalho {
+    gap: 2px;
+    padding-inline-end: 6px;
+    border-radius: 15px 15px 0 0;
+    background: var(--surface-subtle);
+}
+.missao-categoria-cabecalho:has([aria-expanded="false"]) { border-radius: 15px; }
 .missao-categoria-cabecalho h4 { min-width: 0; flex: 1; margin: 0; }
 .missao-categoria-toggle, .missao-reordenar, .missao-historico-link {
     border: 0;
@@ -510,8 +516,9 @@ body.suiri-sessao-transicao > #abertura-suiri { display: grid !important; }
     align-items: center;
     gap: 8px;
     width: 100%;
-    min-height: 48px;
-    padding: 6px 3px;
+    min-height: 50px;
+    padding: 8px var(--missao-recuo);
+    border-radius: 12px;
     text-align: start;
     font-size: 14px;
     font-weight: 650;
@@ -520,19 +527,40 @@ body.suiri-sessao-transicao > #abertura-suiri { display: grid !important; }
     content: '';
     width: 6px;
     height: 6px;
-    margin-inline: auto 9px;
+    flex: 0 0 6px;
+    margin-inline-start: auto;
     border: solid currentColor;
     border-width: 0 1.5px 1.5px 0;
     transform: rotate(45deg);
     color: var(--texto-suave);
 }
 .missao-categoria-toggle[aria-expanded="true"]::after { transform: rotate(225deg); }
-.missao-contador { color: var(--texto-suave); font-size: 12px; font-weight: 600; }
-.missao-reordenar { min-width: 40px; min-height: 40px; font-size: 18px; color: var(--texto-suave); }
+.missao-contador {
+    flex-shrink: 0;
+    min-width: 1ch;
+    padding: 1px 7px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--vidro-bg);
+    color: var(--texto-suave);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+}
+.missao-reordenar {
+    min-width: 40px;
+    min-height: 40px;
+    border-radius: 10px;
+    font-size: 18px;
+    color: var(--texto-suave);
+}
+.missao-reordenar:hover { background: var(--vidro-bg); }
+#bloco-tarefas-em-servico .missao-categoria-toggle { color: var(--accent-text); }
+.missao-categoria-toggle[aria-controls="lista-tarefas-concluidas-main"] { color: var(--cor-sucesso); }
 .missao-categoria-toggle:hover, .missao-reordenar:hover, .missao-historico-link:hover { color: var(--accent-text); }
 #lista-tarefas .missao-tarefa {
     margin: 0;
-    padding: 13px 3px 10px;
+    padding: 13px var(--missao-recuo) 10px;
     border: 0;
     border-block-start: 1px solid var(--line) !important;
     border-radius: 0;
@@ -582,7 +610,7 @@ html[data-tema="escuro"] .missao-urgente { color: var(--cor-alerta); }
 }
 .missao-acoes { flex-wrap: wrap; margin-top: 9px; }
 .missao-acoes button, .missao-historico-link { min-height: 40px; padding: 6px 12px; }
-.missao-vazio { margin: 0; padding: 0 3px 12px; }
+.missao-vazio { margin: 0; padding: 10px var(--missao-recuo) 12px; }
 .missao-detalhes { margin-top: 3px; color: var(--cor-texto); }
 .missao-detalhes summary {
     width: fit-content;

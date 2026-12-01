@@ -91,7 +91,7 @@ assert.match(rotuloMissao(rua), /há 2 dias/);
 assert.match(rotuloMissao(concluida), /há 2 horas/);
 assert.equal(rotuloMissao(inedita), 'Ainda não realizada');
 assert.equal(rotuloMissao(aprovacao), 'Ainda não realizada');
-assert.ok(cardMissao(rua).querySelector('.btn-iniciar'));
+assert.equal(cardMissao(rua).querySelector('.btn-iniciar').textContent, 'Pegar');
 assert.ok(cardMissao(rua).querySelector('h5').textContent.includes('Rua'));
 assert.equal(cardMissao(rua).querySelector('details').open, false);
 assert.equal(el('lista-tarefas-concluidas-main').classList.contains('oculto'), true);
