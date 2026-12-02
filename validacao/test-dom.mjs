@@ -717,12 +717,12 @@ const [missaoDispensa, missaoAjudaDispensa] = (await como(db, adminRel, `
     values ($1,'Pegar com dispensa de ponto',$2,null,'pendente',null),
            ($1,'Ajudar com dispensa de ponto',$2,$2,'em_andamento',now()) returning id
 `, [empresaGPS, adminRel])).rows;
-function alterarLivrePonto(ativo) {
-    const alteracao = fila.then(() => como(db, adminRel, 'update perfis set suiri_livre_ponto=$1 where id=$2',
-        [ativo, funcionarioGPS]));
+function editarComoAdmin(sql, parametros) {
+    const alteracao = fila.then(() => como(db, adminRel, sql, parametros));
     fila = alteracao.then(() => {}, () => {});
     return alteracao;
 }
+const alterarLivrePonto = ativo => editarComoAdmin('update perfis set suiri_livre_ponto=$1 where id=$2', [ativo, funcionarioGPS]);
 await win.carregarStatusPonto();
 await win.carregarTarefas();
 assert.equal(win.verificarPontoParaOperar(), false);
@@ -750,7 +750,9 @@ await win.salvarTarefaAutonoma();
 const {rows: [autonomaDispensa]} = await db.query("select id from tarefas where titulo='Tarefa autônoma com dispensa de ponto' and criado_por=$1", [funcionarioGPS]);
 assert.ok(autonomaDispensa);
 assert.equal((await db.query('select id from livro_ponto where perfil_id=$1', [funcionarioGPS])).rows.length, 0);
-await db.query('delete from tarefas where id=any($1)', [[missaoDispensa.id, missaoAjudaDispensa.id, autonomaDispensa.id]]);
+const removidasDispensa = await editarComoAdmin('delete from tarefas where id=any($1::uuid[]) returning id',
+    [[missaoDispensa.id, missaoAjudaDispensa.id, autonomaDispensa.id]]);
+assert.equal(removidasDispensa.rows.length, 3);
 await alterarLivrePonto(true);
 await win.carregarStatusPonto();
 await win.carregarTarefas();
