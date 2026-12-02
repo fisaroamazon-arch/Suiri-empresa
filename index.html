@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-visual="leve">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -22,7 +22,19 @@
     <link rel="stylesheet" href="android/android-web.css?v=30a5b047c1ad-bed105ecb943">
 </head>
 <body>
-    <dialog id="config-visual" aria-labelledby="config-visual-titulo"><div class="suiri-dialog-cabecalho"><h2 id="config-visual-titulo">Configurações</h2><button type="button" id="fechar-aparencia-login" aria-label="Fechar configurações">×</button></div><label class="opcao-tema" for="tema-interface"><span>Tema</span><select id="tema-interface"><option value="sistema">Automático</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label><p class="suiri-dialog-dica">A aparência acompanha sua escolha em todas as telas.</p></dialog>
+    <dialog id="config-visual" aria-labelledby="config-visual-titulo"><div class="suiri-dialog-cabecalho"><h2 id="config-visual-titulo">Configurações</h2><button type="button" id="fechar-aparencia-login" aria-label="Fechar configurações">×</button></div><label class="opcao-tema" for="tema-interface"><span>Tema</span><select id="tema-interface"><option value="sistema">Automático</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>
+        <div class="suiri-visual-ajustes">
+            <label class="opcao-tema suiri-ajuste" for="visual-login">
+                <strong>Estilo visual</strong>
+                <select id="visual-login" data-suiri-visual>
+                    <option value="leve">Leve (padrão)</option>
+                    <option value="elegante-1">Elegante 1</option>
+                    <option value="elegante-2">Elegante 2</option>
+                </select>
+            </label>
+            <button type="button" class="btn-secundario" data-suiri-visual-leve>Ativar modo leve</button>
+        </div>
+    </dialog>
     <dialog id="confirmar-operacao-suiri" aria-labelledby="confirmar-operacao-titulo">
         <h2 id="confirmar-operacao-titulo"></h2>
         <p id="confirmar-operacao-detalhe"></p>
