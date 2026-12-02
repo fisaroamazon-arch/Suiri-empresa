@@ -712,6 +712,53 @@ const funcionarioGPS = users['staff@example.com'].id;
 let localPonto = {...coordenadasQA, latitude: -27.501};
 simularGPS(() => localPonto);
 const empresaGPS = (await como(db, users['admin@example.com'].id, 'select id from empresas')).rows[0].id;
+const [missaoDispensa, missaoAjudaDispensa] = (await como(db, adminRel, `
+    insert into tarefas(empresa_id,titulo,criado_por,assumido_por,status,hora_inicio)
+    values ($1,'Pegar com dispensa de ponto',$2,null,'pendente',null),
+           ($1,'Ajudar com dispensa de ponto',$2,$2,'em_andamento',now()) returning id
+`, [empresaGPS, adminRel])).rows;
+function editarComoAdmin(sql, parametros) {
+    const alteracao = fila.then(() => como(db, adminRel, sql, parametros));
+    fila = alteracao.then(() => {}, () => {});
+    return alteracao;
+}
+const alterarLivrePonto = ativo => editarComoAdmin('update perfis set suiri_livre_ponto=$1 where id=$2', [ativo, funcionarioGPS]);
+await win.carregarStatusPonto();
+await win.carregarTarefas();
+assert.equal(win.verificarPontoParaOperar(), false);
+await win.iniciarTarefa(missaoDispensa.id);
+await win.entrarComoAjudante(missaoAjudaDispensa.id);
+assert.equal((await db.query('select status from tarefas where id=$1', [missaoDispensa.id])).rows[0].status, 'pendente');
+assert.deepEqual((await db.query('select ajudantes from tarefas where id=$1', [missaoAjudaDispensa.id])).rows[0].ajudantes, []);
+
+await alterarLivrePonto(false);
+await win.carregarStatusPonto();
+assert.match(el('status-ponto').textContent, /dispensado de registrar ponto/);
+assert.ok(el('btn-ponto-entrada').classList.contains('oculto'));
+nav('operacao');
+const pegarDispensado = win.iniciarTarefa(missaoDispensa.id);
+assert.match(el('confirmar-operacao-titulo').textContent, /iniciar esta tarefa/);
+click('[data-operacao-confirmar]');
+await pegarDispensado;
+assert.equal((await db.query('select assumido_por from tarefas where id=$1', [missaoDispensa.id])).rows[0].assumido_por, funcionarioGPS);
+if (el('suiri-missao-foco').open) click('[data-missao-voltar]');
+await win.entrarComoAjudante(missaoAjudaDispensa.id);
+assert.deepEqual((await db.query('select ajudantes from tarefas where id=$1', [missaoAjudaDispensa.id])).rows[0].ajudantes, [funcionarioGPS]);
+if (el('suiri-missao-foco').open) click('[data-missao-voltar]');
+input('input-autonoma-titulo', 'Tarefa autônoma com dispensa de ponto');
+await win.salvarTarefaAutonoma();
+const {rows: [autonomaDispensa]} = await db.query("select id from tarefas where titulo='Tarefa autônoma com dispensa de ponto' and criado_por=$1", [funcionarioGPS]);
+assert.ok(autonomaDispensa);
+assert.equal((await db.query('select id from livro_ponto where perfil_id=$1', [funcionarioGPS])).rows.length, 0);
+const removidasDispensa = await editarComoAdmin('delete from tarefas where id=any($1::uuid[]) returning id',
+    [[missaoDispensa.id, missaoAjudaDispensa.id, autonomaDispensa.id]]);
+assert.equal(removidasDispensa.rows.length, 3);
+await alterarLivrePonto(true);
+await win.carregarStatusPonto();
+await win.carregarTarefas();
+assert.equal(win.verificarPontoParaOperar(), false);
+console.log('Livre ponto: dispensa permite pegar, ajudar e iniciar tarefa autônoma. A regra volta ao reativar o ponto.');
+
 await como(db, users['admin@example.com'].id,
     'update empresas set ponto_raio_m = 75 where id = $1', [empresaGPS]);
 await responderOperacao('#btn-ponto-entrada', /entrar no turno/, false);
@@ -746,6 +793,11 @@ await assert.rejects(() => como(db, funcionarioGPS, `
     values ($1, 'Tarefa no descanso', $2, $2, 'em_andamento', true)
 `, [empresaGPS, funcionarioGPS]), {code: '22023'});
 assert.equal(win.verificarPontoParaOperar(), false);
+await alterarLivrePonto(false);
+await win.carregarStatusPonto();
+assert.equal(win.verificarPontoParaOperar(), false);
+await alterarLivrePonto(true);
+await win.carregarStatusPonto();
 await responderOperacao('#btn-ponto-descanso', /finalizar o momento de descanso/);
 await esperar(() => el('btn-ponto-descanso').textContent.startsWith('Iniciar'));
 await responderOperacao('#btn-ponto-descanso', /iniciar o momento de descanso/);
