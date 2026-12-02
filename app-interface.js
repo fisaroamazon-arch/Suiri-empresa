@@ -211,8 +211,13 @@
     };
 
     let consultaLive;
+    let atualizarAposConsulta = false;
     function atualizar() {
-        if (!chave || document.hidden || !navigator.onLine || consultaLive) return;
+        if (!chave || document.hidden || !navigator.onLine) return;
+        if (consultaLive) {
+            atualizarAposConsulta = true;
+            return;
+        }
         const identidade = chave;
         const painel = suiriTelaAtual === 'painel';
         const consultas = [window.carregarTarefas?.(), window.carregarStatusPonto?.(),
@@ -220,7 +225,12 @@
         const consulta = Promise.allSettled(consultas).then(() => {
             if (chave === identidade && painel && suiriTelaAtual === 'painel') return window.carregarPainelAoVivo?.();
         }).catch(console.error).finally(() => {
-            if (consultaLive === consulta) consultaLive = null;
+            if (consultaLive !== consulta) return;
+            consultaLive = null;
+            if (atualizarAposConsulta) {
+                atualizarAposConsulta = false;
+                atualizar();
+            }
         });
         consultaLive = consulta;
     }
@@ -234,6 +244,7 @@
         chave = null;
         conectado = false;
         consultaLive = null;
+        atualizarAposConsulta = false;
         window.pararNotificacoesSuiri?.(desativarPush);
     };
 

@@ -475,17 +475,31 @@ html[data-tema="escuro"] .tag-setor {background:var(--accent-soft)!important;col
 #lista-perfil-financeiro { padding-top: 8px; }
 .suiri-mural {
     padding: 0;
+    margin-bottom: 14px;
     border: 1px solid var(--line);
     border-radius: 16px;
+    background: var(--vidro-bg);
 }
 .suiri-mural > summary {
     display: list-item;
-    min-height: 48px;
-    padding: 12px 16px;
-    font-size: 1rem;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 9px 12px;
+    font-size: 13px;
     font-weight: 650;
     cursor: pointer;
 }
+.suiri-mural-contador {
+    margin-inline-start: 4px;
+    padding: 2px 6px;
+    border-radius: 8px;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-size: 11px;
+}
+.suiri-mural .cartao-aviso { margin-bottom: 6px; animation: none; }
+.suiri-mural .cartao-aviso > button { min-height: 44px; padding: 4px 10px; }
+#form-novo-aviso { margin-bottom: 10px; }
 .suiri-mural[open] > :not(summary) { margin-inline: 16px; }
 .suiri-mural[open] > :last-child { padding-bottom: 12px; }
 .suiri-mural summary:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }

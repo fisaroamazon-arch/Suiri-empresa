@@ -76,6 +76,47 @@ await abrir(users['admin@example.com'], () => {
 const faltando=[];for(const n of win.document.querySelectorAll('*'))for(const at of n.attributes)if(at.name.startsWith('on')){for(const m of at.value.matchAll(/(?<![.\w])(?:window\.)?([a-zA-Z_$][\w$]*)\s*\(/g)){if(['if','confirm'].includes(m[1]))continue;try{if(vm.runInContext('typeof '+m[1],domContext())!=='function')faltando.push(m[1]);}catch{faltando.push(m[1]);}}}
 assert.deepEqual([...new Set(faltando)],[]);console.log('unique element IDs and all static handler bindings: PASS');
 assert.equal(win.document.querySelectorAll('#suiri-nav svg').length,6);assert.equal(win.document.querySelectorAll('.suiri-marca-app img[src="marca-suiri.png"]').length,1);console.log('admin nav: 6 tabs with SVG icons and original Suiri logo PASS');
+const muralAdmin = users['admin@example.com'];
+const muralStaff = users['staff@example.com'];
+const empresaMural = (await db.query('select empresa_id from perfis where id=$1',[muralAdmin.id])).rows[0].empresa_id;
+await win.carregarAvisos();
+assert.equal(el('secao-quadro-avisos').hidden, true);
+assert.equal(el('secao-quadro-avisos').previousElementSibling.getAttribute('aria-labelledby'), 'ponto-titulo');
+click('#abrir-alertas');
+assert.equal(el('notificacoes-suiri').contains(el('btn-toggle-form-aviso')), true);
+assert.equal(el('btn-toggle-form-aviso').classList.contains('suiri-sem-acesso'), false);
+win.toggleFormAviso();
+input('input-titulo-aviso', 'Aviso do turno QA');
+input('input-msg-aviso', 'Conferir materiais antes da abertura');
+await win.criarAviso();
+el('notificacoes-suiri').close();
+await win.carregarAvisos();
+assert.equal(el('secao-quadro-avisos').hidden, false);
+assert.equal(el('secao-quadro-avisos').open, true);
+const avisoMural = (await db.query("select id from avisos where titulo='Aviso do turno QA'")).rows[0].id;
+await win.marcarAvisoLido(avisoMural);
+assert.equal(el('secao-quadro-avisos').hidden, true);
+await abrir(muralStaff);
+await win.carregarAvisos();
+assert.match(el('lista-avisos').textContent, /Aviso do turno QA/);
+await win.marcarAvisoLido(avisoMural);
+assert.equal(el('secao-quadro-avisos').hidden, true);
+await abrir(muralAdmin);
+const tarefaMural = (await db.query(`insert into tarefas (empresa_id,titulo,criado_por,autonoma,status)
+    values($1,'Aprovação do mural QA',$2,true,'aguardando_aprovacao') returning id`,[empresaMural,muralStaff.id])).rows[0].id;
+const avisoAprovacao = (await db.query(`insert into avisos (empresa_id,titulo,criado_por,tarefa_autonoma_id,criado_em,setor_destino)
+    values($1,'Aprovação do mural QA',$2,$3,now()-interval '9 days','todos') returning id`,[empresaMural,muralStaff.id,tarefaMural])).rows[0].id;
+await Promise.all([win.carregarAvisos(),win.atualizarNotificacoesSuiri()]);
+assert.match(el('lista-avisos').textContent, /Aprovação do mural QA/);
+assert.match(el('alertas-lista').textContent, /Aprovação do mural QA/);
+assert.ok(el('aviso-mural-' + avisoAprovacao).querySelector('button[onclick*="aprovarTarefaAutonoma"]'));
+await win.aprovarTarefaAutonoma(tarefaMural,avisoAprovacao);
+await win.carregarAvisos();
+assert.equal(el('secao-quadro-avisos').hidden, true);
+await db.query('delete from avisos where id=$1',[avisoMural]);
+await db.query('delete from suiri_historico_tarefas where tarefa_id=$1',[tarefaMural]);
+await db.query('delete from tarefas where id=$1',[tarefaMural]);
+console.log('Mural: abaixo do ponto, leitura por usuário, publicação pelo sino e aprovação antiga passaram.');
 // Uma conclusão antiga precisa aparecer mesmo depois de um reinício e fora da amostra recente.
 const adminMissao = users['admin@example.com'].id;
 const externaMissao = users['other@example.com'].id;

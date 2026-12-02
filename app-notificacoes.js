@@ -42,6 +42,9 @@
     const dialogo = el('notificacoes-suiri');
     const aprovacoes = el('atalho-aprovacoes').content.firstElementChild;
     dialogo.querySelector('.suiri-alertas-acoes').append(aprovacoes);
+    const [publicar, formularioAviso] = el('publicacao-aviso-suiri').content.children;
+    dialogo.querySelector('.suiri-alertas-acoes').append(publicar);
+    dialogo.insertBefore(formularioAviso, el('alertas-status'));
     aprovacoes.addEventListener('click', () => dialogo.close());
     el('conteudo-configuracoes').insertAdjacentHTML('beforeend', `
         <section class="cartao-geral suiri-alertas-ajustes">
@@ -149,7 +152,7 @@
     function renderizar() {
         const lista = el('alertas-lista');
         lista.replaceChildren();
-        const habilitados = estado ? eventos.filter(item => preferencia(item.tipo).ativa) : [];
+        const habilitados = estado ? eventos.filter(item => item.aprovacaoTarefa || preferencia(item.tipo).ativa) : [];
         const total = habilitados.filter(item => !estado.lidos.has(item.id)).length;
         el('alertas-contador').textContent = total > 99 ? '99+' : total;
         el('alertas-contador').classList.toggle('oculto', total === 0);
@@ -242,8 +245,9 @@
             query.gte(campo, limite).order(campo, {ascending:false}).order('id'));
         const registros = [];
         const fontes = [];
-        const adicionar = (grupo, tipo, ref, data, titulo, detalhe, abrir) => {
-            registros.push({ grupo, tipo, id: tipo + ':' + ref, data, titulo, detalhe, abrir });
+        const avisosLidosNoMural = new Set();
+        const adicionar = (grupo, tipo, ref, data, titulo, detalhe, abrir, aprovac = false) => {
+            registros.push({ grupo, tipo, id: tipo + ':' + ref, data, titulo, detalhe, abrir, aprovacaoTarefa: aprovac });
         };
         const fonte = (grupo, query, aplicar) => {
             fontes.push(Promise.resolve(query).then(({ data, error }) => {
@@ -253,15 +257,15 @@
             }));
         };
 
-        fonte('mural', recentes(tabela('avisos', 'id,titulo,mensagem,setor_destino,criado_por,destinado_a,criado_em,tarefa_autonoma_id,ponto_freelance_id'), 'criado_em'), avisos => {
+        fonte('mural', window.buscarAvisosSuiri(desde, false), avisos => {
             for (const aviso of avisos || []) {
-                if (aviso.destinado_a && aviso.destinado_a !== uid) continue;
                 const aprovar = aviso.tarefa_autonoma_id || aviso.ponto_freelance_id;
-                if (aprovar && !gestaoConsumo) continue;
-                if (!aviso.destinado_a && ![null, '', 'todos', perfil.setor].includes(aviso.setor_destino) && !gestaoConsumo && !permissao('avisos')) continue;
-                adicionar('mural', aprovar ? 'aprovacao' : aviso.destinado_a ? 'mensagem' : 'mural',
+                const tipo = aprovar ? 'aprovacao' : aviso.destinado_a ? 'mensagem' : 'mural';
+                if (!aprovar && aviso.lidos_por?.includes(uid)) avisosLidosNoMural.add(tipo + ':' + aviso.id);
+                adicionar('mural', tipo,
                     aviso.id, aviso.criado_em, aviso.titulo || 'Novo aviso',
-                    detalhes(aviso.mensagem, aviso.criado_por && `De ${pessoa(aviso.criado_por)}`), ir('operacao', 'secao-quadro-avisos'));
+                    detalhes(aviso.mensagem, aviso.criado_por && `De ${pessoa(aviso.criado_por)}`),
+                    () => window.abrirAvisoNoMuralSuiri(aviso.id), !!aviso.tarefa_autonoma_id);
             }
         });
         fonte('inicio', recentes(tabela('tarefas', 'id,titulo,hora_inicio,destinado_a,setor_destinado,criado_por,assumido_por,ajudantes'), 'hora_inicio'), tarefas => {
@@ -355,9 +359,10 @@
 
         const resultados = await Promise.allSettled(fontes);
         if (versao !== geracao || document.hidden) return;
+        for (const id of avisosLidosNoMural) estado.lidos.add(id);
         const atualizados = new Set(resultados.filter(r => r.status === 'fulfilled').map(r => r.value));
         erroConsulta = resultados.some(r => r.status === 'rejected');
-        const novas = registros.filter(item => preferencia(item.tipo).ativa && !estado.vistos.has(item.id)
+        const novas = registros.filter(item => preferencia(item.tipo).ativa && !estado.vistos.has(item.id) && !estado.lidos.has(item.id)
             && (estado.inicializadas.has(item.grupo) || ['atraso', 'vencimento'].includes(item.tipo)));
         for (const item of registros) estado.vistos.add(item.id);
         for (const grupo of atualizados) estado.inicializadas.add(grupo);
@@ -471,7 +476,7 @@
         document.querySelector('.suiri-alertas-ajustes').scrollIntoView({ block: 'start' });
     };
     el('ler-alertas').onclick = () => {
-        for (const item of eventos) if (preferencia(item.tipo).ativa) estado.lidos.add(item.id);
+        for (const item of eventos) if (item.aprovacaoTarefa || preferencia(item.tipo).ativa) estado.lidos.add(item.id);
         salvarEstado();
         window.suiriAndroid?.limparNotificacoes?.().catch(() => {});
         renderizar();

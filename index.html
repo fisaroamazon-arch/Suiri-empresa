@@ -939,6 +939,11 @@
                 <button id="btn-ponto-saida" class="btn-erro oculto">Encerrar Expediente</button>
             </section>
 
+            <details class="suiri-mural" id="secao-quadro-avisos" hidden>
+                <summary>Mural de avisos <span id="mural-contador" class="suiri-mural-contador"></span></summary>
+                <div id="lista-avisos"></div>
+            </details>
+
             <button type="button" class="btn-secundario suiri-atalho-lancar-vale oculto" id="atalho-vale-missao" onclick="window.abrirLancamentoValeColaborador()">
                 Lançar vale
             </button>
@@ -1084,26 +1089,6 @@
             </section>
 
             <hr class="divisor">
-
-            <details class="area-seccao suiri-mural" id="secao-quadro-avisos">
-                <summary>Mural de avisos</summary>
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                    <button id="btn-toggle-form-aviso" class="btn-secundario oculto btn-admin-only" onclick="window.toggleFormAviso()">+ Publicar</button>
-                </div>
-                <div class="form-insercao oculto" id="form-novo-aviso">
-                    <input type="text" id="input-titulo-aviso" placeholder="Assunto...">
-                    <textarea id="input-msg-aviso" placeholder="Mensagem..." rows="2"></textarea>
-                    <select id="select-setor-aviso">
-                        <option value="todos">Todos</option>
-                        <option value="frente">Frente</option>
-                        <option value="copa">Copa</option>
-                        <option value="cozinha">Cozinha</option>
-                        <option value="logistica">Logística</option>
-                    </select>
-                    <button class="btn-aviso" onclick="criarAviso()">Fixar</button>
-                </div>
-                <div id="lista-avisos"></div>
-            </details>
 
             <!-- REPOSIÇÃO E ESTOQUE (SOLICITAR ITEM FALTANTE POR CATEGORIA) -->
             <section class="cartao-geral suiri-consumo" id="secao-meu-consumo">
@@ -1556,6 +1541,24 @@
         </div>
     </div>
 
+    <template id="publicacao-aviso-suiri">
+        <button type="button" id="btn-toggle-form-aviso" class="btn-secundario suiri-sem-acesso" onclick="window.toggleFormAviso()" aria-controls="form-novo-aviso" aria-expanded="false">Publicar aviso</button>
+        <div class="form-insercao oculto" id="form-novo-aviso">
+            <label for="input-titulo-aviso">Assunto</label>
+            <input type="text" id="input-titulo-aviso" placeholder="Assunto...">
+            <label for="input-msg-aviso">Mensagem</label>
+            <textarea id="input-msg-aviso" placeholder="Mensagem..." rows="2"></textarea>
+            <label for="select-setor-aviso">Destinatários</label>
+            <select id="select-setor-aviso">
+                <option value="todos">Todos</option>
+                <option value="frente">Frente</option>
+                <option value="copa">Copa</option>
+                <option value="cozinha">Cozinha</option>
+                <option value="logistica">Logística</option>
+            </select>
+            <button type="button" class="btn-principal" onclick="window.criarAviso()">Publicar aviso</button>
+        </div>
+    </template>
     <template id="atalho-aprovacoes"><button type="button" id="btn-consumo-pendencias" class="btn-secundario oculto" aria-label="Aprovações de consumo" title="Aprovações de consumo">
             Aprovações de consumo
             <span id="badge-consumo-pendencias" class="oculto"></span>
