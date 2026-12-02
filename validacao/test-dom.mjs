@@ -637,6 +637,12 @@ assert.ok(pontoGPS.horario_saida);
 assert.equal(pontoGPS.ponto_geolocalizacao, null);
 assert.equal(pontoGPS.suiri_descansos.length, 2);
 assert.equal(pontoGPS.descanso_encerrado, true);
+await win.atualizarNotificacoesSuiri();
+const avisosPonto = el('alertas-lista').textContent;
+assert.match(avisosPonto, /Funcionária iniciou o expediente/);
+assert.match(avisosPonto, /Funcionária finalizou o expediente/);
+assert.equal(avisosPonto.match(/Funcionária pausou o expediente/g)?.length, 2);
+assert.equal(avisosPonto.match(/Funcionária retornou da pausa/g)?.length, 1);
 console.log('Ponto pela interface: raio atualizado, entrada e saída dentro e fora da área: PASS');
 
 await abrir(users['admin@example.com']);

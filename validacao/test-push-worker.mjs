@@ -21,7 +21,8 @@ const envios = [];
 const confirmacoes = [];
 const lote = ['aceito', 'inativo', 'limite'].map((token,i) => ({
     id:String(i+1), reserva:crypto.randomUUID(), token, sessao:crypto.randomUUID(),
-    categoria:i===0?'mensagem':'tarefaFim', evento:String(i+30), instante:'2026-12-01T13:15:00Z'
+    categoria:['mensagem', 'tarefaFim', 'pontoRetorno'][i], evento:String(i+30), instante:'2026-12-01T13:15:00Z',
+    conteudo:[null, {nome:'Ana', tarefa:'Organizar o salão', horario:'10:15'}, {nome:'Rui', horario:'10:15'}][i]
 }));
 
 const fetchOriginal = globalThis.fetch;
@@ -64,7 +65,13 @@ try {
     assert.equal(envios[0].data.sessao,lote[0].sessao);
     assert.equal(envios[0].data.categoria,'mensagem');
     assert.match(envios[0].data.detalhe,/Abra o Suíri/);
-    console.log('Push HTTP v1: autenticação, envio sem conteúdo privado, tokens expirados e reenvio passaram.');
+    const tarefa = envios.find(e => e.data.categoria === 'tarefaFim');
+    assert.equal(tarefa.data.titulo,'Ana finalizou uma tarefa');
+    assert.equal(tarefa.data.detalhe,'Organizar o salão\nÀs 10:15');
+    const pausa = envios.find(e => e.data.categoria === 'pontoRetorno');
+    assert.equal(pausa.data.titulo,'Rui retornou da pausa');
+    assert.equal(pausa.data.detalhe,'Às 10:15');
+    console.log('Push HTTP v1: sessão, resumo de mensagens, conteúdo operacional, tokens expirados e reenvio passaram.');
 } finally {
     globalThis.fetch = fetchOriginal;
     delete globalThis.Deno;

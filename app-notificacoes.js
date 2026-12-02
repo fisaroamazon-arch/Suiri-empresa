@@ -11,6 +11,8 @@
         tarefaFim: 'Tarefas concluídas',
         pontoEntrada: 'Entrada de funcionários',
         pontoSaida: 'Saída de funcionários',
+        pontoPausa: 'Pausas do expediente',
+        pontoRetorno: 'Retornos da pausa do expediente',
         consumo: 'Compras e consumos de funcionários',
         revisao: 'Solicitações e decisões de consumo',
         pedido: 'Pedidos de reposição',
@@ -62,7 +64,7 @@
     let foco;
     let erroConsulta = false;
     let registroPush;
-    let pushAtivo = false;
+    let pushAtivo = new Set();
     let filaPush = Promise.resolve();
 
     function categoriasPush() {
@@ -79,25 +81,32 @@
             const registro = await window.suiriAndroid.registrarPush(identidade);
             if (versao !== geracao) return;
             if (!registro?.token || !registro.sessao || !registro.instalacao) {
-                pushAtivo = false;
+                pushAtivo.clear();
                 if (el('alertas-permissao').textContent === 'Avisos em segundo plano ativos neste aparelho.') {
                     el('alertas-permissao').textContent = '';
                 }
                 return;
             }
             registroPush = registro;
-            const tipos = categoriasPush();
-            window.suiriAndroid.categoriasPush(registro.sessao, tipos);
-            const {data, error} = await cliente.rpc('suiri_push_registrar_v1', {
-                p_instalacao: registro.instalacao, p_sessao: registro.sessao, p_token: registro.token, p_categorias: tipos
+            let tipos = categoriasPush();
+            const registrar = lista => cliente.rpc('suiri_push_registrar_v1', {
+                p_instalacao: registro.instalacao, p_sessao: registro.sessao, p_token: registro.token, p_categorias: lista
             });
+            let {data, error} = await registrar(tipos);
+            if (versao !== geracao) return;
+            // A atualização do app e a migração de notificações podem chegar em momentos diferentes.
+            if (error?.code === '22023' && tipos.some(tipo => tipo === 'pontoPausa' || tipo === 'pontoRetorno')) {
+                tipos = tipos.filter(tipo => tipo !== 'pontoPausa' && tipo !== 'pontoRetorno');
+                ({data, error} = await registrar(tipos));
+            }
             if (versao === geracao) {
-                pushAtivo = !error && data === true;
-                el('alertas-permissao').textContent = pushAtivo
+                window.suiriAndroid.categoriasPush(registro.sessao, tipos);
+                pushAtivo = new Set(!error && data === true ? tipos : []);
+                el('alertas-permissao').textContent = pushAtivo.size
                     ? 'Avisos em segundo plano ativos neste aparelho.' : 'Avisos disponíveis enquanto o aplicativo está em uso.';
             }
         }).catch(() => {
-            if (versao === geracao) pushAtivo = false;
+            if (versao === geracao) pushAtivo.clear();
         });
     }
 
@@ -258,23 +267,41 @@
         fonte('inicio', recentes(tabela('tarefas', 'id,titulo,hora_inicio,destinado_a,setor_destinado,criado_por,assumido_por,ajudantes'), 'hora_inicio'), tarefas => {
             for (const tarefa of (tarefas || []).filter(tarefasVisiveis)) {
                 adicionar('inicio', 'tarefaInicio', tarefa.id + ':' + tarefa.hora_inicio, tarefa.hora_inicio,
-                    'Tarefa iniciada', detalhes(tarefa.titulo, tarefa.assumido_por && `Por ${pessoa(tarefa.assumido_por)}`), ir('operacao', 'secao-tarefas'));
+                    `${pessoa(tarefa.assumido_por)} iniciou uma tarefa`, tarefa.titulo, ir('operacao', 'secao-tarefas'));
             }
         });
         fonte('fim', recentes(tabela('suiri_historico_tarefas', 'id,concluida_em,registro'), 'concluida_em'), tarefas => {
             for (const linha of tarefas || []) {
                 if (!linha.registro || !tarefasVisiveis(linha.registro)) continue;
                 adicionar('fim', 'tarefaFim', linha.id, linha.concluida_em,
-                    'Tarefa concluída', detalhes(linha.registro.titulo, linha.registro.assumido_por && `Por ${pessoa(linha.registro.assumido_por)}`),
+                    `${pessoa(linha.registro.suiri_finalizado_por || linha.registro.assumido_por)} finalizou uma tarefa`, linha.registro.titulo,
                     ir('operacao', 'secao-tarefas'));
             }
         });
-        fonte('ponto', recentes(tabela('livro_ponto', 'id,perfil_id,horario_entrada,horario_saida,data_registro'), 'data_registro', desde.slice(0, 10)), pontos => {
+        const camposPonto = 'id,perfil_id,horario_entrada,horario_saida,data_registro,status_turno';
+        const pontosRecentes = campos => recentes(tabela('livro_ponto', campos), 'data_registro', desde.slice(0, 10));
+        const consultarPontos = async () => {
+            const resultado = await pontosRecentes(camposPonto + ',suiri_descansos');
+            return resultado.error?.code === '42703' ? pontosRecentes(camposPonto) : resultado;
+        };
+        fonte('ponto', consultarPontos(), pontos => {
             for (const linha of pontos || []) {
-                for (const [campo, tipo, titulo] of [['horario_entrada', 'pontoEntrada', 'Entrada registrada'], ['horario_saida', 'pontoSaida', 'Saída registrada']]) {
-                    const instante = linha[campo];
-                    if (instante) adicionar('ponto', tipo, linha.id + ':' + instante, instante,
-                        titulo, pessoa(linha.perfil_id), ir('operacao', 'status-ponto'));
+                const autor = pessoa(linha.perfil_id);
+                const destino = linha.perfil_id !== uid && permissao('inspecao') ? ir('painel') : ir('operacao', 'status-ponto');
+                const registrar = (tipo, instante, acao, detalhe) => {
+                    if (instante) adicionar('ponto', tipo, linha.id + ':' + instante, instante, `${autor} ${acao}`, detalhe, destino);
+                };
+                registrar('pontoEntrada', linha.horario_entrada, 'iniciou o expediente', 'Entrada registrada');
+                registrar('pontoSaida', linha.horario_saida, 'finalizou o expediente', 'Saída registrada');
+                const descansos = Array.isArray(linha.suiri_descansos) ? linha.suiri_descansos : [];
+                for (const [indice, descanso] of descansos.entries()) {
+                    registrar('pontoPausa', descanso.inicio, 'pausou o expediente', 'Pausa do expediente');
+                    const encerradaAutomaticamente = linha.horario_saida
+                        ? Date.parse(descanso.fim) >= Date.parse(linha.horario_saida)
+                        : indice === descansos.length - 1 && linha.status_turno !== 'presente';
+                    if (!encerradaAutomaticamente) {
+                        registrar('pontoRetorno', descanso.fim, 'retornou da pausa', 'Pausa do expediente');
+                    }
                 }
             }
         });
@@ -338,8 +365,8 @@
         salvarEstado();
         renderizar();
         if (!novas.length) return;
-        if (!pushAtivo && window.suiriAndroid?.notificarDetalhes) {
-            const mensagens = novas.filter(item => preferencia(item.tipo).bandeja)
+        if (window.suiriAndroid?.notificarDetalhes) {
+            const mensagens = novas.filter(item => !pushAtivo.has(item.tipo) && preferencia(item.tipo).bandeja)
                 .map(({id, titulo, detalhe, tipo, data}) => ({
                     id, titulo, detalhe: detalhe || titulo, categoria: categorias[tipo], instante: instanteDeAviso(data)
                 }));
@@ -379,7 +406,7 @@
             window.suiriAndroid?.limparNotificacoes?.().catch(() => {});
         }
         registroPush = null;
-        pushAtivo = false;
+        pushAtivo.clear();
         identidade = null;
         consulta = null;
         estado = null;
