@@ -669,7 +669,7 @@ window.verificarPontoParaOperar = function() {
         window.mostrarToast('Finalize o momento de descanso antes de trabalhar nas tarefas.', 'erro');
         return false;
     }
-    if (perfilAtual?.is_admin) return true;
+    if (perfilAtual?.is_admin || perfilAtual?.suiri_livre_ponto === false) return true;
 
     if (!registroPontoAtual || registroPontoAtual.horario_saida || (registroPontoAtual.status_turno !== 'presente' && registroPontoAtual.status_turno !== 'diaria_aprovada')) {
         window.mostrarToast("Você precisa registrar o ponto de entrada antes de iniciar ou ajudar em tarefas.", "erro");
