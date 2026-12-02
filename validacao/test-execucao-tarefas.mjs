@@ -13,6 +13,7 @@ for (const tipo of ['uuid', 'bigint']) {
         await db.exec(sql('07_REINICIO_PROGRAMADO').replace('create extension if not exists pg_cron;', ''));
         await db.exec(migracao);
         await db.exec(migracao);
+        await db.exec(sql('27_AGENDA_DE_ROTINAS'));
         const [admin, colaborador, ajudante, externo] = Array.from({length: 4}, () => crypto.randomUUID());
         for (const [index, id] of [admin, colaborador, ajudante, externo].entries()) {
             await db.query('insert into auth.users(id) values ($1)', [id]);
@@ -33,12 +34,12 @@ for (const tipo of ['uuid', 'bigint']) {
         const acao = (usuario, evento, item = null) => como(db, usuario,
             'select suiri_acao_tarefa_v1($1,$2,$3)', [tarefa, evento, item]);
         const obter = async () => (await db.query('select * from tarefas where id = $1', [tarefa])).rows[0];
-        const editar = usuario => como(db, usuario, 'select suiri_editar_tarefa_v1($1,$2)', [tarefa, JSON.stringify({
+        const editar = (usuario, dados = {}) => como(db, usuario, 'select suiri_editar_tarefa_v1($1,$2)', [tarefa, JSON.stringify({
             titulo: 'Rotina editada', categoria: 'bonus', prioridade: '2', setor_destinado: 'todos',
             destinado_a: colaborador, instrucao: 'Instrução editada', recorrente: true,
             suiri_inicio_previsto: '08:30', horario_limite_alerta: '11:30', horario_reinicio: '06:30',
             suiri_checklist_obrigatorio: true,
-            subitens: [{id: 'a', texto: 'Limpar mesas'}, {id: 'b', texto: 'Conferir', opcional: true}]
+            subitens: [{id: 'a', texto: 'Limpar mesas'}, {id: 'b', texto: 'Conferir', opcional: true}], ...dados
         })]);
 
         await iniciar(tarefa, colaborador);
@@ -47,6 +48,8 @@ for (const tipo of ['uuid', 'bigint']) {
         await assert.rejects(acao(ajudante, 'iniciar_item', 'a'), {code: '42501'});
         await assert.rejects(editar(colaborador), {code: '42501'});
         await assert.rejects(editar(externo), {code: '42501'});
+        await assert.rejects(editar(admin, {suiri_intervalo_reinicio_dias:8}), {code:'23514'});
+        await editar(admin, {suiri_intervalo_reinicio_dias:3});
         await como(db, ajudante, 'update tarefas set ajudantes = array[$2::uuid] where id = $1', [tarefa, ajudante]);
 
         await acao(ajudante, 'iniciar_item', 'a');
@@ -61,6 +64,7 @@ for (const tipo of ['uuid', 'bigint']) {
         await iniciar(outra, colaborador);
         await editar(admin);
         assert.equal((await obter()).subitens[0].iniciado_em, inicio);
+        assert.equal((await obter()).suiri_intervalo_reinicio_dias, 3);
         // Avança o relógio da pausa no banco de teste sem aguardar um intervalo real.
         await db.exec(`begin; set local suiri.interno = 'sim';
             update tarefas set suiri_pausa_inicio = suiri_pausa_inicio - interval '10 seconds'
@@ -82,6 +86,9 @@ for (const tipo of ['uuid', 'bigint']) {
         await concluir(tarefa, colaborador);
         await db.query(`select suiri_private.reiniciar_rotinas(null,
             (date_trunc('day', now() at time zone 'America/Sao_Paulo') + interval '2 days 12 hours') at time zone 'America/Sao_Paulo')`);
+        assert.equal((await obter()).status, 'concluida');
+        await db.query(`select suiri_private.reiniciar_rotinas(null,
+            (date_trunc('day', now() at time zone 'America/Sao_Paulo') + interval '3 days 12 hours') at time zone 'America/Sao_Paulo')`);
         const reaberta = await obter();
         assert.equal(reaberta.status, 'pendente');
         assert.equal(Number(reaberta.suiri_pausa_total_ms), 0);

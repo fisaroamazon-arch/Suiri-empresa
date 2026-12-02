@@ -523,6 +523,7 @@ function mostrarFormularioTarefa(tarefa, aberto) {
         'select-funcionario': tarefa?.destinado_a || '',
         'input-inicio-previsto': tarefa?.suiri_inicio_previsto?.slice(0, 5) || '',
         'input-horario-limite-alerta': tarefa?.horario_limite_alerta?.slice(0, 5) || '',
+        'select-intervalo-reinicio': tarefa?.suiri_intervalo_reinicio_dias ?? 1,
         'input-hora-reinicio': tarefa?.horario_reinicio?.slice(0, 5) || '01:00'
     };
     for (const [id, valor] of Object.entries(campos)) {
@@ -640,8 +641,20 @@ window.criarTarefa = async function() {
     };
 
     const id = form.dataset.tarefaId;
+    const antiga = id && cacheTarefas.find(tarefa => String(tarefa.id) === id);
+    const intervalo = Number(valor('select-intervalo-reinicio'));
+    if (!Number.isInteger(intervalo) || intervalo < 1 || intervalo > 7) {
+        return window.mostrarToast('Escolha um intervalo de 1 a 7 dias.', 'erro');
+    }
     salvar.disabled = true;
     try {
+        if (antiga && intervalo > 1 && !Object.hasOwn(antiga, 'suiri_intervalo_reinicio_dias')) {
+            const {error} = await cliente.from('tarefas').select('suiri_intervalo_reinicio_dias').limit(1);
+            if (error) return window.mostrarToast('Atualize o banco para salvar um intervalo superior a um dia.', 'erro');
+        }
+        if (intervalo > 1 || antiga && Object.hasOwn(antiga, 'suiri_intervalo_reinicio_dias')) {
+            dados.suiri_intervalo_reinicio_dias = intervalo;
+        }
         let res;
         if (id) {
             res = await cliente.rpc('suiri_editar_tarefa_v1', {p_tarefa: id, p_dados: dados});
@@ -1369,6 +1382,53 @@ function instrucaoDaMissao(tarefa) {
         ? `<p class="missao-instrucao">${esc(instrucao)}</p>` : '';
 }
 
+const relogioOperacao = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+});
+
+function somarDiasDeRotina(data, dias) {
+    const dia = new Date(data + 'T00:00:00Z');
+    dia.setUTCDate(dia.getUTCDate() + dias);
+    return dia.toISOString().slice(0, 10);
+}
+
+function configurarPrazoMissao(card, tarefa, pausada) {
+    const inicio = Date.parse(tarefa.suiri_pontos_inicio || tarefa.hora_inicio);
+    if (tarefa.status !== 'em_andamento' || !Number.isFinite(inicio)) return false;
+    card.dataset.inicioPrazoMissao = String(inicio);
+    const limite = tarefa.horario_limite_alerta?.slice(0, 5);
+    if (limite) {
+        const [data, hora] = relogioOperacao.format(inicio).split(' ');
+        const previsto = tarefa.suiri_inicio_previsto?.slice(0, 5);
+        const diaLimite = previsto && limite < previsto && hora.slice(0, 5) >= previsto
+            ? somarDiasDeRotina(data, 1) : data;
+        card.dataset.limiteMissao = diaLimite + ' ' + limite + ':00';
+    }
+    const estimativa = Date.parse(tarefa.suiri_prazo_execucao);
+    if (!pausada && Number.isFinite(estimativa)) {
+        card.dataset.prazoExecucao = String(estimativa + (Number(tarefa.suiri_pausa_total_ms) || 0));
+    }
+    return !!(card.dataset.limiteMissao || card.dataset.prazoExecucao);
+}
+
+function atualizarAlertaMissao(card, agora, horarioOperacao) {
+    const aviso = card.querySelector('.suiri-prazo-aviso');
+    if (!aviso) return;
+    const iniciou = agora >= Number(card.dataset.inicioPrazoMissao);
+    const limite = card.dataset.limiteMissao;
+    const passouLimite = iniciou && !!limite && horarioOperacao >= limite;
+    const minutos = Math.floor((agora - Number(card.dataset.prazoExecucao)) / 60000);
+    const atrasada = passouLimite || iniciou && minutos >= 0;
+    card.classList.toggle('tarefa-atrasada-alerta', atrasada);
+    aviso.hidden = !atrasada;
+    card.querySelector('.btn-whats')?.classList.toggle('oculto', !passouLimite);
+    if (atrasada) {
+        const texto = passouLimite ? `Atrasada · limite às ${limite.slice(11, 16)}` : `Atrasada há ${minutos} min`;
+        if (aviso.textContent !== texto) aviso.textContent = texto;
+    }
+}
+
 window.desenharTarefas = function(tarefas) {
     const setorUsuario = perfilAtual?.setor || 'frente';
     const temPermissaoGerencial = perfilAtual?.is_admin || perfilAtual?.is_socio || perfilAtual?.is_gerente;
@@ -1377,7 +1437,8 @@ window.desenharTarefas = function(tarefas) {
     document.getElementById('btn-toggle-form-tarefa')?.classList.toggle('oculto', !podeGerirTarefas);
     if (!podeGerirTarefas) editor?.classList.add('oculto');
     document.querySelectorAll('#lista-tarefas .missao-reordenar').forEach(btn => btn.classList.toggle('oculto', !podeGerirTarefas));
-    const horaAgoraStr = new Date().toTimeString().slice(0, 5);
+    const agora = Date.now();
+    const horarioOperacao = relogioOperacao.format(agora);
 
     const tarefasFiltradas = temPermissaoGerencial ? tarefas : tarefas.filter(t => {
         return (!t.destinado_a && (!t.setor_destinado || t.setor_destinado === 'todos')) || 
@@ -1414,11 +1475,7 @@ window.desenharTarefas = function(tarefas) {
         
         const limite = tarefa.horario_limite_alerta?.slice(0, 5);
         const pausada = tarefa.status === 'em_andamento' && !!tarefa.suiri_pausa_inicio;
-        const prazoBase = tarefa.status === 'em_andamento' && !pausada ? Date.parse(tarefa.suiri_prazo_execucao) : NaN;
-        const prazoExecucao = prazoBase + (Number(tarefa.suiri_pausa_total_ms) || 0);
-        const limiteUltrapassado = ['pendente', 'em_andamento'].includes(tarefa.status) && limite && horaAgoraStr >= limite;
-        const estaAtrasada = !!limiteUltrapassado || (Number.isFinite(prazoExecucao) && Date.now() >= prazoExecucao);
-        if (Number.isFinite(prazoExecucao) && !limiteUltrapassado) card.dataset.prazoExecucao = String(prazoExecucao);
+        const temPrazo = configurarPrazoMissao(card, tarefa, pausada);
 
         const concluida = tarefa.status === 'concluida';
         const aguardaAprovacao = tarefa.status === 'aguardando_aprovacao';
@@ -1455,17 +1512,19 @@ window.desenharTarefas = function(tarefas) {
             acoes = `<button type="button" class="btn-acao btn-iniciar" onclick="window.iniciarTarefa(${tarefaJS}, this)">Pegar</button>`;
         }
 
-        let avisoPrazo = '';
-        if (limiteUltrapassado) {
-            avisoPrazo = `<span class="suiri-prazo-aviso">Atrasada · limite às ${esc(limite)}</span>`;
-        } else if (Number.isFinite(prazoExecucao)) {
-            const minutos = Math.max(0, Math.floor((Date.now() - prazoExecucao) / 60000));
-            avisoPrazo = `<span class="suiri-prazo-aviso" ${estaAtrasada ? '' : 'hidden'}>Atrasada há ${minutos} min</span>`;
-        }
-
         const previsaoSalva = emAndamento && Number(tarefa.suiri_tempo_previsto_min);
         const detalhesExecucao = [];
-        if (tarefa.recorrente) detalhesExecucao.push(`Reinício às ${esc(recorrencia)}`);
+        let proximaReabertura = '';
+        if (tarefa.recorrente) {
+            const intervalo = tarefa.suiri_intervalo_reinicio_dias ?? 1;
+            detalhesExecucao.push(intervalo === 1 ? `Reabre no dia seguinte às ${esc(recorrencia)}`
+                : `Reabre ${esc(intervalo)} dias após a conclusão, às ${esc(recorrencia)}`);
+            const fim = Date.parse(tarefa.hora_fim);
+            if (concluida && Number.isFinite(fim)) {
+                const data = somarDiasDeRotina(relogioOperacao.format(fim).slice(0, 10), intervalo);
+                proximaReabertura = `Próxima reabertura · ${data.split('-').reverse().join('/')} às ${esc(recorrencia)}`;
+            }
+        }
         if (prio === '2' && emAberto) detalhesExecucao.push('Prioridade moderada');
         if (tarefa.autonoma) detalhesExecucao.push('Tarefa autônoma');
         if (emAberto) {
@@ -1494,7 +1553,7 @@ window.desenharTarefas = function(tarefas) {
         if (concluida && responsavelNome) meta.push(`Por ${esc(responsavelNome)}`);
         if (destinatario) meta.push(`Para ${esc(destinatario)}`);
         if (emAberto && tarefa.suiri_inicio_previsto) meta.push(`Início previsto às ${esc(tarefa.suiri_inicio_previsto.slice(0, 5))}`);
-        if (emAberto && limite && !limiteUltrapassado) meta.push(`Limite às ${esc(limite)}`);
+        if (emAberto && limite) meta.push(`Limite às ${esc(limite)}`);
         if (emAberto && prio === '1') meta.push('<strong class="missao-urgente">Urgente</strong>');
         const metaHTML = meta.filter(Boolean).join(' · ');
         const realizacaoHTML = ultima
@@ -1502,12 +1561,12 @@ window.desenharTarefas = function(tarefas) {
             : `<span class="missao-ultima-realizacao">${historicoCompleto && !concluida ? 'Ainda não realizada' : 'Última realização indisponível'}</span>`;
 
         let btnCobrarWhatsHTML = '';
-        if (estaAtrasada && tarefa.horario_limite_alerta && temPermissaoGerencial) {
+        if (card.dataset.limiteMissao && temPermissaoGerencial) {
             const idAlvo = tarefa.assumido_por || tarefa.destinado_a;
             const colabAlvo = idAlvo ? mapaPerfis[idAlvo] : null;
             if (colabAlvo && colabAlvo.telefone_whatsapp) {
                 btnCobrarWhatsHTML = `
-                    <button class="btn-whats" style="padding:4px 8px; font-size:10px; margin-top:4px;" onclick="window.cobrarTarefaWhatsApp(${window.atributoJS(colabAlvo.telefone_whatsapp)}, ${window.atributoJS(colabAlvo.nome)}, ${window.atributoJS(tarefa.titulo)}, ${window.atributoJS(tarefa.horario_limite_alerta)})">
+                    <button class="btn-whats oculto" style="padding:4px 8px; font-size:10px; margin-top:4px;" onclick="window.cobrarTarefaWhatsApp(${window.atributoJS(colabAlvo.telefone_whatsapp)}, ${window.atributoJS(colabAlvo.nome)}, ${window.atributoJS(tarefa.titulo)}, ${window.atributoJS(limite)})">
                         📲 Cobrar no Whats
                     </button>
                 `;
@@ -1532,7 +1591,7 @@ window.desenharTarefas = function(tarefas) {
             </div>`;
         }
 
-        card.className = `cartao-lista missao-tarefa${concluida ? ' missao-tarefa-concluida' : ''}${estaAtrasada ? ' tarefa-atrasada-alerta' : ''}`;
+        card.className = `cartao-lista missao-tarefa${concluida ? ' missao-tarefa-concluida' : ''}`;
         card.innerHTML = `
             <div class="missao-tarefa-cabecalho">
                 <div class="missao-tarefa-resumo">
@@ -1540,10 +1599,11 @@ window.desenharTarefas = function(tarefas) {
                         ? `<button type="button" class="suiri-missao-titulo-abrir" onclick="window.abrirChecklistMissao(${tarefaJS})">${esc(tarefa.titulo)}</button>`
                 : `${concluida ? '<span class="missao-concluida-marca" aria-hidden="true">✓</span>' : ''}${esc(tarefa.titulo)}`}</h5>
                     ${realizacaoHTML}
+                    ${proximaReabertura ? `<p class="missao-metadados">${proximaReabertura}</p>` : ''}
                     ${metaHTML ? `<p class="missao-metadados">${metaHTML}</p>` : ''}
                     ${textoStatus ? `<p class="missao-status">${textoStatus}</p>` : ''}
                     ${emAndamento ? `<span class="missao-tempo-ativo" data-tarefa="${esc(tarefa.id)}">Tempo ativo · ${duracaoTarefaSuiri(window.tempoAtivoTarefa(tarefa)) || 'sem registro'}</span>` : ''}
-                    ${avisoPrazo}
+                    ${temPrazo ? '<span class="suiri-prazo-aviso" hidden></span>' : ''}
                 </div>
                 ${controlesAdminHTML}
             </div>
@@ -1558,6 +1618,7 @@ window.desenharTarefas = function(tarefas) {
                 <button type="button" class="missao-historico-link" onclick="window.abrirHistoricoMissao(${tarefaJS})">Ver histórico</button>
             </details>
         `;
+        if (temPrazo) atualizarAlertaMissao(card, agora, horarioOperacao);
 
         if (concluida) {
             totalConcluidasGeral++;
@@ -1612,14 +1673,10 @@ function atualizarPrazoVisivelSuiri() {
         const texto = textoUltimaRealizacao(hora.dateTime, agora);
         if (hora.textContent !== texto) hora.textContent = texto;
     }
-    for (const card of document.querySelectorAll('[data-prazo-execucao]')) {
-        const restante = agora - Number(card.dataset.prazoExecucao);
-        const aviso = card.querySelector('.suiri-prazo-aviso');
-        if (!aviso || restante < 0) continue;
-        card.classList.add('tarefa-atrasada-alerta');
-        aviso.hidden = false;
-        const texto = `Atrasada há ${Math.floor(restante / 60000)} min`;
-        if (aviso.textContent !== texto) aviso.textContent = texto;
+    const tarefasComPrazo = document.querySelectorAll('[data-limite-missao], [data-prazo-execucao]');
+    if (tarefasComPrazo.length) {
+        const horarioOperacao = relogioOperacao.format(agora);
+        for (const card of tarefasComPrazo) atualizarAlertaMissao(card, agora, horarioOperacao);
     }
 }
 window.setInterval(atualizarPrazoVisivelSuiri, 15000);

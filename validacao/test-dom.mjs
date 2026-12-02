@@ -201,12 +201,46 @@ await db.query('delete from tarefas where id=any($1::uuid[])', [missaoDados.map(
 await win.carregarTarefas();
 console.log('Missão: última realização antiga, tarefa reaberta, aprovação pendente, isolamento e histórico paginado: PASS');
 
-await db.exec(fs.readFileSync('banco/06_PONTUACAO_TAREFAS.sql', 'utf8'));
-await db.exec(fs.readFileSync('banco/15_EXECUCAO_E_EDICAO_DE_TAREFAS.sql', 'utf8'));
+const dataReal = win.Date.now;
+try {
+    let agoraPrazo = Date.parse('2026-02-02T04:15:00Z');
+    win.Date.now = () => agoraPrazo;
+    const basePrazo = {categoria:'abertura', titulo:'Prazo QA', subitens:[]};
+    const pendentePrazo = {...basePrazo, id:'prazo-pendente', status:'pendente', horario_limite_alerta:'00:05'};
+    const noturnaPrazo = {...basePrazo, id:'prazo-noturno', status:'em_andamento', hora_inicio:'2026-02-02T02:30:00Z',
+        suiri_inicio_previsto:'23:00', horario_limite_alerta:'01:30'};
+    const pausadaPrazo = {...basePrazo, id:'prazo-pausa', status:'em_andamento', hora_inicio:'2026-02-02T02:30:00Z',
+        suiri_pausa_inicio:'2026-02-02T03:00:00Z', suiri_prazo_execucao:'2026-02-02T03:15:00Z'};
+    const concluidaAgenda = {...basePrazo, id:'agenda-concluida', status:'concluida', hora_fim:'2026-02-01T02:45:00Z',
+        recorrente:true, suiri_intervalo_reinicio_dias:3, horario_reinicio:'07:15'};
+    win.desenharTarefas([pendentePrazo, noturnaPrazo, pausadaPrazo, concluidaAgenda]);
+    assert.equal(cardMissao(pendentePrazo).querySelector('.suiri-prazo-aviso'), null);
+    assert.equal(cardMissao(noturnaPrazo).querySelector('.suiri-prazo-aviso').hidden, true);
+    assert.equal(cardMissao(pausadaPrazo).querySelector('.suiri-prazo-aviso'), null);
+    assert.match(cardMissao(concluidaAgenda).textContent, /Próxima reabertura · 03\/02\/2026 às 07:15/);
+    agoraPrazo = Date.parse('2026-02-02T04:30:00Z');
+    win.atualizarPrazoVisivelSuiri();
+    assert.equal(cardMissao(pendentePrazo).classList.contains('tarefa-atrasada-alerta'), false);
+    assert.equal(cardMissao(noturnaPrazo).classList.contains('tarefa-atrasada-alerta'), true);
+    assert.match(cardMissao(noturnaPrazo).querySelector('.suiri-prazo-aviso').textContent, /limite às 01:30/);
+} finally {
+    win.Date.now = dataReal;
+    await win.carregarTarefas();
+}
+console.log('Missão: alerta após início, prazo à meia-noite, pausa e próxima reabertura passaram.');
+
+const prepararRotinas = fila.then(async () => {
+    for (const arquivo of ['06_PONTUACAO_TAREFAS', '15_EXECUCAO_E_EDICAO_DE_TAREFAS', '27_AGENDA_DE_ROTINAS']) {
+        await db.exec(fs.readFileSync(`banco/${arquivo}.sql`, 'utf8'));
+    }
+});
+fila = prepararRotinas.then(() => {}, () => {});
+await prepararRotinas;
 win.toggleFormDelegar();
 input('input-tarefa', 'Rotina QA do Ao vivo');
 input('input-inicio-previsto', '08:20');
 input('input-horario-limite-alerta', '10:30');
+input('select-intervalo-reinicio', '3');
 win.adicionarCampoSubitem();
 const campoMissao = sel('#form-nova-tarefa .input-subitem-dinamico');
 campoMissao.value = 'Conferir materiais';
@@ -214,9 +248,11 @@ sel('#form-nova-tarefa .subitem-opcional').checked = true;
 await win.criarTarefa();
 const {rows: [rotinaAoVivo]} = await db.query("select * from tarefas where titulo='Rotina QA do Ao vivo'");
 assert.equal(rotinaAoVivo.suiri_inicio_previsto, '08:20:00');
+assert.equal(rotinaAoVivo.suiri_intervalo_reinicio_dias, 3);
 assert.equal(rotinaAoVivo.subitens[0].opcional, true);
 win.editarTarefaCompleta(rotinaAoVivo.id);
 assert.equal(el('input-inicio-previsto').value, '08:20');
+assert.equal(el('select-intervalo-reinicio').value, '3');
 el('check-tarefa-itens-obrigatorios').checked = false;
 input('input-instrucao', 'Orientação da operação');
 win.adicionarCampoSubitem();

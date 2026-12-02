@@ -1002,15 +1002,27 @@
                         <option value="">Qualquer Pessoa</option>
                     </select>
 
-                    <!-- RECORRÊNCIA DIÁRIA -->
+                    <!-- RECORRÊNCIA -->
                     <div style="background: var(--input-bg); padding: 10px; border-radius: 8px; border: var(--vidro-borda); margin-bottom: 10px;">
                         <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; cursor: pointer; color: var(--cor-texto);">
                             <input type="checkbox" id="check-tarefa-recorrente" onchange="document.getElementById('box-horario-reinicio').classList.toggle('oculto', !this.checked)" checked style="width: 16px; height: 16px; accent-color: var(--cor-primaria);">
-                            <span>🔁 Tarefa Recorrente Diária</span>
+                            <span>Tarefa recorrente</span>
                         </label>
-                        <div id="box-horario-reinicio" style="margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-                            <span style="font-size: 11px; color: var(--texto-suave);">Horário de reinício diário:</span>
-                            <input type="time" id="input-hora-reinicio" value="01:00" style="width: 110px; padding: 4px 8px; font-size: 12px;">
+                        <div id="box-horario-reinicio" class="missao-horarios" style="margin-top: 8px;">
+                            <label for="select-intervalo-reinicio">Reabrir após a conclusão
+                                <select id="select-intervalo-reinicio">
+                                    <option value="1">No dia seguinte</option>
+                                    <option value="2">Em 2 dias</option>
+                                    <option value="3">Em 3 dias</option>
+                                    <option value="4">Em 4 dias</option>
+                                    <option value="5">Em 5 dias</option>
+                                    <option value="6">Em 6 dias</option>
+                                    <option value="7">Em 7 dias</option>
+                                </select>
+                            </label>
+                            <label for="input-hora-reinicio">Horário de reabertura
+                                <input type="time" id="input-hora-reinicio" value="01:00">
+                            </label>
                         </div>
                     </div>
 

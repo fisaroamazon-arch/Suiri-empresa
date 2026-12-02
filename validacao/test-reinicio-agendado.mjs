@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 
 const sql = await readFile(new URL('../banco/07_REINICIO_PROGRAMADO.sql', import.meta.url), 'utf8');
+const agenda = await readFile(new URL('../banco/27_AGENDA_DE_ROTINAS.sql', import.meta.url), 'utf8');
 const instante = '2024-01-02T04:00:00Z';
 
 for (const [tipoHora, tipoAjudantes] of [['time', 'jsonb'], ['text', 'uuid[]']]) {
@@ -55,8 +56,29 @@ for (const [tipoHora, tipoAjudantes] of [['time', 'jsonb'], ['text', 'uuid[]']])
         const {rows: [agendado]} = await banco.query(
             'select suiri_private.reiniciar_rotinas(null, $1) as total', [instante]);
         assert.equal(agendado.total, 1);
+        await banco.exec(agenda);
+        await banco.exec(agenda);
+        const reabrir = async (empresa, quando) => (await banco.query(
+            'select suiri_private.reiniciar_rotinas($1,$2) as total', [empresa, quando])).rows[0].total;
+        await banco.exec(`
+            insert into tarefas (id, empresa_id, status, recorrente, horario_reinicio, hora_fim, suiri_intervalo_reinicio_dias)
+            values (4,'a','concluida',true,'01:30','2024-01-01T14:00Z',7),
+                   (5,'b','concluida',true,'01:00','2024-01-01T14:00Z',2),
+                   (6,'a','concluida',true,'01:00','2024-01-02T02:50Z',2),
+                   (7,'a','concluida',false,'01:00','2024-01-01T14:00Z',1);
+        `);
+        assert.equal(await reabrir('a', '2024-01-03T03:00:00Z'), 1, 'reabertura após uma falha no dia anterior');
+        assert.equal(await reabrir('a', '2024-01-03T03:59:59Z'), 0, 'ainda antes da segunda data local');
+        assert.equal(await reabrir('a', '2024-01-03T04:00:00Z'), 1);
+        assert.equal(await reabrir('a', '2024-01-08T04:29:59Z'), 0);
+        assert.equal(await reabrir('a', '2024-01-08T04:30:00Z'), 1);
+        assert.equal(await reabrir('a', '2024-01-08T04:30:00Z'), 0, 'repetição do job');
+        assert.equal(await reabrir(null, '2024-01-08T04:30:00Z'), 1, 'a empresa B só reabre no job global');
+        assert.equal((await banco.query('select status from tarefas where id=7')).rows[0].status, 'concluida');
+        for (const dias of [0,8]) await assert.rejects(() => banco.query(
+            'update tarefas set suiri_intervalo_reinicio_dias=$1 where id=7', [dias]), {code:'23514'});
     } finally {
         await banco.close();
     }
 }
-console.log('Reinício programado: horário exato, separação por empresa e compatibilidade de tipos: PASS');
+console.log('Reinício programado: 1 a 7 dias, fuso, recuperação de execução perdida, empresa e compatibilidade: PASS');
