@@ -60,8 +60,146 @@
     const dadosColab = editorEquipe.querySelector('#suiri-config-dados-colaborador');
     const editorNome = el('bloco-modificar-nome-inspecao');
     const editorContrato = el('bloco-contrato-salario-inspecao');
-    dadosColab.append(el('suiri-cargos-editor'), editorNome, editorContrato);
-    const equipe = agrupar('equipe', 'Equipe, cargos e permissões', [editorEquipe]);
+    const controlePonto = document.createElement('label');
+    controlePonto.className = 'suiri-ajuste';
+    controlePonto.setAttribute('data-suiri-admin', '');
+    controlePonto.innerHTML = `<div><strong>Livre ponto</strong><p>Ao desativar, este perfil fica dispensado de registrar entrada e saída.</p></div>
+        <input type="checkbox" id="suiri-config-livre-ponto">`;
+    const pontoConfig = controlePonto.querySelector('input');
+    const pontoRelatorio = el('inspecao-controle-livre-ponto');
+    dadosColab.append(controlePonto, el('suiri-cargos-editor'), editorNome, editorContrato);
+
+    const padraoCargos = {administrador: 'Administrador', socio: 'Sócio', gerente: 'Gerente', funcionario: 'Funcionário'};
+    let cargosEmpresa;
+    let cargos = new Map();
+    const editorCatalogo = document.createElement('details');
+    editorCatalogo.className = 'funcionario-secao';
+    editorCatalogo.setAttribute('data-suiri-admin', '');
+    editorCatalogo.innerHTML = `<summary>Gerenciar nomes dos cargos</summary>
+        <form class="suiri-form">
+            <label>Cargo<select aria-label="Cargo para editar"></select></label>
+            <label>Nome do cargo<input type="text" maxlength="60" required></label>
+            <button type="submit" class="btn-secundario">Salvar cargo</button>
+            <p role="status"></p>
+        </form>`;
+    const formCargo = editorCatalogo.querySelector('form');
+    const campoCargo = formCargo.querySelector('select');
+    const nomeCargo = formCargo.querySelector('input');
+    const salvarCargo = formCargo.querySelector('button');
+    const statusCargo = formCargo.querySelector('[role="status"]');
+    const cargoPerfil = dadosColab.querySelector('#suiri-cargo-personalizado');
+    const equipe = agrupar('equipe', 'Equipe, cargos e permissões', [editorCatalogo, editorEquipe]);
+
+    const rotuloCargo = codigo => cargos.get(codigo) || padraoCargos[codigo];
+    const cargoDe = pessoa => rotuloCargo(pessoa.suiri_cargo_personalizado) || rotuloCargo(
+        pessoa.is_admin ? 'administrador' : pessoa.is_socio ? 'socio' : pessoa.is_gerente ? 'gerente' : 'funcionario');
+
+    function atualizarCamposCargos() {
+        const selecao = campoCargo.value;
+        const codigos = [...new Set([...Object.keys(padraoCargos), ...cargos.keys()])];
+        campoCargo.replaceChildren(new Option('Criar novo cargo…', ''), ...codigos.map(codigo => new Option(rotuloCargo(codigo), codigo)));
+        campoCargo.value = codigos.includes(selecao) ? selecao : '';
+        nomeCargo.value = rotuloCargo(campoCargo.value) || '';
+        salvarCargo.disabled = cargosEmpresa !== empresaAtualId || !perfilAtual?.is_admin;
+        cargoPerfil.replaceChildren(new Option('Usar o nome do cargo padrão', ''),
+            ...codigos.filter(codigo => !Object.hasOwn(padraoCargos, codigo)).map(codigo => new Option(rotuloCargo(codigo), codigo)));
+        cargoPerfil.value = mapaPerfis[el('suiri-config-colaborador').value]?.suiri_cargo_personalizado || '';
+        cargoPerfil.disabled = salvarCargo.disabled;
+        document.querySelectorAll('[data-nome-cargo]').forEach(rotulo => {
+            rotulo.textContent = rotuloCargo(rotulo.dataset.nomeCargo);
+        });
+    }
+
+    async function carregarCargos() {
+        const empresa = empresaAtualId;
+        const uid = usuarioAtual?.id;
+        if (!empresa || !uid) return;
+        if (cargosEmpresa !== empresa) {
+            cargosEmpresa = undefined;
+            cargos = new Map();
+            atualizarCamposCargos();
+        }
+        const {data, error} = await cliente.from('suiri_cargos').select('codigo,nome').eq('empresa_id', empresa).order('nome');
+        if (empresaAtualId !== empresa || usuarioAtual?.id !== uid) return;
+        if (error) {
+            statusCargo.textContent = 'Não foi possível consultar os cargos da empresa.';
+            return;
+        }
+        cargosEmpresa = empresa;
+        cargos = new Map(data.map(({codigo, nome}) => [codigo, nome]));
+        statusCargo.textContent = '';
+        atualizarCamposCargos();
+    }
+
+    campoCargo.addEventListener('change', () => { nomeCargo.value = rotuloCargo(campoCargo.value) || ''; });
+    formCargo.addEventListener('submit', async evento => {
+        evento.preventDefault();
+        const empresa = empresaAtualId;
+        const uid = usuarioAtual?.id;
+        const nome = nomeCargo.value.trim();
+        if (!nome || salvarCargo.disabled || !perfilAtual?.is_admin || cargosEmpresa !== empresa) return;
+        const codigo = campoCargo.value || 'personalizado_' + crypto.randomUUID();
+        salvarCargo.disabled = true;
+        const tabela = cliente.from('suiri_cargos');
+        try {
+            const alteracao = cargos.has(codigo) ? tabela.update({nome}).eq('empresa_id', empresa).eq('codigo', codigo)
+                : tabela.insert({empresa_id: empresa, codigo, nome});
+            const {data, error} = await alteracao.select('codigo,nome').single();
+            if (empresaAtualId !== empresa || usuarioAtual?.id !== uid) return;
+            if (error || !data) throw error;
+            cargos.set(data.codigo, data.nome);
+            atualizarCamposCargos();
+            campoCargo.value = data.codigo;
+            nomeCargo.value = data.nome;
+            window.prepararTelaAdministracao();
+            statusCargo.textContent = 'Cargo salvo.';
+        } catch {
+            if (empresaAtualId === empresa && usuarioAtual?.id === uid) statusCargo.textContent = 'Não foi possível salvar. Confira se o nome já está em uso.';
+        } finally {
+            if (empresaAtualId === empresa && usuarioAtual?.id === uid) salvarCargo.disabled = false;
+        }
+    });
+
+    function atualizarPontoRelatorio(id) {
+        const pessoa = mapaPerfis[id];
+        pontoRelatorio.checked = pessoa?.suiri_livre_ponto !== false;
+        pontoRelatorio.disabled = !perfilAtual?.is_admin || typeof pessoa?.suiri_livre_ponto !== 'boolean';
+        el('inspecao-livre-ponto').textContent = pessoa?.suiri_livre_ponto === false
+            ? 'Livre ponto desativado · dispensado de registrar ponto' : 'Livre ponto ativo';
+    }
+
+    function vincularPonto(campo, seletor) {
+        campo.addEventListener('change', async () => {
+            const id = el(seletor).value;
+            const uid = usuarioAtual?.id;
+            const empresa = empresaAtualId;
+            if (!id || !perfilAtual?.is_admin || !mapaPerfis[id]) return;
+            campo.disabled = true;
+            try {
+                const {data, error} = await cliente.from('perfis').update({suiri_livre_ponto: campo.checked})
+                    .eq('empresa_id', empresa).eq('id', id).select('suiri_livre_ponto').single();
+                if (empresaAtualId !== empresa || usuarioAtual?.id !== uid) return;
+                if (error || !data) throw error;
+                mapaPerfis[id].suiri_livre_ponto = data.suiri_livre_ponto;
+                if (id === uid) {
+                    perfilAtual.suiri_livre_ponto = data.suiri_livre_ponto;
+                    void window.carregarStatusPonto();
+                }
+                window.mostrarToast('Livre ponto atualizado.');
+            } catch {
+                if (empresaAtualId === empresa && usuarioAtual?.id === uid) window.mostrarToast('Não foi possível atualizar o Livre ponto.', 'erro');
+            } finally {
+                if (empresaAtualId === empresa && usuarioAtual?.id === uid) {
+                    atualizarPontoRelatorio(el('select-inspecionar-colab').value);
+                    const selecionado = mapaPerfis[el('suiri-config-colaborador').value];
+                    pontoConfig.checked = selecionado?.suiri_livre_ponto !== false;
+                    pontoConfig.disabled = !perfilAtual?.is_admin || typeof selecionado?.suiri_livre_ponto !== 'boolean';
+                }
+            }
+        });
+    }
+    vincularPonto(pontoConfig, 'suiri-config-colaborador');
+    vincularPonto(pontoRelatorio, 'select-inspecionar-colab');
 
     const catalogo = document.createElement('button');
     catalogo.type = 'button';
@@ -91,8 +229,11 @@
         const pessoa = podeEditarEquipe() && mapaPerfis[id];
         dadosColab.hidden = !pessoa;
         if (!pessoa) return;
+        pontoConfig.checked = pessoa.suiri_livre_ponto !== false;
+        pontoConfig.disabled = !perfilAtual.is_admin || typeof pessoa.suiri_livre_ponto !== 'boolean';
         if (perfilAtual.is_admin) {
             window.carregarDetalhesCargos(id);
+            cargoPerfil.value = pessoa.suiri_cargo_personalizado || '';
             el('admin-select-novo-setor').value = pessoa.setor || '';
         }
         editorNome.classList.toggle('oculto', !(perfilAtual.is_admin || perfilAtual.is_socio));
@@ -177,5 +318,6 @@
         grupo.scrollIntoView({block: 'start'});
         grupo.querySelector('summary').focus({preventScroll: true});
     });
-    window.suiriConfiguracoes = {horarios, atualizar, selecionarColaborador, podeEditarEquipe};
+    window.suiriConfiguracoes = {horarios, atualizar, selecionarColaborador, podeEditarEquipe,
+        atualizarPontoRelatorio, carregarCargos, cargoDe};
 })();

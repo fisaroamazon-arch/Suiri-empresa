@@ -114,8 +114,15 @@ window.carregarStatusPonto = async function() {
     const empresa = empresaAtualId;
     if (!uid || !empresa) return;
     const hoje = window.dataLocal();
-    const { data: dadosServidor, error: erroPonto } = await cliente.from('livro_ponto').select('*').eq('perfil_id', uid).eq('data_registro', hoje).order('criado_em', { ascending: false }).limit(1);
+    const [ponto, regra] = await Promise.all([
+        cliente.from('livro_ponto').select('*').eq('perfil_id', uid).eq('data_registro', hoje).order('criado_em', { ascending: false }).limit(1),
+        navigator.onLine && typeof perfilAtual?.suiri_livre_ponto === 'boolean'
+            ? cliente.from('perfis').select('suiri_livre_ponto').eq('id', uid).eq('empresa_id', empresa).maybeSingle()
+            : null
+    ]);
     if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
+    if (typeof regra?.data?.suiri_livre_ponto === 'boolean') perfilAtual.suiri_livre_ponto = regra.data.suiri_livre_ponto;
+    const {data: dadosServidor, error: erroPonto} = ponto;
     let data = dadosServidor;
     if (!erroPonto && !data?.length && navigator.onLine) {
         const ontem = window.dataInstanteLocal(new Date(Date.now() - 86400000));
@@ -142,6 +149,12 @@ window.carregarStatusPonto = async function() {
     btnPontoEntrada.classList.add('oculto');
     btnPontoSaida.classList.add('oculto');
     btnDescanso.classList.add('oculto');
+
+    if (perfilAtual?.suiri_livre_ponto === false && !(data?.[0]?.id && data[0].horario_entrada && !data[0].horario_saida)) {
+        registroPontoAtual = null;
+        statusPonto.textContent = 'Seu perfil está dispensado de registrar ponto.';
+        return;
+    }
 
     const diaSemanaHoje = String(new Date().getDay());
     const ehFixo = (perfilAtual?.tipo_contrato || 'fixo') === 'fixo';
@@ -208,6 +221,7 @@ async function registrarPonto(evento, saida) {
     const registro = registroPontoAtual;
     if (!uid || !empresa || (saida && (registro?.perfil_id !== uid
         || String(registro.empresa_id) !== String(empresa)))) return;
+    if (!saida && perfilAtual?.suiri_livre_ponto === false) return;
 
     if (!await confirmarOperacaoSuiri(
         saida ? 'Tem certeza que quer sair do turno?' : 'Tem certeza que quer entrar no turno?',
@@ -406,10 +420,10 @@ function duracaoTarefaSuiri(ms) {
     return window.formatarTempoDuracao(minutos) + (minutos < 60 && segundos ? ` ${segundos} s` : '');
 }
 
-function dadosHistoricosSubitem(tarefa, item) {
+function dadosHistoricosSubitem(tarefa, item, visiveis) {
     const formatarHora = instante => new Date(instante).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
     const descricao = [];
-    const autor = item.feito_por && window.obterNomeColaborador(item.feito_por, '');
+    const autor = item.feito_por && (!visiveis || visiveis.has(item.feito_por)) && window.obterNomeColaborador(item.feito_por, '');
     if (Date.parse(item.iniciado_em)) descricao.push(`Início às ${formatarHora(item.iniciado_em)}`);
     if (item.concluido) {
         descricao.push(Date.parse(item.concluido_em) ? `Feita às ${formatarHora(item.concluido_em)}` : 'Feita · horário sem registro');
@@ -1623,20 +1637,6 @@ window.carregarPainelAoVivo = async function() {
     const selFiltroColab = document.getElementById('filtro-historico-colab');
     if (!containerGrade || !containerHistorico) return;
 
-    const listaFuncionarios = Object.values(mapaPerfis || {});
-
-    if (listaFuncionarios.length === 0) {
-        containerGrade.innerHTML = '<p class="status-texto" style="text-align:center;">Nenhum funcionário encontrado.</p>';
-        return;
-    }
-
-    if (selFiltroColab && selFiltroColab.options.length <= 1) {
-        selFiltroColab.innerHTML = '<option value="todos">Todos os Funcionários</option>';
-        listaFuncionarios.forEach(f => {
-            selFiltroColab.innerHTML += `<option value="${f.id}">${esc(f.nome || 'Colaborador')}</option>`;
-        });
-    }
-
     const agora = new Date();
     const hojeStr = window.dataLocal(agora);
     const diaSemanaHoje = String(agora.getDay());
@@ -1657,10 +1657,19 @@ window.carregarPainelAoVivo = async function() {
     const consultarExecucoes = cliente.from('suiri_historico_tarefas').select('registro')
         .eq('empresa_id', empresa).gte('concluida_em', inicioJanelaHoje.toISOString())
         .lte('concluida_em', fimJanelaHoje.toISOString()).order('concluida_em').order('id');
-    const [{data: pontosHoje, error}, arquivo] = await Promise.all([
-        queryPontos, window.todosRegistrosSuiri(consultarExecucoes)
+    const [{data: pontosHoje, error}, arquivo, diretorio] = await Promise.all([
+        queryPontos, window.todosRegistrosSuiri(consultarExecucoes), cliente.rpc('suiri_equipe_basica')
     ]);
     if (consulta !== consultaPainelAoVivo || uid !== usuarioAtual?.id || empresa !== empresaAtualId || error) return;
+    const funcionariosParaCards = (diretorio.data || Object.values(mapaPerfis)).filter(f => !f.is_admin && !f.is_socio)
+        .map(f => ({...mapaPerfis[f.id], ...f}));
+    const visiveis = new Set(funcionariosParaCards.map(f => f.id));
+    if (selFiltroColab) {
+        const selecionado = selFiltroColab.value;
+        selFiltroColab.replaceChildren(new Option('Todos os funcionários', 'todos'),
+            ...funcionariosParaCards.map(f => new Option(f.nome || 'Colaborador', f.id)));
+        selFiltroColab.value = visiveis.has(selecionado) ? selecionado : 'todos';
+    }
     if (arquivo.error) console.warn('Histórico do Ao vivo indisponível:', arquivo.error.message);
     containerGrade.innerHTML = '';
     const mapaPontoHoje = {};
@@ -1668,8 +1677,6 @@ window.carregarPainelAoVivo = async function() {
 
     const cardsEmServico = [];
     const cardsAusentes = [];
-
-    const funcionariosParaCards = listaFuncionarios.filter(f => !f.is_admin);
 
     for (const f of funcionariosParaCards) {
         const regPonto = mapaPontoHoje[f.id];
@@ -1720,8 +1727,8 @@ window.carregarPainelAoVivo = async function() {
                 } else if (souIniciador) {
                     textoAcao = `<strong style="color:var(--cor-alerta);">⚡ Executando:</strong> ${esc(tarefaEmAndamento.titulo)} ${horaIni ? '(iniciou às ' + horaIni + ')' : ''}`;
                 } else {
-                    const nomeDono = window.obterNomeColaborador(tarefaEmAndamento.assumido_por, 'Equipe');
-                    textoAcao = `<strong style="color:#0284c7;">🤝 Ajudando:</strong> ${esc(tarefaEmAndamento.titulo)} <span style="font-size:11px; color:var(--texto-suave);">(de ${esc(nomeDono)})</span>`;
+                    const nomeDono = visiveis.has(tarefaEmAndamento.assumido_por) ? window.obterNomeColaborador(tarefaEmAndamento.assumido_por, '') : '';
+                    textoAcao = `<strong style="color:#0284c7;">🤝 Ajudando:</strong> ${esc(tarefaEmAndamento.titulo)}${nomeDono ? ` <span>(de ${esc(nomeDono)})</span>` : ''}`;
                 }
             }
 
@@ -1773,7 +1780,10 @@ window.carregarPainelAoVivo = async function() {
         let textoDetalhe = '';
         let classeBorda = 'colab-card-ausente';
 
-        if (statusPontoHoje === 'atestado') {
+        if (f.suiri_livre_ponto === false) {
+            tagStatusHTML = '<span class="tag-status-colab">Dispensado de ponto</span>';
+            textoDetalhe = 'Este perfil tem horário livre.';
+        } else if (statusPontoHoje === 'atestado') {
             tagStatusHTML = `<span class="tag-status-colab tag-status-atestado">Atestado Médico</span>`;
             textoDetalhe = `Licença médica registada no livro ponto.`;
             classeBorda += ' colab-card-atestado';
@@ -1816,11 +1826,13 @@ window.carregarPainelAoVivo = async function() {
 
     cardsEmServico.forEach(c => containerGrade.appendChild(c));
     cardsAusentes.forEach(c => containerGrade.appendChild(c));
+    if (!funcionariosParaCards.length) containerGrade.textContent = 'Nenhum funcionário para exibir no Ao Vivo.';
 
     // ------------------ HISTÓRICO DO DIA ------------------
     cacheTimelineOperacionalDia = [];
 
     (pontosHoje || []).forEach(p => {
+        if (!visiveis.has(p.perfil_id)) return;
         const nomeColab = window.obterNomeColaborador(p.perfil_id, 'Colaborador');
         const avatarUrl = window.obterAvatarColaborador(p.perfil_id);
         
@@ -1870,19 +1882,21 @@ window.carregarPainelAoVivo = async function() {
         const dataEvt = new Date(dataReferencia);
         if (dataEvt < inicioJanelaHoje || dataEvt > fimJanelaHoje) return;
 
-        const quem = window.obterNomeColaborador(t.assumido_por, 'Equipe');
+        const responsavelVisivel = visiveis.has(t.assumido_por) ? t.assumido_por : null;
         const horaStr = dataEvt.toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
         
         const duracao = t.hora_fim ? duracaoTarefaSuiri(window.tempoAtivoTarefa(t)) : '';
 
         const ajudantesLista = Array.isArray(t.ajudantes)
-            ? [...new Set(t.ajudantes.filter(id => id && id !== t.assumido_por))]
+            ? [...new Set(t.ajudantes.filter(id => visiveis.has(id) && id !== t.assumido_por))]
             : [];
+        const participantesIds = [responsavelVisivel, ...ajudantesLista].filter(Boolean);
+        if (!participantesIds.length) return;
         const ajudantesNomes = ajudantesLista.map(id => window.obterNomeColaborador(id, 'Colega')).join(', ');
         const infoAjudantes = ajudantesNomes ? `<span>Apoio: ${esc(ajudantesNomes)}</span>` : '';
-        const tipoParticipacao = ajudantesLista.length ? 'Em grupo' : 'Individual';
+        const tipoParticipacao = participantesIds.length > 1 ? 'Em grupo' : 'Individual';
+        const infoResponsavel = responsavelVisivel ? `<span>${tipoParticipacao} · Responsável: ${esc(window.obterNomeColaborador(responsavelVisivel, 'Equipe'))}</span>` : '';
 
-        const participantesIds = [t.assumido_por, ...ajudantesLista].filter(Boolean);
         let stackHTML = '<div class="avatar-historico-stack">';
         participantesIds.forEach(pId => {
             const pNome = window.obterNomeColaborador(pId, 'Colaborador');
@@ -1905,15 +1919,16 @@ window.carregarPainelAoVivo = async function() {
         }
 
         cacheTimelineOperacionalDia.push({
-            colabId: t.assumido_por,
+            colabId: responsavelVisivel,
             participantes: participantesIds,
+            visiveis,
             tipo: 'tarefa',
             chave,
             tarefa: t,
             dataHora: dataEvt,
             horaStr: horaStr,
             tagStatus: tagStatus,
-            texto: `<strong>${esc(t.titulo)}</strong><span>${tipoParticipacao} · Responsável: ${esc(quem)}</span>${infoAjudantes}${duracao ? `<span>Tempo ativo de ${duracao}</span>` : ''}`,
+            texto: `<strong>${esc(t.titulo)}</strong>${infoResponsavel}${infoAjudantes}${duracao ? `<span>Tempo ativo de ${duracao}</span>` : ''}`,
             avatarStackHTML: stackHTML
         });
     });
@@ -1953,7 +1968,7 @@ window.filtrarHistoricoDiarioPorColab = function(colabId) {
             div.open = abertos.has(item.chave);
             const subitens = Array.isArray(item.tarefa.subitens) ? item.tarefa.subitens : [];
             const lista = subitens.map(subitem => `<li>
-                <strong>${esc(subitem.texto)}</strong><small>${esc(dadosHistoricosSubitem(item.tarefa, subitem))}</small>
+                <strong>${esc(subitem.texto)}</strong><small>${esc(dadosHistoricosSubitem(item.tarefa, subitem, item.visiveis))}</small>
             </li>`).join('');
             div.innerHTML = `
                 <summary>

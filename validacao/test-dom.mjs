@@ -258,6 +258,9 @@ assert.match(el('confirmar-operacao-itens').textContent, /Concluído.*Item que f
 click('[data-operacao-cancelar]');
 await tentativaFinalizacao;
 assert.equal((await db.query('select status from tarefas where id=$1', [rotinaAoVivo.id])).rows[0].status, 'em_andamento');
+await win.carregarPainelAoVivo();
+assert.doesNotMatch(el('lista-historico-diario').textContent, /Rotina QA do Ao vivo/);
+await como(db, adminMissao, 'update tarefas set ajudantes=array[$2::uuid] where id=$1', [rotinaAoVivo.id, muralStaff.id]);
 await como(db, adminMissao, `update tarefas set status='concluida', hora_fim=$2 where id=$1`,
     [rotinaAoVivo.id, hojeOperacao + 'T10:03:00-03:00']);
 await como(db, adminMissao, "update tarefas set status='pendente', hora_inicio=null, hora_fim=null where id=$1", [rotinaAoVivo.id]);
@@ -267,6 +270,8 @@ await win.carregarPainelAoVivo();
 const detalheAoVivo = [...win.document.querySelectorAll('#lista-historico-diario details')]
     .find(registro => registro.querySelector('summary').textContent.includes('Rotina QA do Ao vivo'));
 assert.ok(detalheAoVivo);
+assert.doesNotMatch(detalheAoVivo.textContent, /Administrador/);
+assert.match(detalheAoVivo.textContent, /Funcionária/);
 assert.equal(detalheAoVivo.open, false);
 detalheAoVivo.open = true;
 assert.match(detalheAoVivo.textContent, /Conferir materiais/);
@@ -576,6 +581,8 @@ console.log('Navegação: edição da ordem, visibilidade, isolamento entre duas
 // Central de configurações: os formulários mantêm as permissões e abrem na seção correta.
 await db.exec(fs.readFileSync('banco/04_CATEGORIAS_COMPRAS.sql', 'utf8'));
 await db.exec(fs.readFileSync('banco/17_HORARIOS_DA_EMPRESA.sql', 'utf8'));
+await db.exec(fs.readFileSync('banco/26_LIVRE_PONTO_E_CARGOS.sql', 'utf8'));
+await abrir(users['admin@example.com']);
 await win.suiriCategorias.carregar();
 await win.carregarDadosEmpresa();
 nav('admin');
@@ -588,6 +595,25 @@ assert.equal(el('suiri-config-colaborador').value, colaboradorConfig);
 assert.ok(el('suiri-config-equipe').contains(el('admin-box-permissoes')));
 assert.ok(el('suiri-config-equipe').contains(el('bloco-contrato-salario-inspecao')));
 assert.ok(!el('admin-box-permissoes').classList.contains('oculto'));
+const pontoConfig = el('suiri-config-livre-ponto');
+assert.equal(pontoConfig.checked, true);
+click(pontoConfig);
+await esperar(() => !el('inspecao-controle-livre-ponto').checked);
+await win.carregarPainelAoVivo();
+assert.match(el('grade-colaboradores-painel').textContent, /Dispensado de ponto/);
+assert.doesNotMatch(el('grade-colaboradores-painel').textContent, /Administrador/);
+await como(db, adminMissao, 'update perfis set is_socio=true where id=$1', [colaboradorConfig]);
+await win.carregarPainelAoVivo();
+assert.doesNotMatch(el('grade-colaboradores-painel').textContent, /Funcionária/);
+assert.ok(![...el('filtro-historico-colab').options].some(o => o.value === colaboradorConfig));
+await como(db, adminMissao, 'update perfis set is_socio=false where id=$1', [colaboradorConfig]);
+click(pontoConfig);
+await esperar(() => el('inspecao-controle-livre-ponto').checked);
+const editorCargo = sel('#suiri-config-equipe details form');
+editorCargo.querySelector('input').value = 'Atendimento de salão';
+click(editorCargo.querySelector('button'));
+await esperar(() => editorCargo.querySelector('[role="status"]').textContent === 'Cargo salvo.');
+assert.ok([...el('suiri-cargo-personalizado').options].some(o => o.text === 'Atendimento de salão'));
 assert.ok(el('suiri-config-categorias').contains(sel('[data-gerir-categorias="produto"]')));
 assert.ok(el('suiri-config-categorias').contains(sel('[data-gerir-categorias="fornecedor"]')));
 const categoriaConfig = sel('[data-gerir-categorias="produto"]');
