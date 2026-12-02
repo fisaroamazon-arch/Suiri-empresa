@@ -50,7 +50,6 @@
         document.documentElement.dataset.theme=document.documentElement.dataset.tema==='escuro'?'dark':'light';
         const atual=localStorage.getItem('suiri_tema') || 'sistema';
         for(const id of ['tema-interface','suiri-tema']){const select=document.getElementById(id);if(select)select.value=atual;}
-        document.querySelector('meta[name="theme-color"]').content=document.documentElement.dataset.tema==='escuro'?'#10141e':'#f1f3f8';
     };
     window.aplicarTemaSuiri(localStorage.getItem('suiri_tema')||localStorage.getItem('suiri:aparencia')||'sistema');
     const dialog=document.getElementById('config-visual');

@@ -45,15 +45,33 @@ mkdir -p "$temp/assets/public" "$temp/res" "$temp/java" "$temp/classes" "$temp/d
 
 cp -r "$web/." "$temp/assets/public/"
 cp -r "$android/res/." "$temp/res/"
-sed "s/android:label=\"$rotulo_manifesto\"/android:label=\"$rotulo\"/" \
+sed -e "s/android:label=\"$rotulo_manifesto\"/android:label=\"$rotulo\"/" \
+    -e "s/android:authorities=\"br\.com\.suiri\.empresa\.alertas\"/android:authorities=\"$pacote.alertas\"/" \
   "$android/AndroidManifest.xml" > "$temp/AndroidManifest.xml"
 
+if [[ "${SUIRI_ANDROID_PUSH:-0}" == 1 ]]; then
+  if [[ "$ambiente" == producao ]]; then
+    : "${SUIRI_FIREBASE_APP_ID:?Informe o app Android registrado no Firebase}"
+    : "${SUIRI_FIREBASE_API_KEY:?Informe a chave pública do Firebase}"
+    : "${SUIRI_FIREBASE_PROJECT_ID:?Informe o projeto Firebase}"
+    : "${SUIRI_FIREBASE_SENDER_ID:?Informe o remetente Firebase}"
+  fi
+
+  sed -i 's/^[[:space:]]*package="br[.]com[.]suiri[.]empresa">/>/' "$temp/AndroidManifest.xml"
+  cp -r "$android/push" "$temp/push"
+  ln -s "$android/src" "$temp/src"
+  export SUIRI_APK_PACKAGE="$pacote" SUIRI_APK_MANIFEST="$temp/AndroidManifest.xml"
+  export SUIRI_APK_ASSETS="$temp/assets" SUIRI_APK_VERSION_NAME="$versao_nome"
+  export SUIRI_APK_VERSION_CODE="${SUIRI_VERSION_CODE:-44300}"
+  ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk" gradle -p "$temp/push" --no-daemon --console=plain assembleRelease
+  cp "$temp/push/build/outputs/apk/release/"*-unsigned.apk "$temp/unsigned.apk"
+else
 "$tools/aapt2" compile --dir "$temp/res" -o "$temp/res.zip"
 "$tools/aapt2" link -I "$platform" --manifest "$temp/AndroidManifest.xml" \
   --min-sdk-version 24 --target-sdk-version 35 \
   --version-code "${SUIRI_VERSION_CODE:-44300}" --version-name "$versao_nome" \
   --rename-manifest-package "$pacote" --java "$temp/java" \
-  -A "$temp/assets" -o "$temp/unsigned.apk" "$temp/res.zip"
+  -A "$temp/assets" -0 wav -o "$temp/unsigned.apk" "$temp/res.zip"
 
 mapfile -t sources < <(find "$android/src" "$temp/java" -name "*.java" -print)
 java -m jdk.compiler/com.sun.tools.javac.Main -source 8 -target 8 -classpath "$platform" \
@@ -66,6 +84,8 @@ from zipfile import ZipFile, ZIP_DEFLATED
 with ZipFile(sys.argv[1], "a", compression=ZIP_DEFLATED) as apk:
     apk.write(sys.argv[2], "classes.dex")
 PY
+fi
+
 "$tools/zipalign" -f 4 "$temp/unsigned.apk" "$temp/aligned.apk"
 
 keystore=${SUIRI_TEST_KEYSTORE:?Informe o caminho do arquivo de assinatura em SUIRI_TEST_KEYSTORE}

@@ -61,6 +61,45 @@
     let timer;
     let foco;
     let erroConsulta = false;
+    let registroPush;
+    let pushAtivo = false;
+    let filaPush = Promise.resolve();
+
+    function categoriasPush() {
+        return Object.keys(categorias).filter(tipo => preferencia(tipo).ativa && preferencia(tipo).bandeja);
+    }
+
+    function atualizarPush() {
+        if (!identidade || !estado || !window.suiriAndroid?.registrarPush) return;
+        const versao = geracao;
+        if (registroPush) window.suiriAndroid.categoriasPush(registroPush.sessao, categoriasPush());
+        if (!navigator.onLine) return;
+        filaPush = filaPush.then(async () => {
+            if (versao !== geracao) return;
+            const registro = await window.suiriAndroid.registrarPush(identidade);
+            if (versao !== geracao) return;
+            if (!registro?.token || !registro.sessao || !registro.instalacao) {
+                pushAtivo = false;
+                if (el('alertas-permissao').textContent === 'Avisos em segundo plano ativos neste aparelho.') {
+                    el('alertas-permissao').textContent = '';
+                }
+                return;
+            }
+            registroPush = registro;
+            const tipos = categoriasPush();
+            window.suiriAndroid.categoriasPush(registro.sessao, tipos);
+            const {data, error} = await cliente.rpc('suiri_push_registrar_v1', {
+                p_instalacao: registro.instalacao, p_sessao: registro.sessao, p_token: registro.token, p_categorias: tipos
+            });
+            if (versao === geracao) {
+                pushAtivo = !error && data === true;
+                el('alertas-permissao').textContent = pushAtivo
+                    ? 'Avisos em segundo plano ativos neste aparelho.' : 'Avisos disponíveis enquanto o aplicativo está em uso.';
+            }
+        }).catch(() => {
+            if (versao === geracao) pushAtivo = false;
+        });
+    }
 
     function lerEstado() {
         try {
@@ -83,15 +122,18 @@
     }
 
     function preferencia(tipo) {
-        return estado.preferencias[tipo] || { ativa: true, janela: urgentes.includes(tipo) };
+        return { ativa: true, janela: urgentes.includes(tipo), bandeja: true, ...estado.preferencias[tipo] };
     }
 
     function preferencias() {
         el('alertas-preferencias').innerHTML = Object.entries(categorias).map(([tipo, titulo]) => {
-            const { ativa, janela } = preferencia(tipo);
+            const { ativa, janela, bandeja } = preferencia(tipo);
+            const controleAndroid = window.suiriAndroid?.notificarDetalhes
+                ? `<label><input type="checkbox" data-opcao="bandeja" ${bandeja ? 'checked' : ''} ${ativa ? '' : 'disabled'}> Na bandeja do Android</label>` : '';
             return `<fieldset data-alerta="${tipo}"><legend>${titulo}</legend>
                 <label><input type="checkbox" data-opcao="ativa" ${ativa ? 'checked' : ''}> Receber</label>
-                <label><input type="checkbox" data-opcao="janela" ${janela ? 'checked' : ''} ${ativa ? '' : 'disabled'}> Mostrar janela</label></fieldset>`;
+                <label><input type="checkbox" data-opcao="janela" ${janela ? 'checked' : ''} ${ativa ? '' : 'disabled'}> Mostrar janela</label>
+                ${controleAndroid}</fieldset>`;
         }).join('');
     }
 
@@ -115,9 +157,19 @@
             botao.classList.toggle('suiri-alerta-novo', !estado.lidos.has(item.id));
             const titulo = document.createElement('strong');
             titulo.textContent = item.titulo;
+            const categoria = document.createElement('small');
+            categoria.className = 'suiri-alerta-contexto';
+            categoria.textContent = categorias[item.tipo];
+            const quando = dataDeAviso(item.data);
+            if (quando) {
+                const data = document.createElement('time');
+                data.dateTime = item.data;
+                data.textContent = quando;
+                categoria.append(' · ', data);
+            }
             const detalhe = document.createElement('span');
             detalhe.textContent = item.detalhe;
-            botao.append(titulo, detalhe);
+            botao.append(categoria, titulo, detalhe);
             botao.onclick = () => {
                 estado.lidos.add(item.id);
                 salvarEstado();
@@ -131,8 +183,19 @@
     }
 
     const diaBrasil = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    const dataHoraBrasil = new Intl.DateTimeFormat('pt-BR', {
+        dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo'
+    });
+    const moedaBrasil = new Intl.NumberFormat('pt-BR', {style: 'currency', currency: 'BRL'});
     const dataCurta = valor => String(valor).slice(0, 10).split('-').reverse().join('/');
-    const hora = valor => new Date(valor).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const instanteDeAviso = valor => /^\d{4}-\d{2}-\d{2}$/.test(valor) ? 0 : Date.parse(valor) || 0;
+    const dataDeAviso = valor => {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) return dataCurta(valor);
+        const instante = instanteDeAviso(valor);
+        return instante ? dataHoraBrasil.format(instante) : '';
+    };
+    const moeda = valor => valor != null && valor !== '' && Number.isFinite(Number(valor)) ? moedaBrasil.format(Number(valor)) : '';
+    const detalhes = (...partes) => partes.filter(Boolean).join('\n');
     const permissao = (...chaves) => chaves.some(chave => window.podeSuiri(chave));
     const pessoa = id => window.obterNomeColaborador?.(id, 'Colaborador') || 'Colaborador';
 
@@ -189,20 +252,21 @@
                 if (!aviso.destinado_a && ![null, '', 'todos', perfil.setor].includes(aviso.setor_destino) && !gestaoConsumo && !permissao('avisos')) continue;
                 adicionar('mural', aprovar ? 'aprovacao' : aviso.destinado_a ? 'mensagem' : 'mural',
                     aviso.id, aviso.criado_em, aviso.titulo || 'Novo aviso',
-                    aviso.mensagem || (aviso.destinado_a ? 'Mensagem para você' : 'Mural de avisos'), ir('operacao', 'secao-quadro-avisos'));
+                    detalhes(aviso.mensagem, aviso.criado_por && `De ${pessoa(aviso.criado_por)}`), ir('operacao', 'secao-quadro-avisos'));
             }
         });
         fonte('inicio', recentes(tabela('tarefas', 'id,titulo,hora_inicio,destinado_a,setor_destinado,criado_por,assumido_por,ajudantes'), 'hora_inicio'), tarefas => {
             for (const tarefa of (tarefas || []).filter(tarefasVisiveis)) {
                 adicionar('inicio', 'tarefaInicio', tarefa.id + ':' + tarefa.hora_inicio, tarefa.hora_inicio,
-                    'Tarefa iniciada', tarefa.titulo, ir('operacao', 'secao-tarefas'));
+                    'Tarefa iniciada', detalhes(tarefa.titulo, tarefa.assumido_por && `Por ${pessoa(tarefa.assumido_por)}`), ir('operacao', 'secao-tarefas'));
             }
         });
         fonte('fim', recentes(tabela('suiri_historico_tarefas', 'id,concluida_em,registro'), 'concluida_em'), tarefas => {
             for (const linha of tarefas || []) {
                 if (!linha.registro || !tarefasVisiveis(linha.registro)) continue;
                 adicionar('fim', 'tarefaFim', linha.id, linha.concluida_em,
-                    'Tarefa concluída', linha.registro.titulo, ir('operacao', 'secao-tarefas'));
+                    'Tarefa concluída', detalhes(linha.registro.titulo, linha.registro.assumido_por && `Por ${pessoa(linha.registro.assumido_por)}`),
+                    ir('operacao', 'secao-tarefas'));
             }
         });
         fonte('ponto', recentes(tabela('livro_ponto', 'id,perfil_id,horario_entrada,horario_saida,data_registro'), 'data_registro', desde.slice(0, 10)), pontos => {
@@ -210,13 +274,13 @@
                 for (const [campo, tipo, titulo] of [['horario_entrada', 'pontoEntrada', 'Entrada registrada'], ['horario_saida', 'pontoSaida', 'Saída registrada']]) {
                     const instante = linha[campo];
                     if (instante) adicionar('ponto', tipo, linha.id + ':' + instante, instante,
-                        titulo, `${pessoa(linha.perfil_id)} · ${hora(instante)}`, ir('operacao', 'status-ponto'));
+                        titulo, pessoa(linha.perfil_id), ir('operacao', 'status-ponto'));
                 }
             }
         });
-        fonte('compras', recentes(tabela('itens_comprados', 'id,perfil_id,descricao_item,data_compra'), 'data_compra', desde.slice(0, 10)), itens => {
+        fonte('compras', recentes(tabela('itens_comprados', 'id,perfil_id,descricao_item,data_compra,valor_final'), 'data_compra', desde.slice(0, 10)), itens => {
             for (const item of itens || []) adicionar('compras', 'consumo', item.id, item.data_compra,
-                'Consumo registrado', item.descricao_item, ir('operacao', 'secao-meu-consumo'));
+                'Consumo registrado', detalhes(item.descricao_item, pessoa(item.perfil_id), moeda(item.valor_final)), ir('operacao', 'secao-meu-consumo'));
         });
         fonte('pedidos', recentes(tabela('pedidos_compra', 'id,mensagem,status,criado_em,criado_por,data_comprado'), 'criado_em'), pedidos => {
             for (const pedido of pedidos || []) {
@@ -239,25 +303,26 @@
             });
         }
         if (permissao('contas', 'gestao')) {
-            const contas = () => tabela('contas_pagar', 'id,fornecedor_descricao,data_vencimento,data_pagamento,status');
+            const contas = () => tabela('contas_pagar', 'id,fornecedor_descricao,data_vencimento,data_pagamento,status,valor');
             const pendentes = () => contas().eq('status', 'pendente');
+            const dadosConta = linha => detalhes(linha.fornecedor_descricao, moeda(linha.valor), `Vencimento em ${dataCurta(linha.data_vencimento)}`);
             fonte('vencimentos', pendentes().gte('data_vencimento', hoje).lte('data_vencimento', ate).order('data_vencimento').limit(100), linhas => {
                 for (const linha of linhas || []) {
                     const data = linha.data_vencimento;
                     const venceHoje = data === hoje;
                     adicionar('vencimentos', 'vencimento', linha.id + ':' + data + (venceHoje ? ':hoje' : ''),
                         hoje, venceHoje ? 'Conta vence hoje' : 'Conta a vencer',
-                        `${linha.fornecedor_descricao} · ${dataCurta(data)}`, ir('gestao', 'suiri-bloco-pagar'));
+                        dadosConta(linha), ir('gestao', 'suiri-bloco-pagar'));
                 }
             });
             const ontem = diaBrasil.format(agora - 86400000);
             fonte('atrasos', pendentes().lte('data_vencimento', ontem).order('data_vencimento', { ascending: false }).limit(100), linhas => {
                 for (const linha of linhas || []) adicionar('atrasos', 'atraso', linha.id + ':' + linha.data_vencimento,
-                    hoje, 'Conta atrasada', `${linha.fornecedor_descricao} · ${dataCurta(linha.data_vencimento)}`, ir('gestao', 'suiri-bloco-pagar'));
+                    hoje, 'Conta atrasada', dadosConta(linha), ir('gestao', 'suiri-bloco-pagar'));
             });
             fonte('pagamentos', recentes(contas().eq('status', 'pago'), 'data_pagamento', desde.slice(0, 10)), linhas => {
                 for (const linha of linhas || []) adicionar('pagamentos', 'pagamento', linha.id + ':' + linha.data_pagamento,
-                    linha.data_pagamento, 'Conta paga', linha.fornecedor_descricao, ir('gestao', 'suiri-bloco-pagar'));
+                    linha.data_pagamento, 'Conta paga', detalhes(linha.fornecedor_descricao, moeda(linha.valor)), ir('gestao', 'suiri-bloco-pagar'));
             });
         }
 
@@ -273,9 +338,13 @@
         salvarEstado();
         renderizar();
         if (!novas.length) return;
-        if (window.suiriAndroid?.notificarDetalhes) {
-            const mensagens = novas.map(({id, titulo, detalhe}) => ({id, titulo, detalhe:detalhe || titulo}));
-            window.suiriAndroid.notificarDetalhes(mensagens).catch(erro => console.warn('Notificações do Android:', erro.message));
+        if (!pushAtivo && window.suiriAndroid?.notificarDetalhes) {
+            const mensagens = novas.filter(item => preferencia(item.tipo).bandeja)
+                .map(({id, titulo, detalhe, tipo, data}) => ({
+                    id, titulo, detalhe: detalhe || titulo, categoria: categorias[tipo], instante: instanteDeAviso(data)
+                }));
+            if (mensagens.length) window.suiriAndroid.notificarDetalhes(mensagens)
+                .catch(erro => console.warn('Notificações do Android:', erro.message));
         }
         const emEdicao = document.activeElement?.matches('input, textarea, select, [contenteditable]');
         if (!emEdicao && !document.querySelector('dialog[open], .modal-overlay:not(.oculto)')
@@ -296,9 +365,21 @@
         return consulta;
     }
 
-    window.pararNotificacoesSuiri = () => {
+    window.pararNotificacoesSuiri = (desativar = true) => {
         geracao++;
         clearInterval(timer);
+        if (desativar) {
+            window.suiriAndroid?.desativarPush?.();
+            if (registroPush && navigator.onLine) {
+                const {instalacao, sessao} = registroPush;
+                Promise.resolve(cliente.rpc('suiri_push_desativar_v1', {
+                    p_instalacao: instalacao, p_sessao: sessao
+                })).catch(() => {});
+            }
+            window.suiriAndroid?.limparNotificacoes?.().catch(() => {});
+        }
+        registroPush = null;
+        pushAtivo = false;
         identidade = null;
         consulta = null;
         estado = null;
@@ -307,7 +388,6 @@
         if (dialogo.open) dialogo.close();
         el('alertas-preferencias').replaceChildren();
         el('alertas-permissao').textContent = '';
-        window.suiriAndroid?.limparNotificacoes?.().catch(() => {});
         renderizar();
     };
 
@@ -315,12 +395,18 @@
         if (!usuarioAtual || !perfilAtual || !empresaAtualId) return;
         const chave = `suiri-alertas:${empresaAtualId}:${usuarioAtual.id}`;
         if (identidade === chave) return sincronizar();
-        window.pararNotificacoesSuiri();
+        window.pararNotificacoesSuiri(false);
         identidade = chave;
         estado = lerEstado();
         preferencias();
-        el('ativar-alertas-android').classList.toggle('oculto', !window.suiriAndroid?.permitirNotificacoes);
-        timer = setInterval(sincronizar, 60000);
+        const ajustesAndroid = el('ativar-alertas-android');
+        ajustesAndroid.classList.toggle('oculto', !window.suiriAndroid?.permitirNotificacoes);
+        if (window.suiriAndroid?.abrirPermissoes) ajustesAndroid.textContent = 'Permissões do Android';
+        atualizarPush();
+        timer = setInterval(() => {
+            atualizarPush();
+            sincronizar();
+        }, 60000);
         return sincronizar();
     };
 
@@ -329,12 +415,19 @@
         if (!grupo || !target.dataset.opcao || !estado) return;
         const tipo = grupo.dataset.alerta;
         estado.preferencias[tipo] = { ...preferencia(tipo), [target.dataset.opcao]: target.checked };
-        grupo.querySelector('[data-opcao="janela"]').disabled = !preferencia(tipo).ativa;
-        if (!preferencia(tipo).ativa) window.suiriAndroid?.limparNotificacoes?.().catch(() => {});
+        grupo.querySelectorAll('[data-opcao]:not([data-opcao="ativa"])').forEach(input => {
+            input.disabled = !preferencia(tipo).ativa;
+        });
+        if (!preferencia(tipo).ativa || !preferencia(tipo).bandeja) window.suiriAndroid?.cancelarCategoria?.(tipo);
         salvarEstado();
+        atualizarPush();
         renderizar();
     };
     el('ativar-alertas-android').onclick = async () => {
+        if (window.suiriAndroid?.abrirPermissoes) {
+            window.suiriAndroid.abrirPermissoes();
+            return;
+        }
         const versao = geracao;
         const permitido = await window.suiriAndroid.permitirNotificacoes().catch(() => false);
         if (versao === geracao) el('alertas-permissao').textContent = permitido
@@ -362,4 +455,6 @@
     window.atualizarNotificacoesSuiri = sincronizar;
     document.addEventListener('visibilitychange', sincronizar);
     window.addEventListener('online', sincronizar);
+    window.addEventListener('online', atualizarPush);
+    window.addEventListener('suiri-android-permissoes', atualizarPush);
 })();

@@ -2373,6 +2373,7 @@ window.recarregarSessaoSuiri = function() {
 };
 
 window.fazerLogoff = async function() {
+    window.pararNotificacoesSuiri?.();
     if (cliente) await cliente.auth.signOut();
     window.recarregarSessaoSuiri();
 };
@@ -2388,6 +2389,8 @@ window.verificarSessao = async function() {
         if (session?.user) {
             usuarioAtual = session.user;
             await window.iniciarApp();
+        } else {
+            window.suiriAndroid?.desativarPush?.();
         }
     } catch (erro) {
         const mensagem = document.getElementById('msg-erro');

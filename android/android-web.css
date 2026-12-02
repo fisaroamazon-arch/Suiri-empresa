@@ -2,3 +2,18 @@
 html[data-suiri-plataforma="android"] :is(.modal-overlay, dialog) {
     overscroll-behavior: contain;
 }
+
+#suiri-android-permissoes {
+    width: min(440px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    overflow: auto;
+    padding: 20px;
+    border: var(--vidro-borda);
+    border-radius: 18px;
+    background: var(--vidro-bg);
+    color: var(--cor-texto);
+}
+#suiri-android-permissoes::backdrop { background: rgba(15, 23, 42, .58); }
+#suiri-android-permissoes dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin-block: 0 16px; }
+#suiri-android-permissoes dd { margin: 0; font-weight: 650; }
+#suiri-android-permissoes button { width: auto; min-height: 44px; margin: 0; }

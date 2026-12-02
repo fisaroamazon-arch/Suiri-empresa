@@ -431,3 +431,30 @@ assert.equal(Date.parse(ultimoDescanso.fim), Math.max(
     Date.parse(registrosDescanso[0].horario_saida), Date.parse(ultimoDescanso.inicio)));
 assert.equal((await descanso(novo, false, 2)).data.code, '22023');
 console.log('Supabase local: descanso isolado, horários do servidor, reenvio e fechamento do turno passaram.');
+
+sql(ler('../banco/21_NOTIFICACOES_PUSH.sql'));
+const configPush = {
+    p_instalacao: crypto.randomUUID(), p_sessao: crypto.randomUUID(),
+    p_token: 'token-fcm-ficticio-' + randomBytes(20).toString('hex'), p_categorias: ['mural']
+};
+const cadastroPush = await aguardarCatalogo(() => rpc('suiri_push_registrar_v1', novo, configPush));
+assert.ok(cadastroPush.ok, JSON.stringify(cadastroPush.data));
+assert.equal(cadastroPush.data, false);
+assert.ok(!(await rpc('suiri_push_registrar_v1', ANON_KEY, configPush)).ok);
+assert.ok(!(await rpc('suiri_push_reservar_v1', novo)).ok);
+sql(`
+    begin;
+    set local suiri.interno = 'sim';
+    insert into public.avisos (empresa_id, criado_por, titulo, mensagem, setor_destino)
+    select empresa_id, id, 'Aviso do teste push', 'Esta mensagem fica no Supabase', 'todos'
+    from public.perfis where nome in ('Admin A','Membro B');
+    commit;
+`);
+const lotePush = await rpc('suiri_push_reservar_v1', SERVICE_ROLE_KEY);
+assert.ok(lotePush.ok, JSON.stringify(lotePush.data));
+assert.equal(lotePush.data.length, 1);
+assert.equal(lotePush.data[0].categoria, 'mural');
+assert.equal(lotePush.data[0].sessao, configPush.p_sessao);
+assert.ok(!JSON.stringify(lotePush.data).includes('Esta mensagem fica no Supabase'));
+assert.equal((await rpc('suiri_push_registrar_v1', novo, configPush)).data, true);
+console.log('Supabase local: RPC de aparelho protegido, fila exclusiva do servidor e avisos isolados.');

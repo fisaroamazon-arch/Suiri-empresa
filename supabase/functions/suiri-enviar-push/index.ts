@@ -1,0 +1,140 @@
+const titles: Record<string, string> = {
+  mural: "Novo aviso no mural",
+  mensagem: "Nova mensagem direta",
+  vencimento: "Conta próxima do vencimento",
+  atraso: "Conta em atraso",
+  pagamento: "Pagamento registrado",
+  tarefaInicio: "Tarefa iniciada",
+  tarefaFim: "Tarefa concluída",
+  pontoEntrada: "Entrada registrada",
+  pontoSaida: "Saída registrada",
+  consumo: "Consumo registrado",
+  revisao: "Atualização de consumo",
+  pedido: "Atualização de reposição",
+  aprovacao: "Nova aprovação pendente",
+};
+
+type ContaServico = { project_id: string; client_email: string; private_key: string };
+type Entrega = { id: string; reserva: string; token: string; sessao: string; categoria: string; evento: string; instante: string };
+
+const enc = new TextEncoder();
+const base64url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+const codificar = (data: unknown) => base64url(enc.encode(JSON.stringify(data)));
+
+async function credencialGoogle(conta: ContaServico) {
+  const destino = "https://oauth2.googleapis.com/token";
+  const agora = Math.floor(Date.now() / 1000);
+  const mensagem = codificar({ alg: "RS256", typ: "JWT" }) + "." + codificar({
+    iss: conta.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging",
+    aud: destino, iat: agora, exp: agora + 3300,
+  });
+  const pkcs8 = Uint8Array.from(
+    atob(conta.private_key.replace(/-----[^-]+-----|\s/g, "")), c => c.charCodeAt(0)
+  );
+  const chave = await crypto.subtle.importKey(
+    "pkcs8", pkcs8, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]
+  );
+  const assinatura = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", chave, enc.encode(mensagem));
+  const resposta = await fetch(destino, {
+    method: "POST", signal: AbortSignal.timeout(10000),
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: mensagem + "." + base64url(new Uint8Array(assinatura)),
+    }),
+  });
+  if (!resposta.ok) throw new Error("Não foi possível autenticar no Google.");
+  const { access_token } = await resposta.json();
+  if (typeof access_token !== "string") throw new Error("Resposta de autenticação incompleta.");
+  return access_token;
+}
+
+let credencial: { projeto: string; token: string; feitaEm: number } | undefined;
+async function google(conta: ContaServico) {
+  if (credencial?.projeto === conta.project_id && Date.now() - credencial.feitaEm < 45 * 60000) {
+    return credencial.token;
+  }
+  const token = await credencialGoogle(conta);
+  credencial = { projeto: conta.project_id, token, feitaEm: Date.now() };
+  return token;
+}
+
+async function entregar(endereco: string, token: string, evento: Entrega) {
+  try {
+    const titulo = titles[evento.categoria];
+    if (!titulo) return "rejeitado";
+    const resposta = await fetch(endereco, {
+      method: "POST", signal: AbortSignal.timeout(10000),
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: {
+        token: evento.token,
+        data: {
+          id: evento.categoria + ":push:" + evento.evento,
+          categoria: evento.categoria,
+          titulo,
+          detalhe: "Abra o Suíri Empresa para ver os detalhes.",
+          sessao: evento.sessao,
+          instante: String(Date.parse(evento.instante) || 0),
+        },
+        android: { priority: "high", ttl: "3600s" },
+      } }),
+    });
+    if (resposta.ok) return "enviado";
+    const erro = await resposta.json().catch(() => null);
+    if (erro?.error?.details?.some((causa: { errorCode?: string }) => causa.errorCode === "UNREGISTERED")) {
+      return "expirado";
+    }
+    if (resposta.status === 429 || resposta.status >= 500 || [401, 403, 404].includes(resposta.status)) {
+      if (resposta.status === 401) credencial = undefined;
+      return "repetir";
+    }
+    return "rejeitado";
+  } catch {
+    return "repetir";
+  }
+}
+
+Deno.serve(async request => {
+  const segredo = Deno.env.get("SUIRI_PUSH_WORKER_SECRET");
+  if (request.method !== "POST" || !segredo || request.headers.get("x-suiri-worker") !== segredo) {
+    return new Response(null, { status: 403 });
+  }
+  const supabase = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const contaJson = Deno.env.get("SUIRI_FIREBASE_SERVICE_ACCOUNT");
+  if (!supabase || !serviceKey || !contaJson) return new Response(null, { status: 503 });
+
+  async function rpc<T>(nome: string, dados: Record<string, unknown> = {}): Promise<T> {
+    const resposta = await fetch(supabase + "/rest/v1/rpc/" + nome, {
+      method: "POST", signal: AbortSignal.timeout(10000),
+      headers: { apikey: serviceKey!, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
+      body: JSON.stringify(dados),
+    });
+    if (!resposta.ok) throw new Error("Falha na fila de notificações.");
+    if (resposta.status === 204) return null as T;
+    return await resposta.json();
+  }
+
+  try {
+    const conta = JSON.parse(contaJson) as ContaServico;
+    if (!/^[a-z0-9-]{4,60}$/.test(conta.project_id)) return new Response(null, { status: 503 });
+    if (new URL(request.url).searchParams.get("lembretes") === "1") await rpc("suiri_push_lembretes_v1");
+    const token = await google(conta);
+    const fila = await rpc<Entrega[]>("suiri_push_reservar_v1");
+    const endpoint = "https://fcm.googleapis.com/v1/projects/" + conta.project_id + "/messages:send";
+    const resumo: Record<string, number> = {};
+    for (let i = 0; i < fila.length; i += 8) {
+      await Promise.all(fila.slice(i, i + 8).map(async evento => {
+        const resultado = await entregar(endpoint, token, evento);
+        await rpc("suiri_push_confirmar_v1", {
+          p_id: evento.id, p_reserva: evento.reserva, p_resultado: resultado, p_token: evento.token,
+        });
+        resumo[resultado] = (resumo[resultado] || 0) + 1;
+      }));
+    }
+    return Response.json(resumo);
+  } catch {
+    console.error("O envio de notificações do Suíri não pôde ser concluído.");
+    return new Response(null, { status: 503 });
+  }
+});

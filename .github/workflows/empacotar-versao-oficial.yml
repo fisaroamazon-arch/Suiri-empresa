@@ -1,9 +1,10 @@
-name: Empacotar versão oficial 4.4.11
+name: Empacotar versão oficial 4.4.12
 
 on:
+  workflow_dispatch:
   push:
-    branches: [main, codex/momento-de-descanso]
-    paths: [.github/workflows/empacotar-versao-oficial.yml, downloads/Suiri-Empresa.apk]
+    branches: [main, codex/notificacoes-push]
+    paths: [.github/workflows/empacotar-versao-oficial.yml, android/google-services.json, downloads/Suiri-Empresa.apk]
 
 permissions:
   contents: read
@@ -14,7 +15,7 @@ concurrency:
 
 jobs:
   assinar:
-    if: github.ref_name == 'codex/momento-de-descanso'
+    if: github.ref_name == 'codex/notificacoes-push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,6 +30,38 @@ jobs:
             echo 'Cadastre os dois segredos de assinatura antes de gerar o APK oficial.' >&2
             exit 1
           fi
+      - name: Carregar a configuração pública do Firebase Android
+        env:
+          SUIRI_FIREBASE_APP_ID: ${{ vars.SUIRI_FIREBASE_APP_ID }}
+          SUIRI_FIREBASE_PROJECT_ID: ${{ vars.SUIRI_FIREBASE_PROJECT_ID }}
+          SUIRI_FIREBASE_API_KEY: ${{ vars.SUIRI_FIREBASE_API_KEY }}
+          SUIRI_FIREBASE_SENDER_ID: ${{ vars.SUIRI_FIREBASE_SENDER_ID }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          config = json.loads(Path('android/google-services.json').read_text(encoding='utf-8'))
+          projeto = config['project_info']
+          cliente, = [cliente for cliente in config['client']
+                      if cliente['client_info']['android_client_info']['package_name'] == 'br.com.suiri.empresa']
+          padrao = {
+              'SUIRI_FIREBASE_APP_ID': cliente['client_info']['mobilesdk_app_id'],
+              'SUIRI_FIREBASE_PROJECT_ID': projeto['project_id'],
+              'SUIRI_FIREBASE_API_KEY': cliente['api_key'][0]['current_key'],
+              'SUIRI_FIREBASE_SENDER_ID': str(projeto['project_number']),
+          }
+          valores = {nome: os.environ[nome] for nome in padrao}
+          if not all(valores.values()):
+              valores = padrao
+          if any(not re.fullmatch(r'[A-Za-z0-9:_-]+', valor) for valor in valores.values()):
+              raise SystemExit('Configuração pública do Firebase inválida.')
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as arquivo:
+              for nome, valor in valores.items():
+                  print(f'{nome}={valor}', file=arquivo)
+          PY
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -36,6 +69,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
       - name: Testar com dados fictícios
         env:
           TZ: America/Sao_Paulo
@@ -62,8 +98,9 @@ jobs:
           SUIRI_SIGNING_KEYSTORE_BASE64: ${{ secrets.SUIRI_SIGNING_KEYSTORE_BASE64 }}
           SUIRI_KEYSTORE_PASSWORD: ${{ secrets.SUIRI_KEYSTORE_PASSWORD }}
           SUIRI_ANDROID_CHANNEL: oficial
-          SUIRI_VERSION_NAME: 4.4.11
-          SUIRI_VERSION_CODE: 45001
+          SUIRI_ANDROID_PUSH: '1'
+          SUIRI_VERSION_NAME: 4.4.12
+          SUIRI_VERSION_CODE: 45002
         run: |
           umask 077
           export SUIRI_TEST_KEYSTORE="$RUNNER_TEMP/suiri-oficial.p12"
@@ -74,7 +111,7 @@ jobs:
           sdk="$ANDROID_SDK_ROOT/build-tools/35.0.0"
           export SUIRI_PREVIOUS_APK="$GITHUB_WORKSPACE/downloads/Suiri-Empresa.apk"
           sha256sum --check <<'VERSAO_PUBLICADA'
-          c2ad41f66d8dd7634831a0cbd3ca5eb1881d19a1719a6e0e42b01c397f1185a1  downloads/Suiri-Empresa.apk
+          12f04c51b34b5019d361cc7b57cce3c97f7b8d21b108f31b0d5be5c10414fed7  downloads/Suiri-Empresa.apk
           VERSAO_PUBLICADA
 
           python3 android/preparar-assets.py . "$RUNNER_TEMP/suiri-web" \
@@ -83,12 +120,12 @@ jobs:
           bash android/build-test.sh "$RUNNER_TEMP/suiri-web" "$apk"
           "$sdk/aapt2" dump badging "$apk" > "$RUNNER_TEMP/suiri-versao-atual"
           grep -F "package: name='br.com.suiri.empresa'" "$RUNNER_TEMP/suiri-versao-atual"
-          grep -F "versionCode='45001' versionName='4.4.11'" "$RUNNER_TEMP/suiri-versao-atual"
+          grep -F "versionCode='45002' versionName='4.4.12'" "$RUNNER_TEMP/suiri-versao-atual"
           "$sdk/apksigner" verify --print-certs "$apk"
           python3 android/package-web.py "$RUNNER_TEMP/suiri-web" "$apk" "$RUNNER_TEMP/Suiri-Web-e-APK.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: Suiri-Empresa-4.4.11
+          name: Suiri-Empresa-4.4.12
           path: ${{ runner.temp }}/Suiri-Web-e-APK.zip
           if-no-files-found: error
 
@@ -101,17 +138,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Suiri-Empresa-4.4.11
+          name: Suiri-Empresa-4.4.12
           path: ${{ runner.temp }}/suiri-release
       - name: Atualizar somente o PR em revisão
         run: |
-          test "$GITHUB_REF_NAME" = codex/momento-de-descanso
+          test "$GITHUB_REF_NAME" = codex/notificacoes-push
           unzip -oq "$RUNNER_TEMP/suiri-release/Suiri-Web-e-APK.zip" -d .
           git add -- index.html suiri-config.js suiri-build.json downloads/Suiri-Empresa.apk
           git diff --exit-code
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Prepara site e APK oficiais 4.4.11 para publicação'
+          git commit -m 'Prepara site e APK oficiais 4.4.12 para publicação'
           git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
 
   verificar-publicado:

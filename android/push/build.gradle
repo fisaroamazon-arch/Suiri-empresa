@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application' version '8.8.2'
+}
+
+def env = System.getenv()
+def firebaseResources = [
+    google_app_id: 'SUIRI_FIREBASE_APP_ID',
+    google_api_key: 'SUIRI_FIREBASE_API_KEY',
+    project_id: 'SUIRI_FIREBASE_PROJECT_ID',
+    gcm_defaultSenderId: 'SUIRI_FIREBASE_SENDER_ID'
+]
+
+android {
+    namespace 'br.com.suiri.empresa'
+    compileSdk 35
+    defaultConfig {
+        applicationId env.SUIRI_APK_PACKAGE
+        minSdk 24
+        targetSdk 35
+        versionCode Integer.parseInt(env.SUIRI_APK_VERSION_CODE)
+        versionName env.SUIRI_APK_VERSION_NAME
+        firebaseResources.each { resourceName, key ->
+            if (env[key]) resValue 'string', resourceName, env[key]
+        }
+    }
+    sourceSets {
+        main {
+            manifest.srcFile env.SUIRI_APK_MANIFEST
+            java.srcDirs = ['../src', 'src']
+            res.srcDirs = ['../res']
+            assets.srcDirs = [env.SUIRI_APK_ASSETS]
+        }
+        release.manifest.srcFile 'AndroidManifest.xml'
+    }
+    androidResources {
+        noCompress += 'wav'
+    }
+}
+
+dependencies {
+    implementation 'com.google.firebase:firebase-messaging:24.1.2'
+}

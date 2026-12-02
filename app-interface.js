@@ -225,7 +225,7 @@
         consultaLive = consulta;
     }
 
-    window.pararInterfaceSuiri = () => {
+    window.pararInterfaceSuiri = (desativarPush = true) => {
         if (dialogo.open) dialogo.close();
         clearTimeout(atualizacao);
         clearInterval(intervalo);
@@ -234,7 +234,7 @@
         chave = null;
         conectado = false;
         consultaLive = null;
-        window.pararNotificacoesSuiri?.();
+        window.pararNotificacoesSuiri?.(desativarPush);
     };
 
     const iniciar = window.iniciarAppSeguro;
@@ -251,7 +251,7 @@
         const empresa = empresaAtualId;
         const identidade = empresa + ':' + conta.id;
         if (chave === identidade) return;
-        window.pararInterfaceSuiri();
+        window.pararInterfaceSuiri(false);
         chave = identidade;
         window.iniciarNotificacoesSuiri?.();
         if (typeof cliente.channel === 'function') {

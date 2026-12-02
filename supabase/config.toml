@@ -1,0 +1,4 @@
+project_id = "suiri-empresa"
+
+[functions.suiri-enviar-push]
+verify_jwt = false

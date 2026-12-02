@@ -424,7 +424,7 @@ window.aplicarTemaSuiri = function(tema) {
     localStorage.setItem('suiri_tema',tema);
     const escuro = tema === 'escuro' || (tema === 'sistema' && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro';
-    document.querySelector('meta[name="theme-color"]').content = escuro ? '#101e26' : '#f0f5f3';
+    document.querySelector('meta[name="theme-color"]').content = escuro ? '#101827' : '#edf4f6';
 };
 window.aplicarTemaSuiri(localStorage.getItem('suiri_tema') || 'sistema');
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',() => window.aplicarTemaSuiri(localStorage.getItem('suiri_tema') || 'sistema'));

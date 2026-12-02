@@ -10,13 +10,19 @@ import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.BitmapFactory;
 import android.graphics.Insets;
+import android.location.LocationManager;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.provider.Settings;
+import android.service.notification.StatusBarNotification;
 import android.util.Base64;
 import android.view.View;
 import android.view.WindowInsets;
@@ -46,8 +52,9 @@ import java.util.Map;
 
 public final class MainActivity extends Activity {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
-    private static final String CHANNEL = "suiri_alertas_detalhados";
-    private static final String ALERT_ACTION = "br.com.suiri.ABRIR_ALERTAS";
+    private static final String LEGACY_CHANNEL = "suiri_alertas_detalhados";
+    private static final String SOUND_CHANNEL = "suiri_avisos_som_proprio";
+    static final String ALERT_ACTION = "br.com.suiri.ABRIR_ALERTAS";
     private static final int CAMERA_REQUEST = 11;
     private static final int LOCATION_REQUEST = 12;
     private static final int NOTIFICATION_REQUEST = 13;
@@ -58,24 +65,28 @@ public final class MainActivity extends Activity {
     private FrameLayout root;
     private PermissionRequest cameraRequest;
     private GeolocationPermissions.Callback locationCallback;
-    private String notificationPermissionCall;
+    private String permissionCall;
+    private int permissionCode;
     private ValueCallback<Uri[]> picker;
     private String saveRequest;
     private byte[] pendingFile;
     private boolean openAlerts;
     private boolean ready;
     private NotificationManager notifications;
+    private String alertChannel;
+    private Bitmap alertIcon;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         notifications = getSystemService(NotificationManager.class);
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel channel = new NotificationChannel(CHANNEL, "Avisos do Suíri", NotificationManager.IMPORTANCE_HIGH);
-            channel.setDescription("Mensagens da equipe e avisos operacionais");
-            channel.enableVibration(true);
-            channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
-            notifications.createNotificationChannel(channel);
+            NotificationChannel legacy = notifications.getNotificationChannel(LEGACY_CHANNEL);
+            alertChannel = legacy == null || getPreferences(MODE_PRIVATE).getBoolean("usar_som_suiri", false)
+                ? SOUND_CHANNEL : LEGACY_CHANNEL;
+            if (SOUND_CHANNEL.equals(alertChannel)) createSoundChannel(legacy);
+            PushSession.channel(this, alertChannel);
         }
+        alertIcon = BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher_foreground);
 
         root = new FrameLayout(this);
         web = new WebView(this);
@@ -118,6 +129,11 @@ public final class MainActivity extends Activity {
         }
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (ready) web.evaluateJavascript("window.dispatchEvent(new Event('suiri-android-permissoes'))", null);
+    }
+
     private void dispatchOpenAlerts() {
         if (!ready || !openAlerts) return;
         openAlerts = false;
@@ -125,7 +141,7 @@ public final class MainActivity extends Activity {
     }
 
     private void setPalette(boolean dark) {
-        int background = Color.parseColor(dark ? "#10141e" : "#F5F7FA");
+        int background = Color.parseColor(dark ? "#101827" : "#EDF4F6");
         root.setBackgroundColor(background);
         web.setBackgroundColor(background);
         if (Build.VERSION.SDK_INT < 35) {
@@ -155,9 +171,118 @@ public final class MainActivity extends Activity {
         return checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
     }
 
+    private void createSoundChannel(NotificationChannel legacy) {
+        if (notifications.getNotificationChannel(SOUND_CHANNEL) != null) return;
+        int importance = legacy == null ? NotificationManager.IMPORTANCE_HIGH : legacy.getImportance();
+        NotificationChannel channel = new NotificationChannel(SOUND_CHANNEL, "Avisos do Suíri · Som próprio", importance);
+        channel.setDescription("Mensagens da equipe e avisos operacionais");
+        channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
+        channel.setSound(NotificationSoundProvider.soundUri(this), new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+        if (legacy != null && legacy.getVibrationPattern() != null) channel.setVibrationPattern(legacy.getVibrationPattern());
+        channel.enableVibration(legacy == null || legacy.shouldVibrate());
+        notifications.createNotificationChannel(channel);
+    }
+
+    private String notificationSoundState() {
+        if (Build.VERSION.SDK_INT < 26) return "suiri";
+        NotificationChannel channel = notifications.getNotificationChannel(alertChannel);
+        if (channel == null || channel.getImportance() < NotificationManager.IMPORTANCE_DEFAULT
+            || channel.getSound() == null) return "silenciado";
+        Uri sound = channel.getSound();
+        if (NotificationSoundProvider.soundUri(this).equals(sound)) return "suiri";
+        if (RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION).equals(sound)) return "sistema";
+        return "personalizado";
+    }
+
     private boolean allowedNotifications() {
-        return notifications.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 33
-            || has(Manifest.permission.POST_NOTIFICATIONS));
+        if (!notifications.areNotificationsEnabled()
+            || (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS))) return false;
+        if (Build.VERSION.SDK_INT < 26) return true;
+        NotificationChannel channel = notifications.getNotificationChannel(alertChannel);
+        return channel != null && channel.getImportance() != NotificationManager.IMPORTANCE_NONE;
+    }
+
+    private boolean locationEnabled() {
+        LocationManager manager = getSystemService(LocationManager.class);
+        if (manager == null) return false;
+        if (Build.VERSION.SDK_INT >= 28) return manager.isLocationEnabled();
+        return manager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+            || manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+    }
+
+    private boolean permissionDialogBusy() {
+        return permissionCall != null || cameraRequest != null || locationCallback != null;
+    }
+
+    private void requestDevicePermission(String id, String kind) {
+        if (permissionDialogBusy()) {
+            reply(id, false);
+            return;
+        }
+
+        String[] permissions;
+        int code;
+        switch (kind) {
+            case "notificacoes":
+                if (Build.VERSION.SDK_INT < 33 || has(Manifest.permission.POST_NOTIFICATIONS)) {
+                    reply(id, allowedNotifications());
+                    return;
+                }
+                permissions = new String[] {Manifest.permission.POST_NOTIFICATIONS};
+                code = NOTIFICATION_REQUEST;
+                break;
+            case "localizacao":
+                if (has(Manifest.permission.ACCESS_FINE_LOCATION)) {
+                    reply(id, true);
+                    return;
+                }
+                permissions = new String[] {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION};
+                code = LOCATION_REQUEST;
+                break;
+            case "camera":
+                if (has(Manifest.permission.CAMERA)) {
+                    reply(id, true);
+                    return;
+                }
+                permissions = new String[] {Manifest.permission.CAMERA};
+                code = CAMERA_REQUEST;
+                break;
+            default:
+                reply(id, false);
+                return;
+        }
+        permissionCall = id;
+        permissionCode = code;
+        requestPermissions(permissions, code);
+    }
+
+    private Intent appSettings() {
+        return new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null));
+    }
+
+    private void openDeviceSettings(String kind) {
+        Intent intent = appSettings();
+        if ("notificacoes".equals(kind) && Build.VERSION.SDK_INT >= 26) {
+            if (notifications.areNotificationsEnabled()) {
+                intent = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, alertChannel);
+            } else {
+                intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            }
+            intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+        } else if ("localizacao".equals(kind) && !locationEnabled()) {
+            intent = new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS);
+        }
+        try {
+            startActivity(intent);
+        } catch (ActivityNotFoundException error) {
+            try {
+                startActivity(appSettings());
+            } catch (ActivityNotFoundException unavailable) {
+                Toast.makeText(this, "Ajustes do Android indisponíveis.", Toast.LENGTH_SHORT).show();
+            }
+        }
     }
 
     private boolean isLocal(Uri uri) {
@@ -214,7 +339,7 @@ public final class MainActivity extends Activity {
 
     private final class Chrome extends WebChromeClient {
         @Override public void onPermissionRequest(PermissionRequest request) {
-            if (!isLocal(request.getOrigin()) || cameraRequest != null
+            if (!isLocal(request.getOrigin()) || permissionDialogBusy()
                 || !Arrays.equals(request.getResources(), new String[] {PermissionRequest.RESOURCE_VIDEO_CAPTURE})) {
                 request.deny();
                 return;
@@ -231,7 +356,7 @@ public final class MainActivity extends Activity {
         }
 
         @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
-            if (!isLocal(Uri.parse(origin)) || locationCallback != null) {
+            if (!isLocal(Uri.parse(origin)) || permissionDialogBusy()) {
                 callback.invoke(origin, false, false);
                 return;
             }
@@ -259,16 +384,19 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
-        if (code == CAMERA_REQUEST && cameraRequest != null) {
+        if (permissionCall != null && code == permissionCode) {
+            String id = permissionCall;
+            permissionCall = null;
+            boolean allowed = code == NOTIFICATION_REQUEST ? allowedNotifications()
+                : has(code == LOCATION_REQUEST ? Manifest.permission.ACCESS_FINE_LOCATION : Manifest.permission.CAMERA);
+            reply(id, allowed);
+        } else if (code == CAMERA_REQUEST && cameraRequest != null) {
             if (has(Manifest.permission.CAMERA)) cameraRequest.grant(cameraRequest.getResources());
             else cameraRequest.deny();
             cameraRequest = null;
         } else if (code == LOCATION_REQUEST && locationCallback != null) {
             locationCallback.invoke(ORIGIN, has(Manifest.permission.ACCESS_COARSE_LOCATION), false);
             locationCallback = null;
-        } else if (code == NOTIFICATION_REQUEST && notificationPermissionCall != null) {
-            reply(notificationPermissionCall, allowedNotifications());
-            notificationPermissionCall = null;
         }
     }
 
@@ -295,8 +423,36 @@ public final class MainActivity extends Activity {
         web.evaluateJavascript("window.suiriResultadoNativo?.(" + JSONObject.quote(id) + "," + result + ")", null);
     }
 
-    private void displayNotifications(String events) {
-        if (!allowedNotifications()) return;
+    private void registerPush(String id, String identity) {
+        if (identity == null || identity.length() > 120 || !allowedNotifications()) {
+            reply(id, false);
+            return;
+        }
+        try {
+            Class<?> firebase = Class.forName("br.com.suiri.empresa.FirebasePush");
+            JSONObject registration = PushSession.bind(this, identity);
+            String session = registration.getString("sessao");
+            ValueCallback<String> callback = token -> runOnUiThread(() -> {
+                if (token == null || !PushSession.matches(this, session)) {
+                    reply(id, false);
+                    return;
+                }
+                try {
+                    registration.put("token", token);
+                    web.evaluateJavascript("window.suiriResultadoNativo?.(" + JSONObject.quote(id) + ","
+                        + registration.toString() + ")", null);
+                } catch (JSONException error) {
+                    reply(id, false);
+                }
+            });
+            firebase.getMethod("token", android.content.Context.class, ValueCallback.class).invoke(null, this, callback);
+        } catch (ReflectiveOperationException | JSONException unavailable) {
+            reply(id, false);
+        }
+    }
+
+    private boolean displayNotifications(String events) {
+        if (!allowedNotifications()) return false;
         try {
             JSONArray list = new JSONArray(events);
             for (int i = 0; i < list.length(); i++) {
@@ -304,32 +460,48 @@ public final class MainActivity extends Activity {
                 String id = item.getString("id");
                 String title = item.optString("titulo", "Aviso do Suíri");
                 String body = item.optString("detalhe", "");
+                String category = item.optString("categoria", "");
+                long when = item.optLong("instante", 0L);
                 Intent intent = new Intent(this, MainActivity.class).setAction(ALERT_ACTION);
                 PendingIntent pending = PendingIntent.getActivity(this, 0, intent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                 Notification.Builder builder;
+                Notification.Builder publicBuilder;
                 if (Build.VERSION.SDK_INT >= 26) {
-                    builder = new Notification.Builder(this, CHANNEL);
+                    builder = new Notification.Builder(this, alertChannel);
+                    publicBuilder = new Notification.Builder(this, alertChannel);
                 } else {
+                    publicBuilder = new Notification.Builder(this);
                     builder = new Notification.Builder(this)
                         .setPriority(Notification.PRIORITY_HIGH)
-                        .setDefaults(Notification.DEFAULT_SOUND | Notification.DEFAULT_VIBRATE);
+                        .setDefaults(Notification.DEFAULT_VIBRATE)
+                        .setSound(NotificationSoundProvider.soundUri(this));
                 }
+                Notification publicNotice = publicBuilder.setSmallIcon(R.drawable.ic_alert)
+                    .setContentTitle("Novo aviso do Suíri")
+                    .setContentText("Abra o app para ver os detalhes.")
+                    .setShowWhen(false).build();
+                if (!category.isEmpty()) builder.setSubText(category);
+                if (when > 0L) builder.setWhen(when);
                 Notification notification = builder
                     .setSmallIcon(R.drawable.ic_alert)
-                    .setLargeIcon(BitmapFactory.decodeResource(getResources(), R.drawable.suiri_alerta_logo))
+                    .setLargeIcon(alertIcon)
                     .setColor(getColor(R.color.suiri_alert_accent))
                     .setContentTitle(title)
                     .setContentText(body)
                     .setStyle(new Notification.BigTextStyle().bigText(body))
                     .setContentIntent(pending)
                     .setAutoCancel(true)
+                    .setShowWhen(when > 0L)
                     .setVisibility(Notification.VISIBILITY_PRIVATE)
+                    .setPublicVersion(publicNotice)
                     .build();
                 notifications.notify(id, 1, notification);
             }
+            return list.length() > 0;
         } catch (JSONException | SecurityException error) {
             android.util.Log.w("Suiri", "Falha ao exibir um aviso", error);
+            return false;
         }
     }
 
@@ -414,17 +586,73 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> notifications.cancelAll());
         }
 
-        @JavascriptInterface public void requestNotifications(String id) {
+        @JavascriptInterface public void cancelNotificationCategory(String kind) {
+            if (kind == null || !kind.matches("[a-zA-Z]+")) return;
+            String prefix = kind + ":";
             runOnUiThread(() -> {
-                if (Build.VERSION.SDK_INT < 33 || has(Manifest.permission.POST_NOTIFICATIONS)) {
-                    reply(id, allowedNotifications());
-                } else if (notificationPermissionCall == null) {
-                    notificationPermissionCall = id;
-                    requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_REQUEST);
-                } else {
-                    reply(id, false);
+                for (StatusBarNotification notification : notifications.getActiveNotifications()) {
+                    String tag = notification.getTag();
+                    if (tag != null && tag.startsWith(prefix)) notifications.cancel(tag, notification.getId());
                 }
             });
+        }
+
+        @JavascriptInterface public void requestPush(String id, String identity) {
+            runOnUiThread(() -> registerPush(id, identity));
+        }
+
+        @JavascriptInterface public void pushCategories(String session, String categories) {
+            if (categories != null && categories.length() <= 256) PushSession.categories(MainActivity.this, session, categories);
+        }
+
+        @JavascriptInterface public void clearPush() {
+            PushSession.clear(MainActivity.this);
+        }
+
+        @JavascriptInterface public void requestNotifications(String id) {
+            runOnUiThread(() -> MainActivity.this.requestDevicePermission(id, "notificacoes"));
+        }
+
+        @JavascriptInterface public String permissionState() {
+            JSONObject state = new JSONObject();
+            try {
+                boolean requestNotifications = Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS);
+                state.put("notificacoes", allowedNotifications() ? "permitidas" : requestNotifications ? "pendentes" : "bloqueadas");
+                state.put("localizacao", has(Manifest.permission.ACCESS_FINE_LOCATION) ? "precisa"
+                    : has(Manifest.permission.ACCESS_COARSE_LOCATION) ? "aproximada" : "pendente");
+                state.put("localizacaoLigada", locationEnabled());
+                state.put("camera", has(Manifest.permission.CAMERA));
+                state.put("som", notificationSoundState());
+                state.put("podeAtivarSom", LEGACY_CHANNEL.equals(alertChannel));
+                return state.toString();
+            } catch (JSONException error) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface public void requestDevicePermission(String id, String kind) {
+            runOnUiThread(() -> MainActivity.this.requestDevicePermission(id, kind == null ? "" : kind));
+        }
+
+        @JavascriptInterface public void openPermissionSettings(String kind) {
+            runOnUiThread(() -> openDeviceSettings(kind));
+        }
+
+        @JavascriptInterface public void useSuiriSound() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT < 26 || !LEGACY_CHANNEL.equals(alertChannel)) return;
+                createSoundChannel(notifications.getNotificationChannel(LEGACY_CHANNEL));
+                alertChannel = SOUND_CHANNEL;
+                PushSession.channel(MainActivity.this, alertChannel);
+                getPreferences(MODE_PRIVATE).edit().putBoolean("usar_som_suiri", true).apply();
+                web.evaluateJavascript("window.dispatchEvent(new Event('suiri-android-permissoes'))", null);
+            });
+        }
+
+        @JavascriptInterface public void testNotification(String id) {
+            runOnUiThread(() -> reply(id, displayNotifications("[{\"id\":\"suiri_teste_notificacao\","
+                + "\"titulo\":\"Aviso de teste\",\"categoria\":\"Notificações\",\"instante\":" + System.currentTimeMillis()
+                + ",\"detalhe\":\"Confira o ícone e o som deste aviso na bandeja do Android.\"}]")));
         }
 
         @JavascriptInterface public void saveFile(String id, String encoded, String name, String mime) {

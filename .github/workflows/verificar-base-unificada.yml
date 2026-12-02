@@ -21,6 +21,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
       - name: Testar com dados fictícios
         env:
           TZ: America/Sao_Paulo
@@ -67,6 +70,16 @@ jobs:
             exit 1
           fi
           printf '%s\n' "$erro" | grep -F 'O certificado de assinatura difere do APK publicado.'
+      - name: Compilar APK de verificação com o Firebase Messaging
+        env:
+          SUIRI_ANDROID_PUSH: '1'
+          SUIRI_TEST_KEYSTORE: ${{ runner.temp }}/suiri-verificacao.jks
+        run: |
+          apk="${RUNNER_TEMP}/Suiri-Push-Verificacao.apk"
+          bash android/build-test.sh "${RUNNER_TEMP}/suiri-web" "$apk"
+          "$ANDROID_SDK_ROOT/build-tools/35.0.0/aapt2" dump xmltree "$apk" --file AndroidManifest.xml > "${RUNNER_TEMP}/suiri-push-manifesto"
+          grep -F 'com.google.firebase.MESSAGING_EVENT' "${RUNNER_TEMP}/suiri-push-manifesto"
+          python3 android/package-web.py "${RUNNER_TEMP}/suiri-web" "$apk" "${RUNNER_TEMP}/Suiri-Push-Verificacao.zip"
       - name: Gerar APK de prévia instalável em paralelo
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/fase-2-base-unificada'
         env:
