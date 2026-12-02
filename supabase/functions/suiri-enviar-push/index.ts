@@ -8,6 +8,8 @@ const titles: Record<string, string> = {
   tarefaFim: "Tarefa concluída",
   pontoEntrada: "Entrada registrada",
   pontoSaida: "Saída registrada",
+  pontoPausa: "Pausa do expediente iniciada",
+  pontoRetorno: "Retorno da pausa registrado",
   consumo: "Consumo registrado",
   revisao: "Atualização de consumo",
   pedido: "Atualização de reposição",
@@ -15,7 +17,35 @@ const titles: Record<string, string> = {
 };
 
 type ContaServico = { project_id: string; client_email: string; private_key: string };
-type Entrega = { id: string; reserva: string; token: string; sessao: string; categoria: string; evento: string; instante: string };
+const acoes: Record<string, string> = {
+  tarefaInicio: "iniciou uma tarefa",
+  tarefaFim: "finalizou uma tarefa",
+  pontoEntrada: "iniciou o expediente",
+  pontoSaida: "finalizou o expediente",
+  pontoPausa: "pausou o expediente",
+  pontoRetorno: "retornou da pausa",
+};
+
+type Conteudo = { nome?: string; tarefa?: string; horario?: string; instante?: string };
+type Entrega = {
+  id: string; reserva: string; token: string; sessao: string;
+  categoria: string; evento: string; instante: string; conteudo?: Conteudo | null;
+};
+
+function textoDoEvento(evento: Entrega) {
+  const titulo = titles[evento.categoria];
+  const acao = acoes[evento.categoria];
+  if (!titulo) return null;
+  if (!acao || !evento.conteudo) {
+    return { titulo, detalhe: "Abra o Suíri Empresa para ver os detalhes." };
+  }
+  const { nome, tarefa, horario } = evento.conteudo;
+  return {
+    titulo: nome ? nome + " " + acao : titulo,
+    detalhe: [tarefa, horario && "Às " + horario].filter(Boolean).join("\n")
+      || "Abra o Suíri Empresa para ver os detalhes.",
+  };
+}
 
 const enc = new TextEncoder();
 const base64url = (bytes: Uint8Array) =>
@@ -61,8 +91,8 @@ async function google(conta: ContaServico) {
 
 async function entregar(endereco: string, token: string, evento: Entrega) {
   try {
-    const titulo = titles[evento.categoria];
-    if (!titulo) return "rejeitado";
+    const texto = textoDoEvento(evento);
+    if (!texto) return "rejeitado";
     const resposta = await fetch(endereco, {
       method: "POST", signal: AbortSignal.timeout(10000),
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
@@ -71,10 +101,9 @@ async function entregar(endereco: string, token: string, evento: Entrega) {
         data: {
           id: evento.categoria + ":push:" + evento.evento,
           categoria: evento.categoria,
-          titulo,
-          detalhe: "Abra o Suíri Empresa para ver os detalhes.",
+          ...texto,
           sessao: evento.sessao,
-          instante: String(Date.parse(evento.instante) || 0),
+          instante: String(Date.parse(evento.conteudo?.instante || evento.instante) || 0),
         },
         android: { priority: "high", ttl: "3600s" },
       } }),

@@ -6,12 +6,14 @@ const banco = await criarBanco();
 try {
     await banco.exec('create role service_role');
     for (const arquivo of ['02_CONSUMO_APROVACOES', '06_PONTUACAO_TAREFAS', '09_CONFIGURACAO_MODULOS',
-        '10_RANKING_POR_EMPRESA', '11_VINCULOS_E_ACESSO_POR_EMPRESA', '21_NOTIFICACOES_PUSH', '21_NOTIFICACOES_PUSH']) {
+        '10_RANKING_POR_EMPRESA', '11_VINCULOS_E_ACESSO_POR_EMPRESA', '15_EXECUCAO_E_EDICAO_DE_TAREFAS',
+        '20_MOMENTOS_DE_DESCANSO', '21_NOTIFICACOES_PUSH', '21_NOTIFICACOES_PUSH',
+        '22_NOTIFICACOES_DETALHADAS', '22_NOTIFICACOES_DETALHADAS']) {
         await banco.exec(readFileSync('banco/' + arquivo + '.sql', 'utf8'));
     }
 
     const categorias = ['mural','mensagem','vencimento','atraso','pagamento','tarefaInicio','tarefaFim',
-        'pontoEntrada','pontoSaida','consumo','revisao','pedido','aprovacao'];
+        'pontoEntrada','pontoSaida','pontoPausa','pontoRetorno','consumo','revisao','pedido','aprovacao'];
     async function membro(nome, cnpj, setor) {
         const id = crypto.randomUUID();
         await banco.query('insert into auth.users(id,email) values($1,$2)', [id, nome + '@example.com']);
@@ -56,6 +58,16 @@ try {
     const ponto = (await como(banco, frente.id,
         "insert into livro_ponto(empresa_id,perfil_id,data_registro,status_turno,horario_entrada) values($1,$2,current_date,'presente',now()) returning id",
         [admin.empresa,frente.id])).rows[0].id;
+    const autonoma = (await como(banco, frente.id, `insert into tarefas
+        (empresa_id,titulo,criado_por,assumido_por,autonoma,status,hora_inicio)
+        values($1,'Repor toalhas',$2,$2,true,'em_andamento',now()) returning id`,
+        [admin.empresa,frente.id])).rows[0].id;
+    await como(banco, frente.id,
+        "update tarefas set status='aguardando_aprovacao',hora_fim=now() where id=$1", [autonoma]);
+    await como(banco, admin.id, "update tarefas set status='concluida',hora_fim=now() where id=$1", [autonoma]);
+    await como(banco, frente.id, 'select public.suiri_registrar_descanso_v1($1,true,0)', [ponto]);
+    await como(banco, frente.id, 'select public.suiri_registrar_descanso_v1($1,false,1)', [ponto]);
+    await como(banco, frente.id, 'select public.suiri_registrar_descanso_v1($1,true,1)', [ponto]);
     await como(banco, frente.id,
         "update livro_ponto set horario_saida=now(),status_turno='presente' where id=$1",[ponto]);
     await como(banco, admin.id,
@@ -86,12 +98,29 @@ try {
     assert.deepEqual(new Set(registros.filter(x => x.categoria === 'mural').map(x => x.perfil_id)), new Set([frente.id, admin.id]));
     assert.deepEqual(registros.filter(x => x.categoria === 'vencimento').map(x => x.perfil_id), [admin.id]);
     assert.deepEqual(registros.filter(x => x.categoria === 'atraso').map(x => x.perfil_id), [admin.id]);
+    const avisosOperacionais = (await banco.query(`
+        select categoria, audiencia->'conteudo' as conteudo
+        from suiri_private.push_eventos
+        where categoria in ('tarefaInicio','tarefaFim','pontoEntrada','pontoSaida','pontoPausa','pontoRetorno')
+    `)).rows;
+    const porCategoria = categoria => avisosOperacionais.filter(evento => evento.categoria === categoria).map(evento => evento.conteudo);
+    const porTarefa = (categoria, titulo) => porCategoria(categoria).find(evento => evento.tarefa === titulo);
+    assert.equal(porTarefa('tarefaInicio','Tarefa').nome, 'frente');
+    assert.equal(porTarefa('tarefaFim','Tarefa').nome, 'admin');
+    assert.equal(porTarefa('tarefaFim','Repor toalhas').nome, 'frente');
+    for (const [categoria, total] of [['pontoEntrada',1], ['pontoPausa',2], ['pontoRetorno',1], ['pontoSaida',1]]) {
+        assert.equal(porCategoria(categoria).length, total);
+        assert.ok(porCategoria(categoria).every(e => e.nome === 'frente' && /^\d{2}:\d{2}$/.test(e.horario)));
+        assert.ok(registros.filter(x => x.categoria === categoria).every(x => [admin.id,frente.id].includes(x.perfil_id)));
+    }
+    assert.ok(registros.filter(x => x.categoria === 'mensagem').every(x => !x.audiencia.conteudo));
 
     await registrar(frente, categorias.filter(x => x !== 'mensagem'));
     await banco.query('update suiri_private.vinculos_empresa set ativo=false where usuario_id=$1',[cozinha.id]);
     const reserva = (await banco.query('select * from suiri_push_reservar_v1()')).rows;
     assert.ok(reserva.length);
     assert.ok(reserva.every(e => e.sessao !== cozinha.sessao && e.categoria !== 'mensagem'));
+    assert.equal(reserva.find(e => e.categoria === 'tarefaFim' && e.conteudo.tarefa === 'Tarefa').conteudo.nome, 'admin');
     assert.equal(await registrar(admin), true);
     assert.equal((await banco.query('select * from suiri_push_reservar_v1()')).rows.length, 0);
     const primeira = reserva[0];
@@ -107,7 +136,7 @@ try {
     assert.equal((await banco.query('select perfil_id from suiri_private.push_aparelhos where instalacao=$1',
         [frente.instalacao])).rows[0].perfil_id, externa.id);
     assert.ok((await banco.query('select * from suiri_push_reservar_v1()')).rows.every(x => x.sessao !== frente.sessao));
-    console.log('Push: 13 categorias, empresas e destinatários isolados, preferências, lease, reenvio e troca de conta passaram.');
+    console.log('Push: 15 categorias, nomes e horários, pausas, destinatários isolados, reenvio e troca de conta passaram.');
 } finally {
     await banco.close();
 }

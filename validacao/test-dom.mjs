@@ -184,6 +184,16 @@ await inicioTarefa;
 assert.equal(el(emServico).classList.contains('oculto'), false);
 assert.equal(toggleServico.getAttribute('aria-expanded'), 'true');
 assert.ok(el(emServico).contains(cardMissao(rotinaAoVivo)));
+const foco = () => el('suiri-missao-foco');
+assert.equal(foco().open, true);
+assert.equal(el('suiri-missao-foco-titulo').textContent, 'Rotina QA do Ao vivo');
+assert.equal(el('suiri-missao-rapida').hidden, false);
+assert.equal(foco().querySelector('.suiri-missao-faixa.extras').getAttribute('aria-valuemax'), '2');
+assert.equal(foco().querySelector('.suiri-missao-faixa.obrigatorias'), null);
+click('[data-missao-voltar]');
+assert.equal(foco().open, false);
+await acionarTarefa(cardMissao(rotinaAoVivo).querySelector('.suiri-missao-titulo-abrir'));
+assert.equal(foco().open, true);
 assert.ok(cardMissao(rotinaAoVivo).querySelector('details').open);
 assert.equal(cardMissao(rotinaAoVivo).querySelectorAll('.missao-itens input[type="checkbox"]').length, 0);
 const botoesItens = () => [...cardMissao(rotinaAoVivo).querySelectorAll('.missao-acao-item')];
@@ -198,6 +208,7 @@ await win.acaoTarefaSuiri(rotinaAoVivo.id, 'retomar');
 assert.deepEqual(botoesItens().map(b => b.textContent), ['Finalizar', 'Iniciar']);
 await acionarTarefa(botoesItens()[0]);
 assert.deepEqual(botoesItens().map(b => b.textContent), ['Reabrir', 'Iniciar']);
+assert.equal(foco().querySelector('.suiri-missao-faixa.extras').getAttribute('aria-valuenow'), '1');
 const finalizarTarefa = cardMissao(rotinaAoVivo).querySelector('.missao-acoes .btn-concluir');
 assert.equal(finalizarTarefa.textContent, 'Finalizar tarefa');
 const tentativaFinalizacao = acionarTarefa(finalizarTarefa);
@@ -210,6 +221,7 @@ await como(db, adminMissao, `update tarefas set status='concluida', hora_fim=$2 
     [rotinaAoVivo.id, hojeOperacao + 'T10:03:00-03:00']);
 await como(db, adminMissao, "update tarefas set status='pendente', hora_inicio=null, hora_fim=null where id=$1", [rotinaAoVivo.id]);
 await win.carregarTarefas();
+assert.equal(foco().open, false);
 await win.carregarPainelAoVivo();
 const detalheAoVivo = [...win.document.querySelectorAll('#lista-historico-diario details')]
     .find(registro => registro.querySelector('summary').textContent.includes('Rotina QA do Ao vivo'));
@@ -225,6 +237,52 @@ await db.query('delete from suiri_historico_tarefas where tarefa_id=$1', [rotina
 await db.query('delete from tarefas where id=$1', [rotinaAoVivo.id]);
 await win.carregarTarefas();
 console.log('Ao vivo e Missão: Pegar expande, subtarefas passam de Iniciar a Finalizar e a tarefa exige confirmação: PASS');
+
+const staffFoco = users['staff@example.com'];
+const {rows: [missaoMista, missaoParalela]} = await db.query(`insert into tarefas
+    (empresa_id, titulo, status, criado_por, assumido_por, hora_inicio, subitens)
+    values ($1,'Separar materiais','em_andamento',$2,$3,now(),$4),
+           ($1,'Repor o balcão','em_andamento',$2,$3,now(),'[]')
+    returning id`, [empresaMissao, adminMissao, staffFoco.id, JSON.stringify([
+    {id: 'obrigatoria', texto: 'Separar caixas'},
+    {id: 'extra', texto: 'Organizar etiquetas', opcional: true}
+])]);
+const {rows: [pontoFoco]} = await db.query(`insert into livro_ponto
+    (empresa_id, perfil_id, data_registro, status_turno, horario_entrada)
+    values ($1,$2,$3,'presente',now()) returning id`, [empresaMissao, staffFoco.id, hojeOperacao]);
+await win.carregarTarefas();
+await win.carregarPainelAoVivo();
+const aoVivoFoco = [...win.document.querySelectorAll('.suiri-missao-ao-vivo-item')]
+    .find(item => item.getAttribute('aria-label') === 'Separar materiais');
+assert.ok(aoVivoFoco);
+assert.equal(aoVivoFoco.querySelector('.obrigatorias').getAttribute('aria-valuemax'), '1');
+assert.equal(aoVivoFoco.querySelector('.extras').getAttribute('aria-valuemax'), '1');
+assert.equal(el('suiri-missao-rapida').hidden, true);
+
+await abrir(staffFoco);
+await win.carregarTarefas();
+assert.equal(win.suiriMissaoFoco.abrir(missaoMista.id), true);
+assert.equal(sel('[data-missao-finalizar]').disabled, true);
+const seletorFoco = sel('.suiri-missao-escolha select');
+assert.equal(seletorFoco.options.length, 2);
+seletorFoco.value = missaoParalela.id;
+seletorFoco.dispatchEvent(new win.Event('change'));
+assert.match(foco().textContent, /Repor o balcão.*Sem subtarefas/s);
+seletorFoco.value = missaoMista.id;
+seletorFoco.dispatchEvent(new win.Event('change'));
+await acionarTarefa(sel('#suiri-missao-foco [data-subitem="obrigatoria"]'));
+await acionarTarefa(sel('#suiri-missao-foco [data-subitem="obrigatoria"]'));
+assert.equal(sel('[data-missao-finalizar]').disabled, false);
+assert.equal(foco().querySelector('.suiri-missao-faixa.obrigatorias').getAttribute('aria-valuenow'), '1');
+assert.equal(foco().querySelector('.suiri-missao-faixa.extras').getAttribute('aria-valuenow'), '0');
+await responderOperacao('[data-missao-finalizar]', /finalizar esta tarefa/);
+await esperar(() => !foco().open);
+assert.match(el('suiri-missao-rapida').getAttribute('aria-label'), /Repor o balcão/);
+await db.query('delete from suiri_historico_tarefas where tarefa_id=$1', [missaoMista.id]);
+await db.query('delete from tarefas where id in ($1,$2)', [missaoMista.id, missaoParalela.id]);
+await db.query('delete from livro_ponto where id=$1', [pontoFoco.id]);
+await abrir(users['admin@example.com']);
+console.log('Foco e progresso ao vivo: telas de funcionário e gestão, múltiplas missões e opcionais sem bloquear a finalização: PASS');
 
 const coordenadasQA = {latitude: -27.5, longitude: -48.5, accuracy: 8};
 function simularGPS(obterCoordenadas) {
@@ -637,6 +695,12 @@ assert.ok(pontoGPS.horario_saida);
 assert.equal(pontoGPS.ponto_geolocalizacao, null);
 assert.equal(pontoGPS.suiri_descansos.length, 2);
 assert.equal(pontoGPS.descanso_encerrado, true);
+await win.atualizarNotificacoesSuiri();
+const avisosPonto = el('alertas-lista').textContent;
+assert.match(avisosPonto, /Funcionária iniciou o expediente/);
+assert.match(avisosPonto, /Funcionária finalizou o expediente/);
+assert.equal(avisosPonto.match(/Funcionária pausou o expediente/g)?.length, 2);
+assert.equal(avisosPonto.match(/Funcionária retornou da pausa/g)?.length, 1);
 console.log('Ponto pela interface: raio atualizado, entrada e saída dentro e fora da área: PASS');
 
 await abrir(users['admin@example.com']);

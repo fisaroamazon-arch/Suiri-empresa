@@ -2360,6 +2360,7 @@ window.recarregarSessaoSuiri = function() {
     empresaAtualId = null;
     try {
         window.pararInterfaceSuiri?.();
+        window.suiriMissaoFoco?.limpar();
         window.suiriLimparRelatorios?.();
         window.fecharLeitorCameraGestao?.();
     } finally {
@@ -2425,6 +2426,7 @@ if (cliente && cliente.auth) {
         } else if (event === 'SIGNED_OUT') {
             window.pararInterfaceSuiri?.();
             usuarioAtual = null; perfilAtual = null; empresaAtualId = null;
+            window.suiriMissaoFoco?.limpar();
             window.suiriLimparRelatorios?.();
             window.fecharLeitorCameraGestao?.();
             window.inicializarCardapioConsumo?.();

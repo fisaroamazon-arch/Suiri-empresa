@@ -77,7 +77,8 @@
     gamificacao.setAttribute('data-suiri-admin', '');
     gamificacao.addEventListener('toggle', () => { if (gamificacao.open) recompensas.abrir(); });
     agrupar('aparencia', 'Aparência e navegação', [el('suiri-tema').closest('.suiri-ajuste'),
-        el('suiri-gestos').closest('.suiri-ajuste'), el('suiri-ajustes-navegacao')]);
+        el('suiri-visual').closest('.suiri-visual-ajustes'), el('suiri-gestos').closest('.suiri-ajuste'),
+        el('suiri-ajustes-navegacao')]);
     const notificacoes = pagina.querySelector('.suiri-alertas-ajustes');
     notificacoes.querySelector('h2')?.remove();
     notificacoes.classList.remove('cartao-geral');

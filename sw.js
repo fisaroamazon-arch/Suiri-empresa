@@ -5,6 +5,7 @@ const prefixo = 'suiri-empresa:' + escopo.pathname + ':';
 const cacheNome = prefixo + versao;
 const arquivos = [
     'index.html', 'manifest.json', 'marca-suiri.png', 'icon-192x192.png', 'icon-512x512.png',
+    'tema/fundo-claro.webp', 'tema/fundo-escuro.webp',
     'fonts/fonts.css', 'fonts/bricolage-grotesque-latin-ext.woff2', 'fonts/bricolage-grotesque-latin.woff2',
     'fonts/inter-latin-ext.woff2', 'fonts/inter-latin.woff2'
 ];

@@ -65,7 +65,7 @@ def preparar(projeto, destino, ambiente, revisao):
                     'android/android-web.js', 'android/android-web.css'])
     index = (projeto / 'index.html').read_text(encoding='utf-8')
     arquivos.update(m['arquivo'] for m in RECURSOS_RE.finditer(index) if m['arquivo'] != 'suiri-config.js')
-    for pasta in ('vendor', 'fonts', 'wellknown'):
+    for pasta in ('vendor', 'fonts', 'wellknown', 'tema'):
         arquivos.update(p.relative_to(projeto).as_posix() for p in (projeto / pasta).rglob('*') if p.is_file())
     entradas = {nome: hashlib.sha256((projeto / nome).read_bytes()).hexdigest() for nome in sorted(arquivos)}
     identidade = json.dumps({'arquivos': entradas, 'config': config}, sort_keys=True)
