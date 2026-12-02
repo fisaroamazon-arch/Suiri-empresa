@@ -48,7 +48,7 @@ for (const tipo of ['uuid', 'bigint']) {
         await assert.rejects(acao(ajudante, 'iniciar_item', 'a'), {code: '42501'});
         await assert.rejects(editar(colaborador), {code: '42501'});
         await assert.rejects(editar(externo), {code: '42501'});
-        await assert.rejects(editar(admin, {suiri_intervalo_reinicio_dias:8}), {code:'23514'});
+        await assert.rejects(editar(admin, {suiri_intervalo_reinicio_dias:31}), {code:'23514'});
         await editar(admin, {suiri_intervalo_reinicio_dias:3});
         await como(db, ajudante, 'update tarefas set ajudantes = array[$2::uuid] where id = $1', [tarefa, ajudante]);
 

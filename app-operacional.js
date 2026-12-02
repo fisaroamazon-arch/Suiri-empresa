@@ -643,8 +643,8 @@ window.criarTarefa = async function() {
     const id = form.dataset.tarefaId;
     const antiga = id && cacheTarefas.find(tarefa => String(tarefa.id) === id);
     const intervalo = Number(valor('select-intervalo-reinicio'));
-    if (!Number.isInteger(intervalo) || intervalo < 1 || intervalo > 7) {
-        return window.mostrarToast('Escolha um intervalo de 1 a 7 dias.', 'erro');
+    if (!Number.isInteger(intervalo) || intervalo < 1 || intervalo > 30) {
+        return window.mostrarToast('Escolha um intervalo de 1 a 30 dias.', 'erro');
     }
     salvar.disabled = true;
     try {

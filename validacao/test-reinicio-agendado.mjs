@@ -65,7 +65,8 @@ for (const [tipoHora, tipoAjudantes] of [['time', 'jsonb'], ['text', 'uuid[]']])
             values (4,'a','concluida',true,'01:30','2024-01-01T14:00Z',7),
                    (5,'b','concluida',true,'01:00','2024-01-01T14:00Z',2),
                    (6,'a','concluida',true,'01:00','2024-01-02T02:50Z',2),
-                   (7,'a','concluida',false,'01:00','2024-01-01T14:00Z',1);
+                   (7,'a','concluida',false,'01:00','2024-01-01T14:00Z',1),
+                   (8,'a','concluida',true,'06:45','2024-01-15T14:00Z',30);
         `);
         assert.equal(await reabrir('a', '2024-01-03T03:00:00Z'), 1, 'reabertura após uma falha no dia anterior');
         assert.equal(await reabrir('a', '2024-01-03T03:59:59Z'), 0, 'ainda antes da segunda data local');
@@ -75,10 +76,13 @@ for (const [tipoHora, tipoAjudantes] of [['time', 'jsonb'], ['text', 'uuid[]']])
         assert.equal(await reabrir('a', '2024-01-08T04:30:00Z'), 0, 'repetição do job');
         assert.equal(await reabrir(null, '2024-01-08T04:30:00Z'), 1, 'a empresa B só reabre no job global');
         assert.equal((await banco.query('select status from tarefas where id=7')).rows[0].status, 'concluida');
-        for (const dias of [0,8]) await assert.rejects(() => banco.query(
+        assert.equal(await reabrir('a', '2024-02-14T09:44:59Z'), 0, 'ainda antes da abertura em 30 dias');
+        assert.equal(await reabrir('a', '2024-02-14T09:45:00Z'), 1, 'abre no mês seguinte');
+        assert.equal(await reabrir('a', '2024-02-14T09:46:00Z'), 0, 'a rotina de 30 dias só reabre uma vez');
+        for (const dias of [0,31]) await assert.rejects(() => banco.query(
             'update tarefas set suiri_intervalo_reinicio_dias=$1 where id=7', [dias]), {code:'23514'});
     } finally {
         await banco.close();
     }
 }
-console.log('Reinício programado: 1 a 7 dias, fuso, recuperação de execução perdida, empresa e compatibilidade: PASS');
+console.log('Reinício programado: 1 a 30 dias, fuso, recuperação de execução perdida, empresa e compatibilidade: PASS');

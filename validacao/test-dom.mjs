@@ -212,12 +212,12 @@ try {
     const pausadaPrazo = {...basePrazo, id:'prazo-pausa', status:'em_andamento', hora_inicio:'2026-02-02T02:30:00Z',
         suiri_pausa_inicio:'2026-02-02T03:00:00Z', suiri_prazo_execucao:'2026-02-02T03:15:00Z'};
     const concluidaAgenda = {...basePrazo, id:'agenda-concluida', status:'concluida', hora_fim:'2026-02-01T02:45:00Z',
-        recorrente:true, suiri_intervalo_reinicio_dias:3, horario_reinicio:'07:15'};
+        recorrente:true, suiri_intervalo_reinicio_dias:30, horario_reinicio:'07:15'};
     win.desenharTarefas([pendentePrazo, noturnaPrazo, pausadaPrazo, concluidaAgenda]);
     assert.equal(cardMissao(pendentePrazo).querySelector('.suiri-prazo-aviso'), null);
     assert.equal(cardMissao(noturnaPrazo).querySelector('.suiri-prazo-aviso').hidden, true);
     assert.equal(cardMissao(pausadaPrazo).querySelector('.suiri-prazo-aviso'), null);
-    assert.match(cardMissao(concluidaAgenda).textContent, /Próxima reabertura · 03\/02\/2026 às 07:15/);
+    assert.match(cardMissao(concluidaAgenda).textContent, /Próxima reabertura · 02\/03\/2026 às 07:15/);
     agoraPrazo = Date.parse('2026-02-02T04:30:00Z');
     win.atualizarPrazoVisivelSuiri();
     assert.equal(cardMissao(pendentePrazo).classList.contains('tarefa-atrasada-alerta'), false);
@@ -240,7 +240,11 @@ win.toggleFormDelegar();
 input('input-tarefa', 'Rotina QA do Ao vivo');
 input('input-inicio-previsto', '08:20');
 input('input-horario-limite-alerta', '10:30');
-input('select-intervalo-reinicio', '3');
+const intervaloReinicio = el('select-intervalo-reinicio');
+assert.equal(intervaloReinicio.value, '1');
+assert.deepEqual(Array.from(intervaloReinicio.options, opcao => Number(opcao.value)),
+    Array.from({length:30}, (_, indice) => indice + 1));
+input('select-intervalo-reinicio', '30');
 win.adicionarCampoSubitem();
 const campoMissao = sel('#form-nova-tarefa .input-subitem-dinamico');
 campoMissao.value = 'Conferir materiais';
@@ -248,11 +252,11 @@ sel('#form-nova-tarefa .subitem-opcional').checked = true;
 await win.criarTarefa();
 const {rows: [rotinaAoVivo]} = await db.query("select * from tarefas where titulo='Rotina QA do Ao vivo'");
 assert.equal(rotinaAoVivo.suiri_inicio_previsto, '08:20:00');
-assert.equal(rotinaAoVivo.suiri_intervalo_reinicio_dias, 3);
+assert.equal(rotinaAoVivo.suiri_intervalo_reinicio_dias, 30);
 assert.equal(rotinaAoVivo.subitens[0].opcional, true);
 win.editarTarefaCompleta(rotinaAoVivo.id);
 assert.equal(el('input-inicio-previsto').value, '08:20');
-assert.equal(el('select-intervalo-reinicio').value, '3');
+assert.equal(intervaloReinicio.value, '30');
 el('check-tarefa-itens-obrigatorios').checked = false;
 input('input-instrucao', 'Orientação da operação');
 win.adicionarCampoSubitem();

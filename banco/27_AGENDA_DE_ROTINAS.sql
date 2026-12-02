@@ -2,7 +2,7 @@ begin;
 
 alter table public.tarefas
     add column if not exists suiri_intervalo_reinicio_dias smallint not null default 1
-        constraint suiri_intervalo_reinicio_valido check (suiri_intervalo_reinicio_dias between 1 and 7);
+        constraint suiri_intervalo_reinicio_valido check (suiri_intervalo_reinicio_dias between 1 and 30);
 
 -- O job já agendado chama esta função. O horário fica associado à data devida,
 -- assim um minuto perdido não adia a reabertura para o próximo dia.
