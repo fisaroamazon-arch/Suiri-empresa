@@ -10,10 +10,13 @@ import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.BitmapFactory;
 import android.graphics.Insets;
 import android.location.LocationManager;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -49,7 +52,8 @@ import java.util.Map;
 
 public final class MainActivity extends Activity {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
-    private static final String CHANNEL = "suiri_alertas_detalhados";
+    private static final String LEGACY_CHANNEL = "suiri_alertas_detalhados";
+    private static final String SOUND_CHANNEL = "suiri_avisos_som_proprio";
     private static final String ALERT_ACTION = "br.com.suiri.ABRIR_ALERTAS";
     private static final int CAMERA_REQUEST = 11;
     private static final int LOCATION_REQUEST = 12;
@@ -69,17 +73,19 @@ public final class MainActivity extends Activity {
     private boolean openAlerts;
     private boolean ready;
     private NotificationManager notifications;
+    private String alertChannel;
+    private Bitmap alertIcon;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         notifications = getSystemService(NotificationManager.class);
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel channel = new NotificationChannel(CHANNEL, "Avisos do Suíri", NotificationManager.IMPORTANCE_HIGH);
-            channel.setDescription("Mensagens da equipe e avisos operacionais");
-            channel.enableVibration(true);
-            channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
-            notifications.createNotificationChannel(channel);
+            NotificationChannel legacy = notifications.getNotificationChannel(LEGACY_CHANNEL);
+            alertChannel = legacy == null || getPreferences(MODE_PRIVATE).getBoolean("usar_som_suiri", false)
+                ? SOUND_CHANNEL : LEGACY_CHANNEL;
+            if (SOUND_CHANNEL.equals(alertChannel)) createSoundChannel(legacy);
         }
+        alertIcon = BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher_foreground);
 
         root = new FrameLayout(this);
         web = new WebView(this);
@@ -164,11 +170,35 @@ public final class MainActivity extends Activity {
         return checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
     }
 
+    private void createSoundChannel(NotificationChannel legacy) {
+        if (notifications.getNotificationChannel(SOUND_CHANNEL) != null) return;
+        int importance = legacy == null ? NotificationManager.IMPORTANCE_HIGH : legacy.getImportance();
+        NotificationChannel channel = new NotificationChannel(SOUND_CHANNEL, "Avisos do Suíri · Som próprio", importance);
+        channel.setDescription("Mensagens da equipe e avisos operacionais");
+        channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
+        channel.setSound(NotificationSoundProvider.soundUri(this), new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+        if (legacy != null && legacy.getVibrationPattern() != null) channel.setVibrationPattern(legacy.getVibrationPattern());
+        channel.enableVibration(legacy == null || legacy.shouldVibrate());
+        notifications.createNotificationChannel(channel);
+    }
+
+    private String notificationSoundState() {
+        if (Build.VERSION.SDK_INT < 26) return "suiri";
+        NotificationChannel channel = notifications.getNotificationChannel(alertChannel);
+        if (channel == null || channel.getImportance() < NotificationManager.IMPORTANCE_DEFAULT
+            || channel.getSound() == null) return "silenciado";
+        Uri sound = channel.getSound();
+        if (NotificationSoundProvider.soundUri(this).equals(sound)) return "suiri";
+        if (RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION).equals(sound)) return "sistema";
+        return "personalizado";
+    }
+
     private boolean allowedNotifications() {
         if (!notifications.areNotificationsEnabled()
             || (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS))) return false;
         if (Build.VERSION.SDK_INT < 26) return true;
-        NotificationChannel channel = notifications.getNotificationChannel(CHANNEL);
+        NotificationChannel channel = notifications.getNotificationChannel(alertChannel);
         return channel != null && channel.getImportance() != NotificationManager.IMPORTANCE_NONE;
     }
 
@@ -235,7 +265,7 @@ public final class MainActivity extends Activity {
         if ("notificacoes".equals(kind) && Build.VERSION.SDK_INT >= 26) {
             if (notifications.areNotificationsEnabled()) {
                 intent = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_CHANNEL_ID, CHANNEL);
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, alertChannel);
             } else {
                 intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
             }
@@ -401,27 +431,41 @@ public final class MainActivity extends Activity {
                 String id = item.getString("id");
                 String title = item.optString("titulo", "Aviso do Suíri");
                 String body = item.optString("detalhe", "");
+                String category = item.optString("categoria", "");
+                long when = item.optLong("instante", 0L);
                 Intent intent = new Intent(this, MainActivity.class).setAction(ALERT_ACTION);
                 PendingIntent pending = PendingIntent.getActivity(this, 0, intent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                 Notification.Builder builder;
+                Notification.Builder publicBuilder;
                 if (Build.VERSION.SDK_INT >= 26) {
-                    builder = new Notification.Builder(this, CHANNEL);
+                    builder = new Notification.Builder(this, alertChannel);
+                    publicBuilder = new Notification.Builder(this, alertChannel);
                 } else {
+                    publicBuilder = new Notification.Builder(this);
                     builder = new Notification.Builder(this)
                         .setPriority(Notification.PRIORITY_HIGH)
-                        .setDefaults(Notification.DEFAULT_SOUND | Notification.DEFAULT_VIBRATE);
+                        .setDefaults(Notification.DEFAULT_VIBRATE)
+                        .setSound(NotificationSoundProvider.soundUri(this));
                 }
+                Notification publicNotice = publicBuilder.setSmallIcon(R.drawable.ic_alert)
+                    .setContentTitle("Novo aviso do Suíri")
+                    .setContentText("Abra o app para ver os detalhes.")
+                    .setShowWhen(false).build();
+                if (!category.isEmpty()) builder.setSubText(category);
+                if (when > 0L) builder.setWhen(when);
                 Notification notification = builder
                     .setSmallIcon(R.drawable.ic_alert)
-                    .setLargeIcon(BitmapFactory.decodeResource(getResources(), R.drawable.suiri_alerta_logo))
+                    .setLargeIcon(alertIcon)
                     .setColor(getColor(R.color.suiri_alert_accent))
                     .setContentTitle(title)
                     .setContentText(body)
                     .setStyle(new Notification.BigTextStyle().bigText(body))
                     .setContentIntent(pending)
                     .setAutoCancel(true)
+                    .setShowWhen(when > 0L)
                     .setVisibility(Notification.VISIBILITY_PRIVATE)
+                    .setPublicVersion(publicNotice)
                     .build();
                 notifications.notify(id, 1, notification);
             }
@@ -537,6 +581,8 @@ public final class MainActivity extends Activity {
                     : has(Manifest.permission.ACCESS_COARSE_LOCATION) ? "aproximada" : "pendente");
                 state.put("localizacaoLigada", locationEnabled());
                 state.put("camera", has(Manifest.permission.CAMERA));
+                state.put("som", notificationSoundState());
+                state.put("podeAtivarSom", LEGACY_CHANNEL.equals(alertChannel));
                 return state.toString();
             } catch (JSONException error) {
                 return "{}";
@@ -551,9 +597,20 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> openDeviceSettings(kind));
         }
 
+        @JavascriptInterface public void useSuiriSound() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT < 26 || !LEGACY_CHANNEL.equals(alertChannel)) return;
+                createSoundChannel(notifications.getNotificationChannel(LEGACY_CHANNEL));
+                alertChannel = SOUND_CHANNEL;
+                getPreferences(MODE_PRIVATE).edit().putBoolean("usar_som_suiri", true).apply();
+                web.evaluateJavascript("window.dispatchEvent(new Event('suiri-android-permissoes'))", null);
+            });
+        }
+
         @JavascriptInterface public void testNotification(String id) {
             runOnUiThread(() -> reply(id, displayNotifications("[{\"id\":\"suiri_teste_notificacao\","
-                + "\"titulo\":\"Suíri Empresa · Aviso de teste\",\"detalhe\":\"As notificações do Android estão funcionando neste aparelho.\"}]")));
+                + "\"titulo\":\"Aviso de teste\",\"categoria\":\"Notificações\",\"instante\":" + System.currentTimeMillis()
+                + ",\"detalhe\":\"Confira o ícone e o som deste aviso na bandeja do Android.\"}]")));
         }
 
         @JavascriptInterface public void saveFile(String id, String encoded, String name, String mime) {

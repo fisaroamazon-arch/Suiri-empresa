@@ -371,6 +371,7 @@ html[data-tema="escuro"] .tag-setor {background:var(--accent-soft)!important;col
 #alertas-lista li + li { margin-top:7px; }
 .suiri-alerta-item { display:grid; gap:4px; width:100%; padding:10px; text-align:left; color:var(--cor-texto); background:var(--input-bg); border:var(--vidro-borda); border-radius:10px; font:inherit; }
 .suiri-alerta-item span { font-size:12px; }
+.suiri-alerta-contexto { color:var(--texto-suave); font-size:11px; }
 .suiri-alerta-novo { border-left:4px solid var(--cor-primaria); }
 .suiri-alertas-ajustes { margin-top:14px; }
 #alertas-preferencias { display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); }

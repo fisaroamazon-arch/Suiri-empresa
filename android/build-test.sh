@@ -45,7 +45,8 @@ mkdir -p "$temp/assets/public" "$temp/res" "$temp/java" "$temp/classes" "$temp/d
 
 cp -r "$web/." "$temp/assets/public/"
 cp -r "$android/res/." "$temp/res/"
-sed "s/android:label=\"$rotulo_manifesto\"/android:label=\"$rotulo\"/" \
+sed -e "s/android:label=\"$rotulo_manifesto\"/android:label=\"$rotulo\"/" \
+    -e "s/android:authorities=\"br\.com\.suiri\.empresa\.alertas\"/android:authorities=\"$pacote.alertas\"/" \
   "$android/AndroidManifest.xml" > "$temp/AndroidManifest.xml"
 
 "$tools/aapt2" compile --dir "$temp/res" -o "$temp/res.zip"
@@ -53,7 +54,7 @@ sed "s/android:label=\"$rotulo_manifesto\"/android:label=\"$rotulo\"/" \
   --min-sdk-version 24 --target-sdk-version 35 \
   --version-code "${SUIRI_VERSION_CODE:-44300}" --version-name "$versao_nome" \
   --rename-manifest-package "$pacote" --java "$temp/java" \
-  -A "$temp/assets" -o "$temp/unsigned.apk" "$temp/res.zip"
+  -A "$temp/assets" -0 wav -o "$temp/unsigned.apk" "$temp/res.zip"
 
 mapfile -t sources < <(find "$android/src" "$temp/java" -name "*.java" -print)
 java -m jdk.compiler/com.sun.tools.javac.Main -source 8 -target 8 -classpath "$platform" \

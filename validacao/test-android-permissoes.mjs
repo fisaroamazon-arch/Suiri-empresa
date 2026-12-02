@@ -5,16 +5,21 @@ import {JSDOM} from 'jsdom';
 
 const html = readFileSync('index.html', 'utf8');
 const ler = arquivo => readFileSync(arquivo, 'utf8');
-const pagina = () => new JSDOM(html, {url: 'https://suiri.test', runScripts: 'outside-only'});
+const pagina = () => new JSDOM(html, {url: 'https://suiri.test', runScripts: 'outside-only', pretendToBeVisual: true});
 const dom = pagina();
 const win = dom.window;
 const el = seletor => win.document.querySelector(seletor);
 const ajustes = [];
 const pedidos = [];
 const canceladas = [];
+const notificacoes = [];
 let avisos = 0;
-const estado = {notificacoes: 'pendentes', localizacao: 'aproximada', localizacaoLigada: false, camera: false};
-Object.defineProperty(win.navigator, 'onLine', {value: false});
+let online = false;
+const estado = {
+    notificacoes: 'pendentes', localizacao: 'aproximada', localizacaoLigada: false, camera: false,
+    som: 'sistema', podeAtivarSom: true
+};
+Object.defineProperty(win.navigator, 'onLine', {get: () => online});
 win.HTMLDialogElement.prototype.showModal = function() { this.open = true; };
 win.HTMLDialogElement.prototype.close = function() { this.open = false; this.dispatchEvent(new win.Event('close')); };
 win.SuiriAndroidNative = {
@@ -29,11 +34,17 @@ win.SuiriAndroidNative = {
         win.suiriResultadoNativo(id, tipo !== 'localizacao');
     },
     openPermissionSettings: tipo => ajustes.push(tipo),
+    useSuiriSound() {
+        estado.som = 'suiri';
+        estado.podeAtivarSom = false;
+        win.dispatchEvent(new win.Event('suiri-android-permissoes'));
+    },
     testNotification(id) {
         avisos++;
         win.suiriResultadoNativo(id, true);
     },
     clearNotifications() {},
+    notifyDetails: dados => notificacoes.push(...JSON.parse(dados)),
     cancelNotificationCategory: tipo => canceladas.push(tipo)
 };
 win.eval(ler('android/android-web.js'));
@@ -43,6 +54,10 @@ const painel = el('#suiri-android-permissoes');
 assert.equal(painel.open, true);
 assert.equal(el('[data-estado="notificacoes"]').textContent, 'Aguardando permissão');
 assert.equal(el('[data-estado="localizacao"]').textContent, 'Desligada no aparelho');
+assert.equal(el('[data-estado="som"]').textContent, 'Som do sistema');
+el('[data-ativar-som]').click();
+assert.equal(el('[data-estado="som"]').textContent, 'Som do Suíri');
+assert.equal(el('[data-ativar-som]').hidden, true);
 assert.equal(el('[data-teste]').disabled, true);
 el('[data-ajustes-localizacao]').click();
 assert.deepEqual(ajustes, ['localizacao']);
@@ -94,6 +109,43 @@ win.iniciarNotificacoesSuiri();
 assert.equal(el('[data-alerta="mural"] [data-opcao="bandeja"]').checked, true);
 el('#ativar-alertas-android').click();
 assert.equal(painel.open, true);
+painel.close();
+
+const registros = {};
+win.cliente = {
+    from(tabela) {
+        return {
+            select() { return this; },
+            eq() { return this; },
+            gte() { return this; },
+            order() { return this; },
+            then(resolve) { resolve({data: registros[tabela] || []}); }
+        };
+    },
+    async rpc() { return {data: {itens: []}}; }
+};
+win.todosRegistrosSuiri = consulta => Promise.resolve(consulta);
+win.podeSuiri = () => false;
+win.obterNomeColaborador = () => 'Pessoa de teste';
+online = true;
+await win.atualizarNotificacoesSuiri();
+registros.tarefas = [{
+    id: 'tarefa', titulo: 'Montar a varanda', assumido_por: 'outra-pessoa',
+    hora_inicio: '2026-12-02T15:47:00Z'
+}];
+registros.itens_comprados = [{
+    id: 'compra', descricao_item: 'Água', perfil_id: 'outra-pessoa',
+    data_compra: '2026-12-02', valor_final: 4.5
+}];
+await win.atualizarNotificacoesSuiri();
+const tarefa = notificacoes.find(item => item.id.startsWith('tarefaInicio:'));
+assert.equal(tarefa.categoria, 'Tarefas iniciadas');
+assert.equal(tarefa.instante, Date.parse('2026-12-02T15:47:00Z'));
+assert.match(tarefa.detalhe, /Montar a varanda\nPor Pessoa de teste/);
+const consumo = notificacoes.find(item => item.id.startsWith('consumo:'));
+assert.equal(consumo.instante, 0);
+assert.match(consumo.detalhe, /R\$\s*4,50/);
+assert.match(el('#alertas-lista').textContent, /02\/12\/2026.*12:47/s);
 win.close();
 
 const navegador = pagina();

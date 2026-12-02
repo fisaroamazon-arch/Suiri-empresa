@@ -29,7 +29,8 @@
         },
         async notificarDetalhes(novas) {
             nativo.notifyDetails(JSON.stringify(novas.map(item => ({
-                id: String(item.id), titulo: String(item.titulo ?? ''), detalhe: String(item.detalhe ?? '')
+                id: String(item.id), titulo: String(item.titulo ?? ''), detalhe: String(item.detalhe ?? ''),
+                categoria: String(item.categoria ?? ''), instante: Number(item.instante) || 0
             }))));
         },
         async limparNotificacoes() { nativo.clearNotifications(); },
@@ -56,6 +57,7 @@
             </div>
             <dl>
                 <dt>Notificações</dt><dd data-estado="notificacoes"></dd>
+                <dt>Som dos avisos</dt><dd data-estado="som"></dd>
                 <dt>Localização</dt><dd data-estado="localizacao"></dd>
                 <dt>Câmera</dt><dd data-estado="camera"></dd>
             </dl>
@@ -65,6 +67,7 @@
                 <button type="button" class="btn-secundario" data-permitir="camera">Permitir câmera</button>
                 <button type="button" class="btn-secundario" data-ajustes>Abrir ajustes do Android</button>
                 <button type="button" class="btn-secundario" data-ajustes-notificacoes>Ajustes das notificações</button>
+                <button type="button" class="btn-secundario" data-ativar-som hidden>Usar som do Suíri</button>
                 <button type="button" class="btn-secundario" data-ajustes-localizacao>Ligar a localização</button>
                 <button type="button" class="btn-principal" data-teste>Enviar aviso de teste</button>
             </div>
@@ -78,6 +81,7 @@
         const teste = dialogo.querySelector('[data-teste]');
         const resultado = dialogo.querySelector('[role="status"]');
         const ajustarNotificacoes = dialogo.querySelector('[data-ajustes-notificacoes]');
+        const ativarSom = dialogo.querySelector('[data-ativar-som]');
         const ligarLocalizacao = dialogo.querySelector('[data-ajustes-localizacao]');
         let solicitando = false;
 
@@ -94,10 +98,16 @@
                 pendente: 'Aguardando permissão'
             }[dados.localizacao] || 'Indisponível') : 'Desligada no aparelho';
             estado('camera').textContent = dados.camera ? 'Permitida' : 'Aguardando permissão';
+            estado('som').textContent = {
+                suiri: 'Som do Suíri',
+                sistema: 'Som do sistema',
+                personalizado: 'Escolhido no Android',
+                silenciado: 'Silenciado no Android'
+            }[dados.som] || 'Indisponível';
             permitir('notificacoes').hidden = dados.notificacoes !== 'pendentes';
             permitir('localizacao').hidden = dados.localizacao === 'precisa';
             permitir('camera').hidden = dados.camera === true;
-            ajustarNotificacoes.hidden = dados.notificacoes === 'permitidas';
+            ativarSom.hidden = dados.podeAtivarSom !== true;
             ligarLocalizacao.hidden = dados.localizacaoLigada !== false;
             teste.disabled = solicitando || dados.notificacoes !== 'permitidas';
             for (const botao of botoesPermissao) botao.disabled = solicitando;
@@ -106,6 +116,7 @@
         fechar.onclick = () => dialogo.close();
         dialogo.querySelector('[data-ajustes]').onclick = () => nativo.openPermissionSettings('aplicativo');
         ajustarNotificacoes.onclick = () => nativo.openPermissionSettings('notificacoes');
+        ativarSom.onclick = () => nativo.useSuiriSound?.();
         ligarLocalizacao.onclick = () => nativo.openPermissionSettings('localizacao');
         for (const botao of botoesPermissao) {
             botao.onclick = async () => {

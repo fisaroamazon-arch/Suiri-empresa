@@ -118,9 +118,19 @@
             botao.classList.toggle('suiri-alerta-novo', !estado.lidos.has(item.id));
             const titulo = document.createElement('strong');
             titulo.textContent = item.titulo;
+            const categoria = document.createElement('small');
+            categoria.className = 'suiri-alerta-contexto';
+            categoria.textContent = categorias[item.tipo];
+            const quando = dataDeAviso(item.data);
+            if (quando) {
+                const data = document.createElement('time');
+                data.dateTime = item.data;
+                data.textContent = quando;
+                categoria.append(' · ', data);
+            }
             const detalhe = document.createElement('span');
             detalhe.textContent = item.detalhe;
-            botao.append(titulo, detalhe);
+            botao.append(categoria, titulo, detalhe);
             botao.onclick = () => {
                 estado.lidos.add(item.id);
                 salvarEstado();
@@ -134,8 +144,19 @@
     }
 
     const diaBrasil = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    const dataHoraBrasil = new Intl.DateTimeFormat('pt-BR', {
+        dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo'
+    });
+    const moedaBrasil = new Intl.NumberFormat('pt-BR', {style: 'currency', currency: 'BRL'});
     const dataCurta = valor => String(valor).slice(0, 10).split('-').reverse().join('/');
-    const hora = valor => new Date(valor).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const instanteDeAviso = valor => /^\d{4}-\d{2}-\d{2}$/.test(valor) ? 0 : Date.parse(valor) || 0;
+    const dataDeAviso = valor => {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) return dataCurta(valor);
+        const instante = instanteDeAviso(valor);
+        return instante ? dataHoraBrasil.format(instante) : '';
+    };
+    const moeda = valor => valor != null && valor !== '' && Number.isFinite(Number(valor)) ? moedaBrasil.format(Number(valor)) : '';
+    const detalhes = (...partes) => partes.filter(Boolean).join('\n');
     const permissao = (...chaves) => chaves.some(chave => window.podeSuiri(chave));
     const pessoa = id => window.obterNomeColaborador?.(id, 'Colaborador') || 'Colaborador';
 
@@ -192,20 +213,21 @@
                 if (!aviso.destinado_a && ![null, '', 'todos', perfil.setor].includes(aviso.setor_destino) && !gestaoConsumo && !permissao('avisos')) continue;
                 adicionar('mural', aprovar ? 'aprovacao' : aviso.destinado_a ? 'mensagem' : 'mural',
                     aviso.id, aviso.criado_em, aviso.titulo || 'Novo aviso',
-                    aviso.mensagem || (aviso.destinado_a ? 'Mensagem para você' : 'Mural de avisos'), ir('operacao', 'secao-quadro-avisos'));
+                    detalhes(aviso.mensagem, aviso.criado_por && `De ${pessoa(aviso.criado_por)}`), ir('operacao', 'secao-quadro-avisos'));
             }
         });
         fonte('inicio', recentes(tabela('tarefas', 'id,titulo,hora_inicio,destinado_a,setor_destinado,criado_por,assumido_por,ajudantes'), 'hora_inicio'), tarefas => {
             for (const tarefa of (tarefas || []).filter(tarefasVisiveis)) {
                 adicionar('inicio', 'tarefaInicio', tarefa.id + ':' + tarefa.hora_inicio, tarefa.hora_inicio,
-                    'Tarefa iniciada', tarefa.titulo, ir('operacao', 'secao-tarefas'));
+                    'Tarefa iniciada', detalhes(tarefa.titulo, tarefa.assumido_por && `Por ${pessoa(tarefa.assumido_por)}`), ir('operacao', 'secao-tarefas'));
             }
         });
         fonte('fim', recentes(tabela('suiri_historico_tarefas', 'id,concluida_em,registro'), 'concluida_em'), tarefas => {
             for (const linha of tarefas || []) {
                 if (!linha.registro || !tarefasVisiveis(linha.registro)) continue;
                 adicionar('fim', 'tarefaFim', linha.id, linha.concluida_em,
-                    'Tarefa concluída', linha.registro.titulo, ir('operacao', 'secao-tarefas'));
+                    'Tarefa concluída', detalhes(linha.registro.titulo, linha.registro.assumido_por && `Por ${pessoa(linha.registro.assumido_por)}`),
+                    ir('operacao', 'secao-tarefas'));
             }
         });
         fonte('ponto', recentes(tabela('livro_ponto', 'id,perfil_id,horario_entrada,horario_saida,data_registro'), 'data_registro', desde.slice(0, 10)), pontos => {
@@ -213,13 +235,13 @@
                 for (const [campo, tipo, titulo] of [['horario_entrada', 'pontoEntrada', 'Entrada registrada'], ['horario_saida', 'pontoSaida', 'Saída registrada']]) {
                     const instante = linha[campo];
                     if (instante) adicionar('ponto', tipo, linha.id + ':' + instante, instante,
-                        titulo, `${pessoa(linha.perfil_id)} · ${hora(instante)}`, ir('operacao', 'status-ponto'));
+                        titulo, pessoa(linha.perfil_id), ir('operacao', 'status-ponto'));
                 }
             }
         });
-        fonte('compras', recentes(tabela('itens_comprados', 'id,perfil_id,descricao_item,data_compra'), 'data_compra', desde.slice(0, 10)), itens => {
+        fonte('compras', recentes(tabela('itens_comprados', 'id,perfil_id,descricao_item,data_compra,valor_final'), 'data_compra', desde.slice(0, 10)), itens => {
             for (const item of itens || []) adicionar('compras', 'consumo', item.id, item.data_compra,
-                'Consumo registrado', item.descricao_item, ir('operacao', 'secao-meu-consumo'));
+                'Consumo registrado', detalhes(item.descricao_item, pessoa(item.perfil_id), moeda(item.valor_final)), ir('operacao', 'secao-meu-consumo'));
         });
         fonte('pedidos', recentes(tabela('pedidos_compra', 'id,mensagem,status,criado_em,criado_por,data_comprado'), 'criado_em'), pedidos => {
             for (const pedido of pedidos || []) {
@@ -242,25 +264,26 @@
             });
         }
         if (permissao('contas', 'gestao')) {
-            const contas = () => tabela('contas_pagar', 'id,fornecedor_descricao,data_vencimento,data_pagamento,status');
+            const contas = () => tabela('contas_pagar', 'id,fornecedor_descricao,data_vencimento,data_pagamento,status,valor');
             const pendentes = () => contas().eq('status', 'pendente');
+            const dadosConta = linha => detalhes(linha.fornecedor_descricao, moeda(linha.valor), `Vencimento em ${dataCurta(linha.data_vencimento)}`);
             fonte('vencimentos', pendentes().gte('data_vencimento', hoje).lte('data_vencimento', ate).order('data_vencimento').limit(100), linhas => {
                 for (const linha of linhas || []) {
                     const data = linha.data_vencimento;
                     const venceHoje = data === hoje;
                     adicionar('vencimentos', 'vencimento', linha.id + ':' + data + (venceHoje ? ':hoje' : ''),
                         hoje, venceHoje ? 'Conta vence hoje' : 'Conta a vencer',
-                        `${linha.fornecedor_descricao} · ${dataCurta(data)}`, ir('gestao', 'suiri-bloco-pagar'));
+                        dadosConta(linha), ir('gestao', 'suiri-bloco-pagar'));
                 }
             });
             const ontem = diaBrasil.format(agora - 86400000);
             fonte('atrasos', pendentes().lte('data_vencimento', ontem).order('data_vencimento', { ascending: false }).limit(100), linhas => {
                 for (const linha of linhas || []) adicionar('atrasos', 'atraso', linha.id + ':' + linha.data_vencimento,
-                    hoje, 'Conta atrasada', `${linha.fornecedor_descricao} · ${dataCurta(linha.data_vencimento)}`, ir('gestao', 'suiri-bloco-pagar'));
+                    hoje, 'Conta atrasada', dadosConta(linha), ir('gestao', 'suiri-bloco-pagar'));
             });
             fonte('pagamentos', recentes(contas().eq('status', 'pago'), 'data_pagamento', desde.slice(0, 10)), linhas => {
                 for (const linha of linhas || []) adicionar('pagamentos', 'pagamento', linha.id + ':' + linha.data_pagamento,
-                    linha.data_pagamento, 'Conta paga', linha.fornecedor_descricao, ir('gestao', 'suiri-bloco-pagar'));
+                    linha.data_pagamento, 'Conta paga', detalhes(linha.fornecedor_descricao, moeda(linha.valor)), ir('gestao', 'suiri-bloco-pagar'));
             });
         }
 
@@ -278,7 +301,9 @@
         if (!novas.length) return;
         if (window.suiriAndroid?.notificarDetalhes) {
             const mensagens = novas.filter(item => preferencia(item.tipo).bandeja)
-                .map(({id, titulo, detalhe}) => ({id, titulo, detalhe: detalhe || titulo}));
+                .map(({id, titulo, detalhe, tipo, data}) => ({
+                    id, titulo, detalhe: detalhe || titulo, categoria: categorias[tipo], instante: instanteDeAviso(data)
+                }));
             if (mensagens.length) window.suiriAndroid.notificarDetalhes(mensagens)
                 .catch(erro => console.warn('Notificações do Android:', erro.message));
         }
