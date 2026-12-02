@@ -60,6 +60,8 @@
     };
 
     if (typeof nativo.permissionState === 'function') {
+        const consultarPermissoes = () => JSON.parse(nativo.permissionState());
+        window.suiriAndroid.estadoPermissoes = consultarPermissoes;
         const dialogo = document.createElement('dialog');
         dialogo.id = 'suiri-android-permissoes';
         dialogo.setAttribute('aria-labelledby', 'suiri-android-permissoes-titulo');
@@ -99,7 +101,7 @@
         let solicitando = false;
 
         function atualizar() {
-            const dados = JSON.parse(nativo.permissionState());
+            const dados = consultarPermissoes();
             estado('notificacoes').textContent = {
                 permitidas: 'Permitidas',
                 pendentes: 'Aguardando permissão',
@@ -156,6 +158,31 @@
             atualizar();
             dialogo.showModal();
         };
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (!nativo.iniciarPermissoes?.()) return;
+            const dados = consultarPermissoes();
+            const faltam = [
+                dados.notificacoes === 'pendentes' && 'notificacoes',
+                dados.localizacao !== 'precisa' && 'localizacao',
+                !dados.camera && 'camera'
+            ].filter(Boolean);
+            nativo.registrarPermissoesIniciais();
+            if (!faltam.length) return;
+            window.suiriAndroid.abrirPermissoes();
+            resultado.textContent = 'As notificações avisam sobre o trabalho. A localização registra o ponto e a câmera lê códigos.';
+            solicitando = true;
+            atualizar();
+            try {
+                for (const tipo of faltam) {
+                    if (!dialogo.open) break;
+                    await solicitarNativo(id => nativo.requestDevicePermission(id, tipo));
+                }
+            } finally {
+                solicitando = false;
+                atualizar();
+                window.dispatchEvent(new Event('suiri-android-permissoes'));
+            }
+        }, {once: true});
         window.addEventListener('suiri-android-permissoes', () => { if (dialogo.open) atualizar(); });
 
         const ajustesLogin = document.getElementById('config-visual');
@@ -168,6 +195,39 @@
             window.suiriAndroid.abrirPermissoes();
         };
         ajustesLogin.append(atalhoLogin);
+    }
+
+    if (nativo.possuiAtualizacaoOficial?.()) {
+        document.addEventListener('DOMContentLoaded', () => {
+            const conta = document.querySelector('#suiri-config-conta .suiri-config-corpo');
+            if (!conta) return;
+            const secao = document.createElement('section');
+            secao.className = 'suiri-ajuste';
+            secao.innerHTML = `<div><strong>Atualização do aplicativo</strong>
+                <p role="status"></p></div>
+                <div class="suiri-alertas-acoes">
+                    <button type="button" class="btn-secundario">Buscar atualização</button>
+                    <button type="button" class="btn-principal" hidden>Instalar atualização</button>
+                </div>`;
+            conta.prepend(secao);
+            const [buscar, instalar] = secao.querySelectorAll('button');
+            const status = secao.querySelector('[role="status"]');
+            const executar = async solicitouInstalacao => {
+                buscar.disabled = instalar.disabled = true;
+                status.textContent = solicitouInstalacao ? 'Preparando a instalação…' : 'Consultando a versão oficial…';
+                const resposta = await solicitarNativo(id => nativo.consultarAtualizacao(id, solicitouInstalacao), 120000);
+                instalar.hidden = !['disponivel', 'permissao', 'instalador'].includes(resposta?.estado);
+                status.textContent = {
+                    atual: `Você já está na versão mais recente (${resposta?.instalada}).`,
+                    disponivel: `Versão ${resposta?.disponivel} disponível. Instalada ${resposta?.instalada}.`,
+                    permissao: 'Autorize o Suíri a instalar atualizações nos ajustes do Android. Volte e toque em Instalar atualização.',
+                    instalador: 'Confirme a atualização na tela do Android.'
+                }[resposta?.estado] || 'Não foi possível verificar ou baixar a atualização. Tente novamente.';
+                buscar.disabled = instalar.disabled = false;
+            };
+            buscar.onclick = () => executar(false);
+            instalar.onclick = () => executar(true);
+        }, {once: true});
     }
 
     window.addEventListener('suiri-android-notificacoes', () => {

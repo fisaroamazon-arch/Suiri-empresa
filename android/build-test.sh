@@ -47,6 +47,7 @@ cp -r "$web/." "$temp/assets/public/"
 cp -r "$android/res/." "$temp/res/"
 sed -e "s/android:label=\"$rotulo_manifesto\"/android:label=\"$rotulo\"/" \
     -e "s/android:authorities=\"br\.com\.suiri\.empresa\.alertas\"/android:authorities=\"$pacote.alertas\"/" \
+    -e "s/android:authorities=\"br\.com\.suiri\.empresa\.atualizacao\"/android:authorities=\"$pacote.atualizacao\"/" \
   "$android/AndroidManifest.xml" > "$temp/AndroidManifest.xml"
 
 if [[ "${SUIRI_ANDROID_PUSH:-0}" == 1 ]]; then

@@ -458,7 +458,7 @@ window.obterTempoEstimadoAjustado = function(tarefa) {
     const minutos = temHistorico
         ? Math.round(amostras.reduce((total, tempo) => total + tempo, 0) / amostras.length)
         : 15;
-    return {minutos, temHistorico, totalExecucoes:amostras.length, pontosPrevistos:temHistorico ? minutos / 10 : null};
+    return {minutos, temHistorico, totalExecucoes:amostras.length};
 };
 
 window.adicionarCampoSubitem = function(item, containerId = 'container-campos-subitens') {
@@ -1180,49 +1180,50 @@ function formatarRealizacaoExata(realizacao) {
     return autor ? `${data} · ${autor}` : data;
 }
 
-window.carregarTarefas = async function() {
+window.carregarTarefas = async function({atualizarPainel = true, atualizarHistorico = true} = {}) {
     const uid = usuarioAtual?.id;
     const empresa = empresaAtualId;
     if (!uid || !empresa) return;
     const consulta = ++consultaTarefasMissao;
+    const precisaHistorico = atualizarHistorico || realizacoesMissao?.uid !== uid || realizacoesMissao?.empresa !== empresa;
     const [tarefas, historico, ultimas] = await Promise.all([
         cliente.from('tarefas').select('*').eq('empresa_id', empresa)
             .order('ordem', {ascending: true}).order('criado_em', {ascending: false}),
-        cliente.from('suiri_historico_tarefas').select('registro').eq('empresa_id', empresa)
-            .order('concluida_em', {ascending: false}).limit(limiteHistoricoMissao),
-        cliente.rpc('suiri_ultima_realizacao_tarefas_v1')
+        precisaHistorico ? cliente.from('suiri_historico_tarefas').select('registro').eq('empresa_id', empresa)
+            .order('concluida_em', {ascending: false}).limit(limiteHistoricoMissao) : null,
+        precisaHistorico ? cliente.rpc('suiri_ultima_realizacao_tarefas_v1') : null
     ]);
     if (consulta !== consultaTarefasMissao || usuarioAtual?.id !== uid || empresaAtualId !== empresa || tarefas.error) return;
 
     cacheTarefas = tarefas.data || [];
-    const registros = (historico.data || []).map(h => h.registro).filter(Boolean);
-    const porTarefa = new Map(Object.entries(ultimas.data || {}));
-    // Compatibilidade durante a troca de versão ou uma falha temporária da consulta dedicada.
-    for (const registro of registros) {
-        const id = String(registro.id);
-        const arquivo = Date.parse(registro.hora_fim);
-        const anterior = Date.parse(porTarefa.get(id)?.concluida_em);
-        if (Number.isFinite(arquivo) && !(anterior >= arquivo)) {
-            porTarefa.set(id, {concluida_em: registro.hora_fim, responsavel_id: registro.assumido_por});
+    if (precisaHistorico) {
+        const registros = (historico.data || []).map(h => h.registro).filter(Boolean);
+        const porTarefa = new Map(Object.entries(ultimas.data || {}));
+        // Compatibilidade durante a troca de versão ou uma falha temporária da consulta dedicada.
+        for (const registro of registros) {
+            const id = String(registro.id);
+            const arquivo = Date.parse(registro.hora_fim);
+            const anterior = Date.parse(porTarefa.get(id)?.concluida_em);
+            if (Number.isFinite(arquivo) && !(anterior >= arquivo)) {
+                porTarefa.set(id, {concluida_em: registro.hora_fim, responsavel_id: registro.assumido_por});
+            }
         }
-    }
-    realizacoesMissao = {
-        uid, empresa, porTarefa,
-        completo: (!ultimas.error && !!ultimas.data) || (!historico.error && registros.length < limiteHistoricoMissao)
-    };
+        realizacoesMissao = {
+            uid, empresa, porTarefa,
+            completo: (!ultimas.error && !!ultimas.data) || (!historico.error && registros.length < limiteHistoricoMissao)
+        };
 
-    if (historico.error) console.warn('Histórico de aprendizado indisponível:', historico.error.message);
-    const execucoes = new Map();
-    for (const tarefa of [...cacheTarefas, ...registros]) execucoes.set(tarefa.id + '|' + tarefa.hora_fim, tarefa);
-    window.calcularTempoMedioHistorico([...execucoes.values()]);
+        if (historico.error) console.warn('Histórico de aprendizado indisponível:', historico.error.message);
+        const execucoes = new Map();
+        for (const tarefa of [...cacheTarefas, ...registros]) execucoes.set(tarefa.id + '|' + tarefa.hora_fim, tarefa);
+        window.calcularTempoMedioHistorico([...execucoes.values()]);
+    }
     window.verificarReinicioTarefasRecorrentes?.();
     window.desenharTarefas(cacheTarefas);
     window.aplicarEstadoSanfonasTarefas();
 
-    const painelAoVivoEl = document.getElementById('conteudo-painel-ao-vivo');
-    if (painelAoVivoEl && !painelAoVivoEl.classList.contains('oculto')) {
-        window.carregarPainelAoVivo();
-    }
+    const painel = document.getElementById('conteudo-painel-ao-vivo');
+    if (atualizarPainel && painel && !painel.classList.contains('oculto')) window.carregarPainelAoVivo();
 };
 
 window.abrirChecklistMissao = function(id) {
@@ -1443,13 +1444,12 @@ window.desenharTarefas = function(tarefas) {
         if (tarefa.autonoma) detalhesExecucao.push('Tarefa autônoma');
         if (emAberto) {
             const infoTempo = previsaoSalva
-                ? {minutos: previsaoSalva, pontosPrevistos: previsaoSalva / 10, temHistorico: true}
+                ? {minutos: previsaoSalva, temHistorico: true}
                 : window.obterTempoEstimadoAjustado(tarefa);
             const duracao = window.formatarTempoDuracao(infoTempo.minutos);
             if (duracao) {
-                const pontos = infoTempo.pontosPrevistos?.toLocaleString('pt-BR', {maximumFractionDigits: 1});
                 detalhesExecucao.push(infoTempo.temHistorico
-                    ? `${previsaoSalva ? 'Prazo estimado' : 'Média'} de ${duracao} · ${pontos} pts previstos`
+                    ? `${previsaoSalva ? 'Prazo estimado' : 'Média'} de ${duracao}`
                     : `Estimativa inicial de ${duracao} · ${infoTempo.totalExecucoes}/3 realizações para calcular a média`);
             }
         }
@@ -2202,11 +2202,6 @@ window.carregarAvisos = async function() {
         `;
         listaAvisosEl.appendChild(card);
     });
-
-    const painelAoVivoEl = document.getElementById('conteudo-painel-ao-vivo');
-    if (painelAoVivoEl && !painelAoVivoEl.classList.contains('oculto')) {
-        window.carregarPainelAoVivo();
-    }
 };
 
 window.abrirAvisoNoMuralSuiri = async function(id) {

@@ -52,7 +52,7 @@
             <p>Escolha os avisos que quer receber. As janelas aparecem enquanto o app está em uso.</p>
             <div class="suiri-alertas-acoes">
                 <button type="button" class="btn-secundario" id="abrir-alertas-ajustes">Ver notificações</button>
-                <button type="button" class="btn-secundario oculto" id="ativar-alertas-android">Permitir no Android</button>
+                <button type="button" class="btn-secundario oculto" id="ativar-alertas-android">Permissões do Android</button>
             </div>
             <p id="alertas-permissao" role="status"></p>
             <div id="alertas-preferencias"></div>
@@ -63,6 +63,9 @@
     let eventos = [];
     let geracao = 0;
     let consulta = null;
+    let consultaCompletaPendente = false;
+    const gruposPendentes = new Set();
+    const fontesComErro = new Set();
     let timer;
     let foco;
     let erroConsulta = false;
@@ -78,16 +81,23 @@
         if (!identidade || !estado || !window.suiriAndroid?.registrarPush) return;
         const versao = geracao;
         if (registroPush) window.suiriAndroid.categoriasPush(registroPush.sessao, categoriasPush());
-        if (!navigator.onLine) return;
+        const permissaoAndroid = window.suiriAndroid.estadoPermissoes?.().notificacoes;
+        if (permissaoAndroid && permissaoAndroid !== 'permitidas') {
+            pushAtivo.clear();
+            el('alertas-permissao').textContent = 'Autorize as notificações nas permissões do Android.';
+            return;
+        }
+        if (!navigator.onLine) {
+            el('alertas-permissao').textContent = 'Avisos em segundo plano serão verificados ao reconectar.';
+            return;
+        }
         filaPush = filaPush.then(async () => {
             if (versao !== geracao) return;
             const registro = await window.suiriAndroid.registrarPush(identidade);
             if (versao !== geracao) return;
             if (!registro?.token || !registro.sessao || !registro.instalacao) {
                 pushAtivo.clear();
-                if (el('alertas-permissao').textContent === 'Avisos em segundo plano ativos neste aparelho.') {
-                    el('alertas-permissao').textContent = '';
-                }
+                el('alertas-permissao').textContent = 'O aparelho ainda não registrou o push. O Suíri vai tentar de novo.';
                 return;
             }
             registroPush = registro;
@@ -106,10 +116,16 @@
                 window.suiriAndroid.categoriasPush(registro.sessao, tipos);
                 pushAtivo = new Set(!error && data === true ? tipos : []);
                 el('alertas-permissao').textContent = pushAtivo.size
-                    ? 'Avisos em segundo plano ativos neste aparelho.' : 'Avisos disponíveis enquanto o aplicativo está em uso.';
+                    ? 'Avisos em segundo plano ativos neste aparelho.'
+                    : error ? 'Não foi possível registrar este aparelho no serviço de notificações.'
+                        : tipos.length ? 'O envio em segundo plano ainda está indisponível no servidor.'
+                        : 'Ative pelo menos uma categoria na bandeja do Android.';
             }
         }).catch(() => {
-            if (versao === geracao) pushAtivo.clear();
+            if (versao === geracao) {
+                pushAtivo.clear();
+                el('alertas-permissao').textContent = 'Não foi possível verificar o push. O Suíri vai tentar de novo.';
+            }
         });
     }
 
@@ -227,7 +243,7 @@
         dialogo.showModal();
     }
 
-    async function consultar() {
+    async function consultar(grupos) {
         const versao = geracao;
         const uid = usuarioAtual.id;
         const perfil = perfilAtual;
@@ -249,15 +265,16 @@
         const adicionar = (grupo, tipo, ref, data, titulo, detalhe, abrir, aprovac = false) => {
             registros.push({ grupo, tipo, id: tipo + ':' + ref, data, titulo, detalhe, abrir, aprovacaoTarefa: aprovac });
         };
-        const fonte = (grupo, query, aplicar) => {
-            fontes.push(Promise.resolve(query).then(({ data, error }) => {
+        const fonte = (grupo, consultarFonte, aplicar) => {
+            if (grupos && !grupos.has(grupo)) return;
+            const promessa = Promise.resolve().then(consultarFonte).then(({ data, error }) => {
                 if (error) throw error;
                 aplicar(data);
-                return grupo;
-            }));
+            });
+            fontes.push({grupo, promessa});
         };
 
-        fonte('mural', window.buscarAvisosSuiri(desde, false), avisos => {
+        fonte('mural', () => window.buscarAvisosSuiri(desde, false), avisos => {
             for (const aviso of avisos || []) {
                 const aprovar = aviso.tarefa_autonoma_id || aviso.ponto_freelance_id;
                 const tipo = aprovar ? 'aprovacao' : aviso.destinado_a ? 'mensagem' : 'mural';
@@ -268,13 +285,13 @@
                     () => window.abrirAvisoNoMuralSuiri(aviso.id), !!aviso.tarefa_autonoma_id);
             }
         });
-        fonte('inicio', recentes(tabela('tarefas', 'id,titulo,hora_inicio,destinado_a,setor_destinado,criado_por,assumido_por,ajudantes'), 'hora_inicio'), tarefas => {
+        fonte('inicio', () => recentes(tabela('tarefas', 'id,titulo,hora_inicio,destinado_a,setor_destinado,criado_por,assumido_por,ajudantes'), 'hora_inicio'), tarefas => {
             for (const tarefa of (tarefas || []).filter(tarefasVisiveis)) {
                 adicionar('inicio', 'tarefaInicio', tarefa.id + ':' + tarefa.hora_inicio, tarefa.hora_inicio,
                     `${pessoa(tarefa.assumido_por)} iniciou uma tarefa`, tarefa.titulo, ir('operacao', 'secao-tarefas'));
             }
         });
-        fonte('fim', recentes(tabela('suiri_historico_tarefas', 'id,concluida_em,registro'), 'concluida_em'), tarefas => {
+        fonte('fim', () => recentes(tabela('suiri_historico_tarefas', 'id,concluida_em,registro'), 'concluida_em'), tarefas => {
             for (const linha of tarefas || []) {
                 if (!linha.registro || !tarefasVisiveis(linha.registro)) continue;
                 adicionar('fim', 'tarefaFim', linha.id, linha.concluida_em,
@@ -288,7 +305,7 @@
             const resultado = await pontosRecentes(camposPonto + ',suiri_descansos');
             return resultado.error?.code === '42703' ? pontosRecentes(camposPonto) : resultado;
         };
-        fonte('ponto', consultarPontos(), pontos => {
+        fonte('ponto', () => consultarPontos(), pontos => {
             for (const linha of pontos || []) {
                 const autor = pessoa(linha.perfil_id);
                 const destino = linha.perfil_id !== uid && permissao('inspecao') ? ir('painel') : ir('operacao', 'status-ponto');
@@ -309,11 +326,11 @@
                 }
             }
         });
-        fonte('compras', recentes(tabela('itens_comprados', 'id,perfil_id,descricao_item,data_compra,valor_final'), 'data_compra', desde.slice(0, 10)), itens => {
+        fonte('compras', () => recentes(tabela('itens_comprados', 'id,perfil_id,descricao_item,data_compra,valor_final'), 'data_compra', desde.slice(0, 10)), itens => {
             for (const item of itens || []) adicionar('compras', 'consumo', item.id, item.data_compra,
                 'Consumo registrado', detalhes(item.descricao_item, pessoa(item.perfil_id), moeda(item.valor_final)), ir('operacao', 'secao-meu-consumo'));
         });
-        fonte('pedidos', recentes(tabela('pedidos_compra', 'id,mensagem,status,criado_em,criado_por,data_comprado'), 'criado_em'), pedidos => {
+        fonte('pedidos', () => recentes(tabela('pedidos_compra', 'id,mensagem,status,criado_em,criado_por,data_comprado'), 'criado_em'), pedidos => {
             for (const pedido of pedidos || []) {
                 if (pedido.criado_por !== uid && !permissao('compras', 'gestao')) continue;
                 adicionar('pedidos', 'pedido', pedido.id + ':' + (pedido.status || 'pendente'), pedido.data_comprado || pedido.criado_em,
@@ -323,7 +340,7 @@
         });
         for (const gestao of gestaoConsumo ? [false, true] : [false]) {
             const grupo = gestao ? 'revisaoGestao' : 'revisaoPessoal';
-            fonte(grupo, cliente.rpc('suiri_listar_consumos', { p_gestao: gestao, p_limite: 30, p_pular: 0 }), dados => {
+            fonte(grupo, () => cliente.rpc('suiri_listar_consumos', { p_gestao: gestao, p_limite: 30, p_pular: 0 }), dados => {
                 for (const item of dados?.itens || []) {
                     if (!gestao && item.status === 'pendente') continue;
                     const titulo = gestao ? 'Consumo para aprovação'
@@ -337,7 +354,7 @@
             const contas = () => tabela('contas_pagar', 'id,fornecedor_descricao,data_vencimento,data_pagamento,status,valor');
             const pendentes = () => contas().eq('status', 'pendente');
             const dadosConta = linha => detalhes(linha.fornecedor_descricao, moeda(linha.valor), `Vencimento em ${dataCurta(linha.data_vencimento)}`);
-            fonte('vencimentos', pendentes().gte('data_vencimento', hoje).lte('data_vencimento', ate).order('data_vencimento').limit(100), linhas => {
+            fonte('vencimentos', () => pendentes().gte('data_vencimento', hoje).lte('data_vencimento', ate).order('data_vencimento').limit(100), linhas => {
                 for (const linha of linhas || []) {
                     const data = linha.data_vencimento;
                     const venceHoje = data === hoje;
@@ -347,26 +364,34 @@
                 }
             });
             const ontem = diaBrasil.format(agora - 86400000);
-            fonte('atrasos', pendentes().lte('data_vencimento', ontem).order('data_vencimento', { ascending: false }).limit(100), linhas => {
+            fonte('atrasos', () => pendentes().lte('data_vencimento', ontem).order('data_vencimento', { ascending: false }).limit(100), linhas => {
                 for (const linha of linhas || []) adicionar('atrasos', 'atraso', linha.id + ':' + linha.data_vencimento,
                     hoje, 'Conta atrasada', dadosConta(linha), ir('gestao', 'suiri-bloco-pagar'));
             });
-            fonte('pagamentos', recentes(contas().eq('status', 'pago'), 'data_pagamento', desde.slice(0, 10)), linhas => {
+            fonte('pagamentos', () => recentes(contas().eq('status', 'pago'), 'data_pagamento', desde.slice(0, 10)), linhas => {
                 for (const linha of linhas || []) adicionar('pagamentos', 'pagamento', linha.id + ':' + linha.data_pagamento,
                     linha.data_pagamento, 'Conta paga', detalhes(linha.fornecedor_descricao, moeda(linha.valor)), ir('gestao', 'suiri-bloco-pagar'));
             });
         }
 
-        const resultados = await Promise.allSettled(fontes);
+        const resultados = await Promise.allSettled(fontes.map(fonte => fonte.promessa));
         if (versao !== geracao || document.hidden) return;
         for (const id of avisosLidosNoMural) estado.lidos.add(id);
-        const atualizados = new Set(resultados.filter(r => r.status === 'fulfilled').map(r => r.value));
-        erroConsulta = resultados.some(r => r.status === 'rejected');
+        const atualizados = new Set();
+        resultados.forEach(({status}, indice) => {
+            const {grupo} = fontes[indice];
+            if (status === 'fulfilled') {
+                fontesComErro.delete(grupo);
+                atualizados.add(grupo);
+            } else fontesComErro.add(grupo);
+        });
+        erroConsulta = fontesComErro.size > 0;
         const novas = registros.filter(item => preferencia(item.tipo).ativa && !estado.vistos.has(item.id) && !estado.lidos.has(item.id)
             && (estado.inicializadas.has(item.grupo) || ['atraso', 'vencimento'].includes(item.tipo)));
         for (const item of registros) estado.vistos.add(item.id);
         for (const grupo of atualizados) estado.inicializadas.add(grupo);
-        eventos = registros.sort((a, b) => String(b.data).localeCompare(String(a.data)));
+        eventos = [...eventos.filter(item => !atualizados.has(item.grupo)), ...registros]
+            .sort((a, b) => String(b.data).localeCompare(String(a.data)));
         salvarEstado();
         renderizar();
         if (!novas.length) return;
@@ -383,11 +408,21 @@
             && novas.some(item => preferencia(item.tipo).janela)) abrirDialogo();
     }
 
-    function sincronizar() {
+    function sincronizar(grupos) {
         if (!identidade || !usuarioAtual || !perfilAtual || !navigator.onLine || document.hidden) return;
+        if (Array.isArray(grupos)) grupos.forEach(grupo => gruposPendentes.add(grupo));
+        else consultaCompletaPendente = true;
         if (consulta) return consulta;
         const versao = geracao;
-        consulta = consultar().catch(() => {
+        consulta = Promise.resolve().then(async () => {
+            while (versao === geracao && !document.hidden && navigator.onLine
+                && (consultaCompletaPendente || gruposPendentes.size)) {
+                const proximos = consultaCompletaPendente ? null : new Set(gruposPendentes);
+                consultaCompletaPendente = false;
+                gruposPendentes.clear();
+                await consultar(proximos);
+            }
+        }).catch(() => {
             if (versao !== geracao) return;
             erroConsulta = true;
             renderizar();
@@ -414,6 +449,9 @@
         pushAtivo.clear();
         identidade = null;
         consulta = null;
+        consultaCompletaPendente = false;
+        gruposPendentes.clear();
+        fontesComErro.clear();
         estado = null;
         eventos = [];
         erroConsulta = false;

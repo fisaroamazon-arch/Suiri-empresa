@@ -28,8 +28,7 @@
     let escolhida;
     let abertura = 0;
     let trocando = false;
-    let canal, chave, atualizacao, intervalo;
-    let conectado = false;
+    let chave;
 
     function contas(empresa) {
         try {
@@ -210,41 +209,10 @@
         });
     };
 
-    let consultaLive;
-    let atualizarAposConsulta = false;
-    function atualizar() {
-        if (!chave || document.hidden || !navigator.onLine) return;
-        if (consultaLive) {
-            atualizarAposConsulta = true;
-            return;
-        }
-        const identidade = chave;
-        const painel = suiriTelaAtual === 'painel';
-        const consultas = [window.carregarTarefas?.(), window.carregarStatusPonto?.(),
-            window.carregarAvisos?.(), window.atualizarNotificacoesSuiri?.()];
-        const consulta = Promise.allSettled(consultas).then(() => {
-            if (chave === identidade && painel && suiriTelaAtual === 'painel') return window.carregarPainelAoVivo?.();
-        }).catch(console.error).finally(() => {
-            if (consultaLive !== consulta) return;
-            consultaLive = null;
-            if (atualizarAposConsulta) {
-                atualizarAposConsulta = false;
-                atualizar();
-            }
-        });
-        consultaLive = consulta;
-    }
-
     window.pararInterfaceSuiri = (desativarPush = true) => {
         if (dialogo.open) dialogo.close();
-        clearTimeout(atualizacao);
-        clearInterval(intervalo);
-        if (canal) cliente.removeChannel(canal);
-        canal = null;
+        window.suiriRealtime?.parar();
         chave = null;
-        conectado = false;
-        consultaLive = null;
-        atualizarAposConsulta = false;
         window.pararNotificacoesSuiri?.(desativarPush);
     };
 
@@ -265,21 +233,6 @@
         window.pararInterfaceSuiri(false);
         chave = identidade;
         window.iniciarNotificacoesSuiri?.();
-        if (typeof cliente.channel === 'function') {
-            canal = cliente.channel('suiri-atividade-' + identidade);
-            for (const tabela of ['tarefas', 'livro_ponto', 'avisos']) {
-                canal.on('postgres_changes', {event:'*', schema:'public', table:tabela, filter:'empresa_id=eq.' + empresa}, () => {
-                    if (chave !== identidade) return;
-                    clearTimeout(atualizacao);
-                    atualizacao = setTimeout(atualizar, 350);
-                });
-            }
-            canal.subscribe(situacao => { if (chave === identidade) conectado = situacao === 'SUBSCRIBED'; });
-        }
-        intervalo = setInterval(() => {
-            if (!conectado || suiriTelaAtual === 'painel') atualizar();
-        }, 15000);
+        window.suiriRealtime?.iniciar();
     };
-    document.addEventListener('visibilitychange', () => atualizar());
-    window.addEventListener('online', () => atualizar());
 })();
