@@ -35,6 +35,33 @@
             <button type="button" class="btn-secundario" data-suiri-visual-leve>Ativar modo leve</button>
         </div>
     </dialog>
+    <dialog id="suiri-missao-foco" aria-labelledby="suiri-missao-foco-titulo">
+        <div class="suiri-missao-foco-pagina">
+            <header class="suiri-missao-foco-topo">
+                <button type="button" class="btn-secundario" data-missao-voltar autofocus>‹ Voltar</button>
+                <label class="suiri-missao-escolha" hidden>
+                    <span>Missão em andamento</span>
+                    <select></select>
+                </label>
+                <div class="suiri-missao-foco-resumo">
+                    <span class="suiri-missao-avatar" aria-hidden="true"></span>
+                    <div>
+                        <h2 id="suiri-missao-foco-titulo"></h2>
+                        <span class="suiri-missao-foco-status" role="status"></span>
+                    </div>
+                </div>
+                <div class="suiri-missao-foco-progresso"></div>
+                <div class="suiri-missao-foco-acoes">
+                    <button type="button" class="btn-secundario" data-missao-pausa></button>
+                    <button type="button" class="btn-principal" data-missao-finalizar>Finalizar tarefa</button>
+                </div>
+            </header>
+            <div class="suiri-missao-foco-corpo">
+                <div class="suiri-missao-foco-checklist"></div>
+                <button type="button" class="btn-secundario" data-missao-historico>Ver histórico</button>
+            </div>
+        </div>
+    </dialog>
     <dialog id="confirmar-operacao-suiri" aria-labelledby="confirmar-operacao-titulo">
         <h2 id="confirmar-operacao-titulo"></h2>
         <p id="confirmar-operacao-detalhe"></p>
@@ -1553,6 +1580,7 @@
     <script src="app-gestao.js?v=30a5b047c1ad-bed105ecb943"></script>
     <script src="cardapio-original.js?v=30a5b047c1ad-bed105ecb943"></script>
     <script src="app-empresa.js?v=30a5b047c1ad-bed105ecb943"></script>
+    <script src="app-missao-foco.js?v=30a5b047c1ad-bed105ecb943"></script>
     <script src="app-categorias.js?v=30a5b047c1ad-bed105ecb943"></script>
     <script src="app-avatares.js?v=30a5b047c1ad-bed105ecb943"></script>
     <script src="app-interface.js?v=30a5b047c1ad-bed105ecb943"></script>
