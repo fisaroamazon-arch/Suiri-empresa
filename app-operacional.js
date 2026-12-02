@@ -701,7 +701,8 @@ window.iniciarTarefa = async (id, botao) => {
                 }
             }
         );
-        if (assumida && !document.getElementById('conteudo-operacional')?.classList.contains('oculto')) {
+        if (assumida && usuarioAtual?.id === uid && empresaAtualId === empresa
+            && !document.getElementById('conteudo-operacional')?.classList.contains('oculto')) {
             window.abrirChecklistMissao(id);
         }
     } finally {
@@ -712,21 +713,28 @@ window.iniciarTarefa = async (id, botao) => {
 window.entrarComoAjudante = async function(id) {
     if (!window.verificarPontoParaOperar()) return;
 
+    const uid = usuarioAtual.id;
+    const empresa = empresaAtualId;
     const tarefa = cacheTarefas.find(t => t.id === id);
     if (!tarefa) return;
 
     let ajudantes = Array.isArray(tarefa.ajudantes) ? [...tarefa.ajudantes] : [];
-    if (!ajudantes.includes(usuarioAtual.id) && tarefa.assumido_por !== usuarioAtual.id) {
-        ajudantes.push(usuarioAtual.id);
+    if (!ajudantes.includes(uid) && tarefa.assumido_por !== uid) {
+        ajudantes.push(uid);
         const payloadUpdate = { ajudantes: ajudantes };
         const payloadOffline = { id: id, dados: payloadUpdate };
 
         const res=await window.executarOuOffline('tarefa_update', payloadOffline, () => cliente.from('tarefas').update(payloadUpdate).eq('id', id));
+        if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
         if(res?.error)return window.mostrarToast(res.error.message,'erro');
 
         if (window.somIniciarTarefa) window.somIniciarTarefa();
         window.mostrarToast("Você agora está ajudando nesta tarefa!");
-        window.carregarTarefas();
+        await window.carregarTarefas();
+        if (!res.offline && usuarioAtual?.id === uid && empresaAtualId === empresa
+            && !document.getElementById('conteudo-operacional')?.classList.contains('oculto')) {
+            window.abrirChecklistMissao(id);
+        }
     }
 };
 
@@ -1201,6 +1209,7 @@ window.carregarTarefas = async function() {
 };
 
 window.abrirChecklistMissao = function(id) {
+    if (window.suiriMissaoFoco?.abrir(id)) return;
     const detalhes = checklistDaTarefa(id);
     if (!detalhes) return;
     detalhes.open = true;
@@ -1210,7 +1219,7 @@ window.abrirChecklistMissao = function(id) {
 };
 
 window.abrirHistoricoMissao = function(id) {
-    const tarefa = cacheTarefas.find(t => String(t.id) === id);
+    const tarefa = cacheTarefas.find(t => String(t.id) === String(id));
     const card = document.getElementById(`card-tarefa-${id}`);
     const dialog = document.getElementById('missao-historico');
     const uid = usuarioAtual?.id;
@@ -1279,6 +1288,42 @@ window.abrirHistoricoMissao = function(id) {
     mais.onclick = carregar;
     void carregar();
 };
+
+function renderizarChecklistMissao(tarefa, podeRegistrar, podeGerirTarefas) {
+    const subitens = Array.isArray(tarefa.subitens) ? tarefa.subitens : [];
+    const tarefaJS = window.atributoJS(tarefa.id);
+    const contagemPorPessoa = new Map();
+    let totalFeitos = 0;
+    const itens = subitens.map(subitem => {
+        const {concluido, feito_por: autor} = subitem;
+        if (concluido) {
+            totalFeitos++;
+            if (autor) contagemPorPessoa.set(autor, (contagemPorPessoa.get(autor) || 0) + 1);
+        }
+        const textoItem = esc(subitem.texto) + (itemObrigatorio(tarefa, subitem) ? '' : '<small>Opcional</small>');
+        const andamento = concluido || subitem.iniciado_em ? esc(dadosHistoricosSubitem(tarefa, subitem)) : '';
+        const rotulo = `<span>${textoItem}${andamento ? `<small>${andamento}</small>` : ''}</span>`;
+        const podeReabrir = podeGerirTarefas || autor === usuarioAtual.id;
+        if (!podeRegistrar || (concluido && !podeReabrir)) {
+            return `<li><span aria-label="${concluido ? 'Feito' : 'Pendente'}">${concluido ? '✓' : '○'}</span>${rotulo}</li>`;
+        }
+        const acao = concluido ? 'reabrir_item' : subitem.iniciado_em ? 'concluir_item' : 'iniciar_item';
+        const nomeAcao = concluido ? 'Reabrir' : subitem.iniciado_em ? 'Finalizar' : 'Iniciar';
+        const classe = acao === 'concluir_item' ? 'btn-acao btn-concluir' : 'btn-secundario';
+        return `<li class="missao-item-interativo">${rotulo}
+            <button type="button" class="${classe} missao-acao-item" data-acao="${acao}" data-subitem="${esc(subitem.id)}"
+                aria-label="${nomeAcao} subtarefa: ${esc(subitem.texto)}"
+                onclick="window.acaoTarefaSuiri(${tarefaJS}, '${acao}', ${window.atributoJS(subitem.id)}, this)">${nomeAcao}</button>
+        </li>`;
+    }).join('');
+    return {itens, totalFeitos, contagemPorPessoa};
+}
+
+function instrucaoDaMissao(tarefa) {
+    const instrucao = tarefa.instrucao?.trim();
+    return instrucao && instrucao !== 'null'
+        ? `<p class="missao-instrucao">${esc(instrucao)}</p>` : '';
+}
 
 window.desenharTarefas = function(tarefas) {
     const setorUsuario = perfilAtual?.setor || 'frente';
@@ -1392,30 +1437,7 @@ window.desenharTarefas = function(tarefas) {
             }
         }
 
-        const contagemPorPessoa = new Map();
-        let totalFeitos = 0;
-        const itens = subitens.map(subitem => {
-            const {concluido, feito_por: autor} = subitem;
-            if (concluido) {
-                totalFeitos++;
-                if (autor) contagemPorPessoa.set(autor, (contagemPorPessoa.get(autor) || 0) + 1);
-            }
-            const textoItem = esc(subitem.texto) + (itemObrigatorio(tarefa, subitem) ? '' : '<small>Opcional</small>');
-            const andamento = concluido || subitem.iniciado_em ? esc(dadosHistoricosSubitem(tarefa, subitem)) : '';
-            const rotulo = `<span>${textoItem}${andamento ? `<small>${andamento}</small>` : ''}</span>`;
-            const podeReabrir = podeGerirTarefas || autor === usuarioAtual.id;
-            if (!podeRegistrar || (concluido && !podeReabrir)) {
-                return `<li><span aria-label="${concluido ? 'Feito' : 'Pendente'}">${concluido ? '✓' : '○'}</span>${rotulo}</li>`;
-            }
-            const acao = concluido ? 'reabrir_item' : subitem.iniciado_em ? 'concluir_item' : 'iniciar_item';
-            const nomeAcao = concluido ? 'Reabrir' : subitem.iniciado_em ? 'Finalizar' : 'Iniciar';
-            const classe = acao === 'concluir_item' ? 'btn-acao btn-concluir' : 'btn-secundario';
-            return `<li class="missao-item-interativo">${rotulo}
-                <button type="button" class="${classe} missao-acao-item" data-acao="${acao}"
-                    aria-label="${nomeAcao} subtarefa: ${esc(subitem.texto)}"
-                    onclick="window.acaoTarefaSuiri(${tarefaJS}, '${acao}', ${window.atributoJS(subitem.id)}, this)">${nomeAcao}</button>
-            </li>`;
-        }).join('');
+        const {itens, totalFeitos, contagemPorPessoa} = renderizarChecklistMissao(tarefa, podeRegistrar, podeGerirTarefas);
         const relatoColaborativo = contagemPorPessoa.size > 1
             ? [...contagemPorPessoa].map(([id, total]) => `${esc(window.obterNomeColaborador(id))} · ${total} de ${subitens.length}`).join(' / ')
             : '';
@@ -1449,9 +1471,6 @@ window.desenharTarefas = function(tarefas) {
             }
         }
 
-        const instrucao = tarefa.instrucao?.trim();
-        const blocoInstrucao = instrucao && instrucao !== 'null'
-            ? `<p class="missao-instrucao">${esc(instrucao)}</p>` : '';
 
         let controlesAdminHTML = '';
         if (podeGerirTarefas) {
@@ -1474,7 +1493,9 @@ window.desenharTarefas = function(tarefas) {
         card.innerHTML = `
             <div class="missao-tarefa-cabecalho">
                 <div class="missao-tarefa-resumo">
-                    <h5>${concluida ? '<span class="missao-concluida-marca" aria-hidden="true">✓</span>' : ''}${esc(tarefa.titulo)}</h5>
+                    <h5>${emAndamento && participa
+                        ? `<button type="button" class="suiri-missao-titulo-abrir" onclick="window.abrirChecklistMissao(${tarefaJS})">${esc(tarefa.titulo)}</button>`
+                        : `${concluida ? '<span class="missao-concluida-marca" aria-hidden="true">✓</span>' : ''}${esc(tarefa.titulo)}`}</h5>
                     ${realizacaoHTML}
                     ${metaHTML ? `<p class="missao-metadados">${metaHTML}</p>` : ''}
                     ${textoStatus ? `<p class="missao-status">${textoStatus}</p>` : ''}
@@ -1488,7 +1509,7 @@ window.desenharTarefas = function(tarefas) {
                 <summary>${detalhesRotulo}</summary>
                 ${ultima ? `<p class="missao-metadados">Última realização · ${esc(formatarRealizacaoExata(ultima))}</p>` : ''}
                 ${detalhesExecucao.length ? `<p class="missao-metadados">${detalhesExecucao.join(' · ')}</p>` : ''}
-                ${blocoInstrucao}
+                ${instrucaoDaMissao(tarefa)}
                 ${itens ? `<ul class="missao-itens">${itens}</ul>` : ''}
                 ${relatoColaborativo ? `<p class="missao-metadados">${relatoColaborativo}</p>` : ''}
                 <button type="button" class="missao-historico-link" onclick="window.abrirHistoricoMissao(${tarefaJS})">Ver histórico</button>
@@ -1526,6 +1547,7 @@ window.desenharTarefas = function(tarefas) {
     if (totalConcluidasGeral === 0 && contConcluidasMain) {
         contConcluidasMain.innerHTML = '<p class="missao-vazio">Nenhuma tarefa concluída no turno.</p>';
     }
+    window.suiriMissaoFoco?.atualizar(tarefas);
 };
 
 // Disparo de mensagem no WhatsApp em caso de cobrança
@@ -1649,10 +1671,12 @@ window.carregarPainelAoVivo = async function() {
         const bateuEntrada = !!(regPonto && regPonto.horario_entrada);
         const bateuSaida = !!(regPonto && regPonto.horario_saida);
 
-        const tarefaEmAndamento = cacheTarefas.filter(t => 
-            (t.status === 'em_andamento' || t.status === 'aguardando_aprovacao') && 
+        const tarefasDoColaborador = cacheTarefas.filter(t =>
+            (t.status === 'em_andamento' || t.status === 'aguardando_aprovacao') &&
             (t.assumido_por === f.id || (Array.isArray(t.ajudantes) && t.ajudantes.includes(f.id)))
-        ).sort((a, b) => Number(!!a.suiri_pausa_inicio) - Number(!!b.suiri_pausa_inicio))[0];
+        ).sort((a, b) => Number(!!a.suiri_pausa_inicio) - Number(!!b.suiri_pausa_inicio));
+        const tarefaEmAndamento = tarefasDoColaborador[0];
+
 
         if (bateuEntrada && !bateuSaida) {
             let classeCard = 'colab-card-painel';
@@ -1686,6 +1710,12 @@ window.carregarPainelAoVivo = async function() {
 
             const card = document.createElement('div');
             card.className = classeCard;
+            const progresso = tarefasDoColaborador.filter(t => t.status === 'em_andamento').map(t =>
+                `<div class="suiri-missao-ao-vivo-item" aria-label="${esc(t.titulo)}">
+                    ${t !== tarefaEmAndamento || descansoAberto(regPonto)
+                        ? `<strong>${esc(t.titulo)}</strong>${t.suiri_pausa_inicio ? '<span> · Pausada</span>' : ''}` : ''}
+                    ${window.suiriMissaoFoco?.progresso(t) || ''}
+                </div>`).join('');
             card.innerHTML = `
                 <div class="colab-card-cabecalho">
                     <div class="colab-card-perfil-box">
@@ -1697,6 +1727,7 @@ window.carregarPainelAoVivo = async function() {
                     </div>
                     <button class="btn-secundario" style="padding:4px 8px; font-size:11px; white-space:nowrap;" onclick="window.abrirModalMensagemDireta('${f.id}', ${window.atributoJS(nomeExibicao)})">✉️ Mensagem</button>
                 </div>
+                ${progresso ? `<div class="suiri-missao-ao-vivo">${progresso}</div>` : ''}
             `;
             cardsEmServico.push(card);
             continue;

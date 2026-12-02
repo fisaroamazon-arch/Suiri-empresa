@@ -43,6 +43,37 @@
     const renderCommercial=window.suiriRenderComercial;
     if(typeof renderCommercial==='function')window.suiriRenderComercial=function(...args){const out=renderCommercial.apply(this,args);decorateCommercial();return out;};
 
+    const chaveVisual = 'suiri_visual';
+    const seletoresVisuais = [...document.querySelectorAll('[data-suiri-visual]')];
+
+    function aplicarVisual(valor) {
+        const visual = ['elegante-1', 'elegante-2'].includes(valor) ? valor : 'leve';
+        document.documentElement.dataset.visual = visual;
+        seletoresVisuais.forEach(seletor => { seletor.value = visual; });
+        return visual;
+    }
+
+    function salvarVisual(valor) {
+        const visual = aplicarVisual(valor);
+        try { localStorage.setItem(chaveVisual, visual); } catch {}
+    }
+
+    let visualSalvo;
+    try { visualSalvo = localStorage.getItem(chaveVisual); } catch {}
+    aplicarVisual(visualSalvo);
+    seletoresVisuais.forEach(seletor => {
+        seletor.addEventListener('change', () => salvarVisual(seletor.value));
+    });
+    document.querySelectorAll('[data-suiri-visual-leve]').forEach(botao => {
+        botao.addEventListener('click', () => {
+            botao.closest('.suiri-visual-ajustes').querySelector('[data-suiri-visual]').focus();
+            salvarVisual('leve');
+        });
+    });
+    window.addEventListener('storage', evento => {
+        if (evento.key === chaveVisual || evento.key === null) aplicarVisual(evento.newValue);
+    });
+
     // Keep V4's theme preference and both selectors in sync. No authentication state is changed.
     const applyTheme=window.aplicarTemaSuiri;
     window.aplicarTemaSuiri=function(preferencia){
