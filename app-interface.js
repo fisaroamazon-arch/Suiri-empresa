@@ -3,28 +3,54 @@
     const trocar = el('suiri-trocar-usuario');
     trocar.insertAdjacentHTML('afterend', `<dialog id="suiri-quiosque" aria-labelledby="suiri-quiosque-titulo">
         <div class="suiri-dialog-cabecalho"><h2 id="suiri-quiosque-titulo">Trocar usuário</h2>
-            <button type="button" id="fechar-quiosque" aria-label="Fechar">×</button></div>
-        <div id="suiri-contas-aparelho" aria-label="Equipe da empresa"></div>
-        <form id="suiri-quiosque-form" class="suiri-form oculto">
-            <strong id="suiri-quiosque-nome"></strong>
+            <button type="button" id="fechar-quiosque" aria-label="Fechar" autofocus>×</button></div>
+        <section id="suiri-quiosque-equipe" aria-label="Equipe da empresa">
+            <div id="suiri-quiosque-atual"></div>
+            <label id="suiri-quiosque-busca-grupo" for="suiri-quiosque-busca" hidden>Buscar na equipe
+                <input id="suiri-quiosque-busca" type="search" placeholder="Nome ou setor" autocomplete="off">
+            </label>
+            <div id="suiri-contas-aparelho"></div>
+            <p id="suiri-quiosque-sem-resultados" hidden>Ninguém encontrado para esta busca.</p>
+        </section>
+        <form id="suiri-quiosque-form" class="suiri-form" hidden>
+            <div class="suiri-quiosque-selecionado">
+                <span id="suiri-quiosque-foto" class="suiri-quiosque-avatar" aria-hidden="true"></span>
+                <strong id="suiri-quiosque-nome"></strong>
+            </div>
             <label id="suiri-quiosque-email-grupo" hidden>E-mail da conta
                 <input id="suiri-quiosque-email" type="email" autocomplete="username" autocapitalize="none">
             </label>
-            <label>Senha<input id="suiri-quiosque-senha" type="password" autocomplete="current-password" required></label>
+            <label for="suiri-quiosque-senha">Senha</label>
+            <div class="suiri-quiosque-campo-senha">
+                <input id="suiri-quiosque-senha" type="password" autocomplete="current-password" required>
+                <button type="button" id="suiri-quiosque-mostrar-senha" class="btn-secundario" aria-controls="suiri-quiosque-senha" aria-pressed="false">Mostrar senha</button>
+            </div>
             <button class="btn-principal" type="submit">Entrar</button>
+            <button class="btn-secundario" type="button" id="suiri-quiosque-voltar">Voltar à equipe</button>
         </form>
         <p id="suiri-quiosque-status" role="status"></p>
+        <button type="button" id="suiri-quiosque-repetir" class="btn-secundario" hidden>Tentar novamente</button>
         <button type="button" id="suiri-outra-conta" class="btn-secundario">Entrar com outro e-mail</button>
     </dialog>`);
     const dialogo = el('suiri-quiosque');
     // Keep the credentials prompt outside the app while the session changes.
     document.body.append(dialogo);
     const lista = el('suiri-contas-aparelho');
+    const painelEquipe = el('suiri-quiosque-equipe');
+    const contaAtual = el('suiri-quiosque-atual');
+    const busca = el('suiri-quiosque-busca');
+    const grupoBusca = el('suiri-quiosque-busca-grupo');
+    const semResultados = el('suiri-quiosque-sem-resultados');
     const form = el('suiri-quiosque-form');
     const email = el('suiri-quiosque-email');
     const grupoEmail = el('suiri-quiosque-email-grupo');
     const senha = el('suiri-quiosque-senha');
+    const mostrarSenha = el('suiri-quiosque-mostrar-senha');
     const status = el('suiri-quiosque-status');
+    const repetir = el('suiri-quiosque-repetir');
+    const outraConta = el('suiri-outra-conta');
+    let cartoes = [];
+    let botaoEscolhido;
     let escolhida;
     let abertura = 0;
     let trocando = false;
@@ -48,15 +74,50 @@
     }
 
     function foto(elemento, conta) {
+        const inicial = Array.from(conta.nome.trim())[0]?.toLocaleUpperCase('pt-BR') || '?';
         elemento.replaceChildren();
         const url = window.urlAvatarSuiri ? window.urlAvatarSuiri(conta.foto) : conta.foto;
         if (url && /^https:\/\//i.test(url)) {
             const img = document.createElement('img');
             img.src = url;
             img.alt = '';
-            img.addEventListener('error', () => { elemento.textContent = conta.nome[0] || '?'; });
+            img.setAttribute('decoding', 'async');
+            if (elemento.hasAttribute('data-foto-equipe')) img.setAttribute('loading', 'lazy');
+            img.addEventListener('error', () => { if (img.parentNode === elemento) elemento.textContent = inicial; });
             elemento.append(img);
-        } else elemento.textContent = conta.nome[0] || '?';
+        } else elemento.textContent = inicial;
+    }
+
+    const normalizarBusca = texto => texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR');
+
+    function filtrarEquipe() {
+        const termos = normalizarBusca(busca.value.trim()).split(/\s+/).filter(Boolean);
+        let encontrados = 0;
+        for (const {botao, pesquisa} of cartoes) {
+            botao.hidden = !termos.every(termo => pesquisa.includes(termo));
+            if (!botao.hidden) encontrados++;
+        }
+        semResultados.hidden = !cartoes.length || encontrados > 0;
+    }
+
+    function alterarVisibilidadeSenha(visivel) {
+        senha.type = visivel ? 'text' : 'password';
+        mostrarSenha.textContent = visivel ? 'Ocultar senha' : 'Mostrar senha';
+        mostrarSenha.setAttribute('aria-pressed', String(visivel));
+    }
+
+    function voltarEquipe(focar = false) {
+        const anterior = botaoEscolhido;
+        escolhida = null;
+        botaoEscolhido = null;
+        form.reset();
+        alterarVisibilidadeSenha(false);
+        form.hidden = true;
+        painelEquipe.hidden = false;
+        outraConta.hidden = false;
+        status.textContent = '';
+        if (focar) (anterior?.isConnected && !anterior.hidden ? anterior
+            : grupoBusca.hidden ? el('fechar-quiosque') : busca).focus();
     }
 
     function renderizarEquipe(perfis, empresa) {
@@ -67,79 +128,120 @@
                 id: perfil.id,
                 nome: perfil.nome || 'Colaborador',
                 foto: perfil.avatar_url,
+                setor: window.suiriSegmentos?.rotulo(perfil.setor, '') ?? perfil.setor ?? '',
                 email: salvas.get(perfil.id)
             }))
             .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-        return equipe.map(conta => {
-            const botao = document.createElement('button');
-            botao.type = 'button';
-            botao.className = 'btn-secundario suiri-quiosque-conta';
+        const fotos = [];
+        cartoes = [];
+        lista.replaceChildren();
+        contaAtual.replaceChildren();
+        for (const conta of equipe) {
+            const atual = conta.id === usuarioAtual?.id;
+            const cartao = document.createElement(atual ? 'div' : 'button');
+            cartao.className = atual ? 'suiri-quiosque-conta-atual' : 'suiri-quiosque-conta';
             const avatar = document.createElement('span');
             avatar.className = 'suiri-quiosque-avatar';
             avatar.setAttribute('aria-hidden', 'true');
+            if (!atual) avatar.setAttribute('data-foto-equipe', '');
             foto(avatar, conta);
-            const nome = document.createElement('span');
+            const identidade = document.createElement('span');
+            const nome = document.createElement('strong');
             nome.textContent = conta.nome;
-            botao.append(avatar, nome);
-            const atual = conta.id === usuarioAtual?.id;
-            botao.disabled = atual;
-            const detalhe = document.createElement('small');
-            detalhe.textContent = atual ? 'Conta atual' : conta.email ? 'Entrar com senha' : 'Primeiro acesso neste aparelho';
-            nome.append(detalhe);
-            botao.onclick = () => {
+            identidade.append(nome);
+            if (atual || conta.setor) {
+                const detalhe = document.createElement('small');
+                detalhe.textContent = atual ? 'Conta atual' : conta.setor;
+                identidade.append(detalhe);
+            }
+            cartao.append(avatar, identidade);
+            fotos.push({avatar, conta});
+            if (atual) {
+                contaAtual.append(cartao);
+                continue;
+            }
+            cartao.type = 'button';
+            cartao.onclick = () => {
                 if (trocando) return;
                 escolhida = conta;
+                botaoEscolhido = cartao;
                 form.reset();
+                alterarVisibilidadeSenha(false);
                 grupoEmail.hidden = !!conta.email;
                 email.disabled = !!conta.email;
                 email.required = !conta.email;
                 status.textContent = '';
+                repetir.hidden = true;
                 el('suiri-quiosque-nome').textContent = conta.nome;
-                form.classList.remove('oculto');
+                foto(el('suiri-quiosque-foto'), conta);
+                painelEquipe.hidden = true;
+                outraConta.hidden = true;
+                form.hidden = false;
                 (conta.email ? senha : email).focus();
             };
-            lista.append(botao);
-            return {avatar, conta};
-        });
+            lista.append(cartao);
+            cartoes.push({botao:cartao, pesquisa:normalizarBusca(`${conta.nome} ${conta.setor}`)});
+        }
+        grupoBusca.hidden = !cartoes.length;
+        filtrarEquipe();
+        return fotos;
     }
 
-    trocar.onclick = async () => {
+    async function carregarEquipe() {
         const empresa = empresaAtualId;
         const usuario = usuarioAtual?.id;
-        if (!empresa || !usuario || dialogo.open) return;
+        if (!empresa || !usuario || !dialogo.open || escolhida || trocando) return;
         const consulta = ++abertura;
         const aindaAberto = () => consulta === abertura && dialogo.open
             && empresaAtualId === empresa && usuarioAtual?.id === usuario;
-        lista.replaceChildren();
-        form.reset();
-        form.classList.add('oculto');
-        escolhida = null;
+        repetir.hidden = true;
         status.textContent = navigator.onLine ? 'Carregando a equipe…' : 'Conecte-se à internet para trocar de usuário.';
-        dialogo.showModal();
         if (!navigator.onLine) return;
 
         try {
             const {data, error} = await cliente.rpc('suiri_equipe_basica');
-            if (!aindaAberto()) return;
+            if (!aindaAberto() || escolhida) return;
             if (error || !Array.isArray(data)) throw new Error('Diretório indisponível');
             const ids = new Set(data.map(perfil => perfil.id));
             salvarContas(empresa, contas(empresa).filter(conta => ids.has(conta.id)));
             const avatares = renderizarEquipe(data, empresa);
-            status.textContent = avatares.length ? '' : 'Nenhum funcionário encontrado nesta empresa.';
+            status.textContent = cartoes.length ? '' : 'Nenhuma outra conta disponível na equipe.';
             await window.prepararAvataresSuiri?.(data);
             if (!aindaAberto()) return;
             for (const {avatar, conta} of avatares) foto(avatar, conta);
+            if (escolhida) foto(el('suiri-quiosque-foto'), escolhida);
         } catch {
-            if (aindaAberto() && !lista.children.length) {
-                status.textContent = 'Não foi possível carregar a equipe. Feche e abra o quiosque para tentar novamente.';
+            if (aindaAberto() && !escolhida) {
+                status.textContent = 'Não foi possível carregar a equipe.';
+                repetir.hidden = !navigator.onLine;
             }
         }
+    }
+
+    trocar.onclick = () => {
+        if (!empresaAtualId || !usuarioAtual?.id || dialogo.open) return;
+        cartoes = [];
+        lista.replaceChildren();
+        contaAtual.replaceChildren();
+        busca.value = '';
+        grupoBusca.hidden = semResultados.hidden = true;
+        voltarEquipe();
+        dialogo.showModal();
+        return carregarEquipe();
     };
 
     el('fechar-quiosque').onclick = () => { if (!trocando) dialogo.close(); };
-    dialogo.addEventListener('cancel', e => { if (trocando) e.preventDefault(); });
-    el('suiri-outra-conta').onclick = () => { if (!trocando) window.fazerLogoff(); };
-    dialogo.addEventListener('close', () => { abertura++; form.reset(); escolhida = null; });
+    el('suiri-quiosque-voltar').onclick = () => { if (!trocando) voltarEquipe(true); };
+    dialogo.addEventListener('cancel', e => {
+        if (trocando || escolhida) e.preventDefault();
+        if (!trocando && escolhida) voltarEquipe(true);
+    });
+    outraConta.onclick = () => { if (!trocando) window.fazerLogoff(); };
+    busca.addEventListener('input', filtrarEquipe);
+    mostrarSenha.onclick = () => alterarVisibilidadeSenha(senha.type === 'password');
+    repetir.onclick = carregarEquipe;
+    window.addEventListener('online', carregarEquipe);
+    dialogo.addEventListener('close', () => { abertura++; voltarEquipe(); });
     form.onsubmit = async evento => {
         evento.preventDefault();
         if (!escolhida || trocando) return;
@@ -166,11 +268,10 @@
                     status.textContent = 'Não foi possível entrar na conta selecionada. Confira os dados e a conexão.';
                     return;
                 }
-                const {data: vinculo, error: erroVinculo} = await autenticador
-                    .from('perfis').select('empresa_id').eq('id', conta.id).maybeSingle();
+                const {data: vinculo, error: erroVinculo} = await autenticador.rpc('suiri_acesso_empresa_v1');
                 if (!origemAtiva()) return;
-                if (erroVinculo || vinculo?.empresa_id !== empresa) {
-                    status.textContent = 'Não foi possível confirmar o vínculo desta conta com a empresa.';
+                if (erroVinculo || vinculo?.usuario_id !== conta.id || vinculo.empresa_id !== String(empresa)) {
+                    status.textContent = 'Não foi possível confirmar um vínculo ativo desta conta com a empresa.';
                     return;
                 }
                 await window.inicializacaoSuiri;
@@ -201,8 +302,11 @@
                 window.suiriConfirmandoTroca = false;
                 document.body.classList.remove('suiri-sessao-transicao');
                 status.textContent = 'Não foi possível trocar de usuário. Tente novamente.';
+            } catch {
+                if (origemAtiva()) status.textContent = 'Não foi possível entrar. Confira a conexão e tente novamente.';
             } finally {
                 senha.value = '';
+                alterarVisibilidadeSenha(false);
                 trocando = false;
                 if (dialogo.open) senha.focus();
             }
