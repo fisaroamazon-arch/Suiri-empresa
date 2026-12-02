@@ -110,61 +110,160 @@
 
     async function pdf(relatorio,modo,nome,vigente) {
         if (typeof html2pdf !== 'function') throw new Error('O gerador de PDF está indisponível.');
-        const tabelas = relatorio.secoes.flatMap(secao=>secao.tabelas);
-        const paginarRegistros = modo === 'analitico' && tabelas.reduce((n,t)=>n+t.linhas.length,0) > 120;
-        const corpo = html(relatorio,modo,modo === 'analitico' && !paginarRegistros);
-        const suporte = document.createElement('div');
-        suporte.className = 'relatorios-somente-exportacao';
-        suporte.innerHTML = `<style>${papel}</style><article class="relatorios-documento">${corpo}</article>`;
-        document.body.append(suporte);
-        try {
-            const largura = modo === 'analitico' ? '277mm' : '190mm';
-            const origem = suporte.querySelector('article');
-            origem.style.width = largura;
-            const opcoes = {
-                margin:10, filename:nome+'.pdf', image:{type:'jpeg',quality:0.96},
-                html2canvas:{scale:1.5,logging:false},
-                jsPDF:{unit:'mm',format:'a4',orientation:modo === 'analitico' ? 'landscape' : 'portrait'},
-                pagebreak:{mode:['css','legacy'],avoid:['tr','.relatorios-documento-grafico']}
-            };
-            const pdf = html2pdf().set(opcoes).from(origem);
-            if (paginarRegistros) {
-                const arquivo = await pdf.toPdf().get('pdf');
-                for (const secao of relatorio.secoes) {
-                    for (const tabela of secao.tabelas) {
-                        for (let i=0;i<tabela.linhas.length;i+=60) {
-                            if (!vigente()) return;
-                            origem.innerHTML = '<h2>'+esc(secao.titulo)+'</h2>'+registrosHtml(tabela,tabela.linhas.slice(i,i+60));
-                            const canvas = await html2pdf().set(opcoes).from(origem).toCanvas().get('canvas');
-                            adicionarPaginas(arquivo,canvas,opcoes.margin);
-                        }
-                    }
-                }
-                await salvar(arquivo.output('blob'),nome+'.pdf',vigente);
-            } else {
-                await salvar(await pdf.outputPdf('blob'),nome+'.pdf',vigente);
-            }
-        } finally {
-            suporte.remove();
-        }
+        // A instância de jsPDF fornecida pelo gerador já disponível é usada para texto e gráficos vetoriais.
+        const origem = document.createElement('div');
+        origem.style.height = '1px';
+        const gerador = html2pdf().set({
+            margin:0, html2canvas:{scale:1,scrollX:0,scrollY:0,logging:false},
+            jsPDF:{unit:'mm',format:'a4',orientation:modo === 'analitico' ? 'landscape' : 'portrait',compress:true}
+        }).from(origem);
+        const arquivo = await gerador.toPdf().get('pdf');
+        if (!vigente()) return;
+        desenharPdf(arquivo,relatorio,modo);
+        await salvar(arquivo.output('blob'),nome+'.pdf',vigente);
     }
 
-    function adicionarPaginas(pdf,canvas,margem) {
+    function desenharPdf(pdf,relatorio,modo) {
         const pagina = pdf.internal.pageSize;
-        const largura = pagina.getWidth()-2*margem;
-        const altura = pagina.getHeight()-2*margem;
-        const pixelsPorPagina = Math.floor(canvas.width * altura / largura);
-        if (!pixelsPorPagina || !canvas.height) throw new Error('Não foi possível renderizar uma página do relatório.');
-        const parte = document.createElement('canvas');
-        parte.width = canvas.width;
-        for (let topo=0;topo<canvas.height;topo+=pixelsPorPagina) {
-            parte.height = Math.min(pixelsPorPagina,canvas.height-topo);
-            const ctx = parte.getContext('2d');
-            ctx.fillStyle = '#fff';
-            ctx.fillRect(0,0,parte.width,parte.height);
-            ctx.drawImage(canvas,0,topo,canvas.width,parte.height,0,0,parte.width,parte.height);
+        const margem = 10;
+        const largura = pagina.getWidth() - 2*margem;
+        const limite = pagina.getHeight() - 15;
+        const linha = 4.15;
+        const tinta = '#14243a';
+        const acento = '#265d70';
+        let y = margem;
+
+        function novaPagina() {
             pdf.addPage();
-            pdf.addImage(parte.toDataURL('image/jpeg',0.96),'JPEG',margem,margem,largura,parte.height*largura/parte.width);
+            y = margem;
+            pdf.setFont('helvetica','normal').setFontSize(8).setTextColor(acento);
+            pdf.text(pdf.splitTextToSize(relatorio.empresa+' · '+relatorio.contexto,largura)[0],margem,y+3);
+            y += 8;
+        }
+        function espaco(h) {
+            if (y+h>limite) novaPagina();
+        }
+        function escrever(texto,tamanho,peso='normal') {
+            if (!texto) return;
+            const passo = tamanho * 0.47;
+            pdf.setFont('helvetica',peso).setFontSize(tamanho);
+            const linhas = pdf.splitTextToSize(texto,largura);
+            for (const trecho of linhas) {
+                espaco(passo);
+                pdf.setFont('helvetica',peso).setFontSize(tamanho).setTextColor(tinta).text(trecho,margem,y+passo*0.75);
+                y += passo;
+            }
+            y += 1.5;
+        }
+        function titulo(texto,tamanho) {
+            espaco(tamanho * 0.6 + 8);
+            escrever(texto,tamanho,'bold');
+        }
+
+        function desenharTabela(t) {
+            titulo(t.titulo,10);
+            if (!t.linhas.length) {
+                escrever('Nenhum registro neste recorte.',8);
+                return;
+            }
+            const pesos = t.colunas.map(([nome])=>nome.length>12 ? 1.18 : 1);
+            const total = pesos.reduce((a,b)=>a+b,0);
+            const tamanhos = pesos.map(p=>largura*p/total);
+            const fonte = 8;
+            function quebrar(textos,peso) {
+                pdf.setFont('helvetica',peso).setFontSize(fonte);
+                return textos.map((texto,i)=>pdf.splitTextToSize(texto,tamanhos[i]-3));
+            }
+            const cabecalho = quebrar(t.colunas.map(([r])=>r),'bold');
+            const alturaCabecalho = Math.max(...cabecalho.map(c=>c.length))*linha+2;
+            function bloco(colunas,altura,peso,fundo) {
+                let x = margem;
+                pdf.setFont('helvetica',peso).setFontSize(fonte).setTextColor(tinta).setDrawColor('#dbe4eb').setLineWidth(0.15);
+                colunas.forEach((trechos,i)=>{
+                    pdf.setFillColor(fundo).rect(x,y,tamanhos[i],altura,'FD');
+                    if (trechos.length) pdf.text(trechos,x+1.5,y+3.6,{lineHeightFactor:linha/(fonte/pdf.internal.scaleFactor)});
+                    x += tamanhos[i];
+                });
+                y += altura;
+            }
+            espaco(alturaCabecalho+linha+2);
+            bloco(cabecalho,alturaCabecalho,'bold','#e7eff5');
+            for (const [indice,registro] of t.linhas.entries()) {
+                const colunas = quebrar(registro.map((valor,i)=>dados().formato(valor,t.colunas[i][1])),'normal');
+                const totalLinhas = Math.max(...colunas.map(c=>c.length));
+                const alturaCompleta = totalLinhas*linha+2;
+                if (y+alturaCompleta>limite && alturaCompleta+alturaCabecalho<=limite-margem-8) {
+                    novaPagina();
+                    bloco(cabecalho,alturaCabecalho,'bold','#e7eff5');
+                }
+                for (let i=0;i<totalLinhas;) {
+                    if (y+linha+2>limite) {
+                        novaPagina();
+                        bloco(cabecalho,alturaCabecalho,'bold','#e7eff5');
+                    }
+                    const disponiveis = Math.max(1,Math.floor((limite-y-2)/linha));
+                    const linhasNaPagina = Math.min(totalLinhas-i,disponiveis);
+                    bloco(colunas.map(c=>c.slice(i,i+linhasNaPagina)),linhasNaPagina*linha+2,'normal',indice%2?'#f5f8fb':'#ffffff');
+                    i += linhasNaPagina;
+                }
+            }
+            y += 3;
+        }
+
+        function desenharGrafico(g) {
+            titulo(g.titulo,10);
+            if (g.nota) escrever(g.nota,8);
+            const maximo = g.grupos.reduce((maior,grupo)=>Math.max(maior,...grupo.valores.map(Math.abs)),0);
+            if (!maximo) {
+                escrever('Nenhum valor neste recorte.',8);
+                return;
+            }
+            const label = largura*0.30;
+            const valor = largura*0.24;
+            const barra = largura-label-valor-4;
+            const x = margem+label;
+            for (const grupo of g.grupos) {
+                for (const [i,n] of grupo.valores.entries()) {
+                    espaco(6);
+                    pdf.setFont('helvetica','normal').setFontSize(8).setTextColor(tinta);
+                    const nome = grupo.rotulo + (g.series.length>1 ? ' · '+g.series[i] : '');
+                    const c = pdf.splitTextToSize(nome,label-2);
+                    const altura = Math.max(6,c.length*linha+1);
+                    espaco(altura);
+                    pdf.setFont('helvetica','normal').setFontSize(8).setTextColor(tinta);
+                    pdf.text(c,margem,y+3.8,{lineHeightFactor:linha/(8/pdf.internal.scaleFactor)});
+                    pdf.setFillColor('#e9eff5').rect(x,y+1.5,barra,2.5,'F');
+                    if (n) pdf.setFillColor(i===0?'#147c80':'#6444a3').rect(x,y+1.5,barra*Math.abs(n)/maximo,2.5,'F');
+                    pdf.text(dados().formato(n,g.tipo),x+barra+3,y+3.8);
+                    y += altura;
+                }
+            }
+            y += 2;
+        }
+
+        escrever(relatorio.empresa,10,'bold');
+        titulo(relatorio.titulo,17);
+        escrever(relatorio.contexto,9);
+        if (relatorio.cnpj) escrever('CNPJ '+relatorio.cnpj,8);
+        if (relatorio.anterior) escrever('Período comparado: '+periodoComparado(relatorio),8);
+        escrever(abreviacaoFormato(modo)+' · Gerado em '+geradoEm(relatorio),8);
+        y += 4;
+        for (const s of relatorio.secoes) {
+            titulo(s.titulo,13);
+            for (const m of s.metricas) {
+                const atual = dados().formato(m.valor,m.tipo);
+                const anterior = m.anterior == null ? '' : ' · Anterior: '+dados().formato(m.anterior,m.tipo);
+                escrever(m.rotulo+': '+atual+anterior,9);
+            }
+            escrever(s.nota,8);
+            for (const g of s.graficos) desenharGrafico(g);
+            if (modo==='analitico') for (const t of s.tabelas) desenharTabela(t);
+            y += 4;
+        }
+        const paginas = pdf.getNumberOfPages();
+        for (let i=1;i<=paginas;i++) {
+            pdf.setPage(i).setFont('helvetica','normal').setFontSize(8).setTextColor(acento);
+            pdf.text(i+' / '+paginas,pagina.getWidth()-margem,pagina.getHeight()-8,{align:'right'});
         }
     }
 
