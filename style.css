@@ -146,55 +146,6 @@ html[data-tema="escuro"] {
 
 
 /* ================================================= */
-/* PADRÃO DOS RELATÓRIOS (SEMPRE FUNDO BRANCO E PRETO) */
-/* ================================================= */
-#relatorio-pdf-container,
-.secao-relatorios-bloco,
-.bloco-relatorio-impressao,
-#area-resultados-relatorio {
-    background: #ffffff !important;
-    color: #000000 !important;
-    border: 1px solid #cbd5e1 !important;
-}
-
-.relatorio-tabela {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: 10px;
-    font-size: 12px;
-    background: #ffffff !important;
-    color: #000000 !important;
-}
-
-.relatorio-tabela th {
-    background: #f1f5f9 !important;
-    color: #000000 !important;
-    font-weight: 800;
-    padding: 8px 10px;
-    text-align: left;
-    border: 1px solid #cbd5e1 !important;
-}
-
-.relatorio-tabela td {
-    background: #ffffff !important;
-    color: #000000 !important;
-    padding: 8px 10px;
-    border: 1px solid #e2e8f0 !important;
-}
-
-.relatorio-bloco-historico {
-    margin-top: 16px;
-    padding: 12px;
-    background: #ffffff !important;
-    border: 1px solid #cbd5e1 !important;
-    border-radius: 8px;
-    color: #000000 !important;
-}
-.relatorio-bloco-historico * {
-    color: #000000 !important;
-}
-
-/* ================================================= */
 /* ESTRUTURA GERAL E LAYOUT                          */
 /* ================================================= */
 * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, sans-serif; }

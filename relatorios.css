@@ -1,0 +1,258 @@
+.relatorios-painel {
+    display: grid;
+    gap: 16px;
+}
+
+.relatorios-cabecalho {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.relatorios-cabecalho h3 { margin: 0 0 4px; }
+.relatorios-cabecalho p,
+.relatorios-resultado-topo p,
+.relatorios-grafico p,
+.relatorios-nota,
+#relatorios-status {
+    color: var(--texto-suave);
+    font-size: 12px;
+}
+
+#relatorios-filtros {
+    display: grid;
+    gap: 14px;
+}
+
+.relatorios-campo {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+    font-weight: 650;
+    color: var(--cor-texto);
+}
+
+.relatorios-campo[hidden] { display: none; }
+.relatorios-campo select,
+.relatorios-campo input { min-width: 0; width: 100%; }
+
+.relatorios-grade-filtros,
+.relatorios-indicadores,
+.relatorios-graficos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.relatorios-atalhos {
+    min-width: 0;
+    border: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.relatorios-atalhos legend { font-weight: 650; margin-bottom: 6px; }
+.relatorios-atalhos button,
+.relatorios-acoes button {
+    width: auto;
+    min-height: 40px;
+    padding: 6px 11px;
+    margin: 0;
+}
+
+.relatorios-atalhos button[aria-pressed="true"] {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    border-color: var(--cor-primaria);
+}
+
+.relatorios-comparar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 30px;
+}
+
+.relatorios-comparar input {
+    flex: none;
+    width: 18px;
+    height: 18px;
+}
+
+#relatorios-gerar {
+    min-height: 44px;
+    margin: 0;
+}
+
+#relatorios-status:empty { display: none; }
+#relatorios-status { margin: 8px 2px 12px; }
+
+.relatorios-resultado-topo,
+.relatorios-exportar,
+.relatorios-secao {
+    background: var(--vidro-bg);
+    border: var(--vidro-borda);
+    border-radius: 18px;
+    margin-bottom: 12px;
+    padding: 14px;
+    box-shadow: var(--vidro-sombra);
+}
+
+.relatorios-resultado-topo {
+    background: var(--painel-degrade);
+}
+
+.relatorios-resultado-topo h3,
+.relatorios-secao h4 {
+    color: var(--cor-texto);
+    font-size: 16px;
+    line-height: 1.3;
+    margin: 0 0 6px;
+}
+
+.relatorios-exportar { display: grid; gap: 10px; }
+.relatorios-acoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.relatorios-acoes button { flex: 1 1 auto; }
+
+.relatorios-indicadores { margin: 12px 0; }
+.relatorios-indicadores > div {
+    min-width: 0;
+    padding: 10px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+
+.relatorios-indicadores dt { color: var(--texto-suave); line-height: 1.35; }
+.relatorios-indicadores dd {
+    color: var(--accent-text);
+    font-size: 17px;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    margin-top: 4px;
+}
+
+.relatorios-indicadores .relatorios-comparacao {
+    color: var(--texto-suave);
+    font-weight: 500;
+    font-size: 11px;
+}
+
+.relatorios-nota { margin-block: 0 12px; }
+.relatorios-grafico {
+    min-width: 0;
+    margin: 0;
+    padding: 12px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+}
+
+.relatorios-grafico figcaption { font-size: 13px; font-weight: 750; }
+.relatorios-grafico p { margin: 4px 0 0; }
+.relatorios-faixas,
+.relatorios-legenda {
+    padding: 0;
+    margin: 8px 0 0;
+    list-style: none;
+}
+
+.relatorios-legenda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    font-size: 11px;
+}
+
+.relatorios-legenda li { display: flex; gap: 5px; align-items: center; }
+.relatorios-legenda li > span { flex: none; width: 8px; height: 8px; border-radius: 3px; }
+.relatorios-faixa {
+    display: grid;
+    grid-template-columns: minmax(5.5ch, 25%) minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+    padding-block: 5px;
+    border-bottom: 1px solid var(--line);
+}
+.relatorios-faixa:last-child { border: 0; }
+.relatorios-faixa-rotulo { font-size: 11px; overflow-wrap: anywhere; }
+.relatorios-serie {
+    display: grid;
+    grid-template-columns: minmax(12px, 1fr) minmax(6ch, auto);
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+.relatorios-trilho {
+    display: block;
+    overflow: hidden;
+    height: 7px;
+    border-radius: 5px;
+    background: var(--vidro-bg);
+}
+.relatorios-trilho > span { display: block; height: 100%; border-radius: inherit; }
+.relatorios-cor-0 { background: #148185; }
+.relatorios-cor-1 { background: #6b50a5; }
+.relatorios-trilho > .relatorios-negativo {
+    background-image: repeating-linear-gradient(135deg, transparent 0 3px, #ffffff90 3px 5px);
+}
+html[data-tema="escuro"] .relatorios-cor-0 { background: #56c3bc; }
+html[data-tema="escuro"] .relatorios-cor-1 { background: #b69af7; }
+
+.relatorios-leitor {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.relatorios-detalhe { min-width: 0; margin-top: 16px; }
+.relatorios-detalhe h5 { font-size: 13px; margin-bottom: 6px; }
+.relatorios-detalhe h5 small { color: var(--texto-suave); font-weight: 500; margin-left: 4px; }
+#relatorio-pdf-container[data-formato="resumido"] .relatorios-detalhes { display: none; }
+.relatorios-tabela-scroll {
+    max-width: 100%;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+
+.relatorio-tabela {
+    min-width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.relatorio-tabela :is(th,td) {
+    text-align: start;
+    padding: 7px 8px;
+    border-bottom: 1px solid var(--line);
+    min-width: 65px;
+    max-width: 28ch;
+    overflow-wrap: anywhere;
+}
+
+.relatorio-tabela th { color: var(--accent-text); background: var(--accent-soft); }
+.relatorio-tabela tbody tr:nth-child(even) { background: var(--surface-subtle); }
+.relatorio-tabela tbody tr:last-child td { border-bottom: 0; }
+.relatorios-detalhe > button { width: auto; min-height: 38px; padding-inline: 10px; margin-top: 8px; }
+
+.relatorios-somente-exportacao {
+    position: fixed;
+    top: 0;
+    left: -12000px;
+    width: 1100px;
+    border: 0;
+    pointer-events: none;
+}
+
+@media (max-width: 540px) {
+    .relatorios-graficos { grid-template-columns: minmax(0, 1fr); }
+    .relatorios-indicadores dd { font-size: 16px; }
+}

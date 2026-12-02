@@ -20,6 +20,12 @@ import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.ParcelFileDescriptor;
+import android.print.PageRange;
+import android.print.PrintAttributes;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintManager;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.service.notification.StatusBarNotification;
@@ -563,6 +569,62 @@ public final class MainActivity extends Activity {
     }
 
     private final class NativeBridge {
+        @JavascriptInterface public void printReport(String id, String html, String name, boolean landscape) {
+            runOnUiThread(() -> {
+                PrintManager manager = (PrintManager) getSystemService(PRINT_SERVICE);
+                if (manager == null || html == null || html.length() > 12_000_000 || name == null || isFinishing()) {
+                    reply(id, false);
+                    return;
+                }
+                WebView documentView = new WebView(MainActivity.this);
+                documentView.getSettings().setAllowFileAccess(false);
+                documentView.getSettings().setAllowContentAccess(false);
+                documentView.getSettings().setBlockNetworkLoads(true);
+                documentView.setWebViewClient(new WebViewClient() {
+                    private boolean started;
+
+                    @Override public void onPageFinished(WebView view, String url) {
+                        if (started) return;
+                        started = true;
+                        if (isFinishing()) {
+                            view.destroy();
+                            reply(id, false);
+                            return;
+                        }
+                        try {
+                            PrintDocumentAdapter document = view.createPrintDocumentAdapter(name);
+                            PrintDocumentAdapter adapter = new PrintDocumentAdapter() {
+                                @Override public void onStart() { document.onStart(); }
+
+                                @Override public void onLayout(PrintAttributes oldAttributes, PrintAttributes newAttributes,
+                                        CancellationSignal signal, LayoutResultCallback callback, Bundle extras) {
+                                    document.onLayout(oldAttributes, newAttributes, signal, callback, extras);
+                                }
+
+                                @Override public void onWrite(PageRange[] pages, ParcelFileDescriptor target,
+                                        CancellationSignal signal, WriteResultCallback callback) {
+                                    document.onWrite(pages, target, signal, callback);
+                                }
+
+                                @Override public void onFinish() {
+                                    try { document.onFinish(); }
+                                    finally { view.destroy(); }
+                                }
+                            };
+                            PrintAttributes.MediaSize size = PrintAttributes.MediaSize.ISO_A4;
+                            manager.print(name, adapter, new PrintAttributes.Builder()
+                                .setMediaSize(landscape ? size.asLandscape() : size.asPortrait()).build());
+                            reply(id, true);
+                        } catch (RuntimeException error) {
+                            view.destroy();
+                            reply(id, false);
+                        }
+                    }
+                });
+                documentView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
+            });
+        }
+
         @JavascriptInterface public void ready() {
             runOnUiThread(() -> {
                 ready = true;
@@ -657,7 +719,8 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface public void saveFile(String id, String encoded, String name, String mime) {
             if (encoded == null || encoded.length() > 60_000_000 || name == null
-                    || !("text/csv".equals(mime) || "application/pdf".equals(mime))) {
+                    || !("text/csv".equals(mime) || "application/pdf".equals(mime)
+                        || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".equals(mime))) {
                 runOnUiThread(() -> reply(id, false));
                 return;
             }
