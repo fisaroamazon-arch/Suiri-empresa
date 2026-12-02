@@ -10,14 +10,14 @@ const win = dom.window;
 const el = id => win.document.getElementById(id);
 const dialogo = () => el('suiri-quiosque');
 const lista = () => [...el('suiri-contas-aparelho').children];
-const submit = () => el('suiri-quiosque-form').onsubmit({preventDefault(){}, submitter:el('suiri-quiosque-form').querySelector('button')});
+const submit = () => el('suiri-quiosque-form').onsubmit({preventDefault(){}, submitter:el('suiri-quiosque-form').querySelector('[type="submit"]')});
 const atual = {id:'atual', email:'atual@example.test'};
 const lembrada = {id:'lembrada', email:'lembrada@example.test'};
 const nova = {id:'nova', email:'nova@example.test'};
 const equipe = [
     {id:'atual', nome:'Ana'},
-    {id:'lembrada', nome:'Bruno'},
-    {id:'nova', nome:'Carla'}
+    {id:'lembrada', nome:'Bruno', setor:'Produção', avatar_url:'https://suiri.test/bruno.png'},
+    {id:'nova', nome:'Carla', setor:'Caixa'}
 ];
 let trocas = 0;
 let recargas = 0;
@@ -25,6 +25,8 @@ let trocasFalham = true;
 let eventoAuth;
 let inicializacoes = 0;
 let empresaVerificada = 'empresa';
+let vinculoAtivo = true;
+let autenticacaoFalha = false;
 let verificarEquipe = async () => ({data:equipe, error:null});
 let tentativas = [];
 
@@ -65,20 +67,21 @@ Object.assign(win, {
     supabase: {
         createClient: (_, __, options) => {
             assert.equal(options.auth.persistSession, false);
+            let vinculo;
             return {
                 auth: {
                     signInWithPassword: async ({email, password}) => {
                         tentativas.push(email);
+                        if (autenticacaoFalha) throw new Error('Conexão interrompida');
                         if (password !== 'correta') return {error:{message:'Credenciais inválidas'}};
                         const user = email === nova.email ? nova : lembrada;
+                        vinculo = {empresa_id:empresaVerificada, usuario_id:user.id};
                         return {data:{user,session:{access_token:'a',refresh_token:'b'}},error:null};
                     }
                 },
-                from: tabela => {
-                    assert.equal(tabela, 'perfis');
-                    return {
-                        select: () => ({eq: () => ({maybeSingle:async () => ({data:{empresa_id:empresaVerificada},error:null})})})
-                    };
+                rpc: async nome => {
+                    assert.equal(nome, 'suiri_acesso_empresa_v1');
+                    return {data:vinculoAtivo ? vinculo : null, error:null};
                 }
             };
         }
@@ -96,14 +99,37 @@ try {
     win.eval(trechoSessao.replace('window.location.reload();', 'window.recarregarTeste();'));
     win.eval(fs.readFileSync(new URL('../app-interface.js', import.meta.url), 'utf8'));
     await el('suiri-trocar-usuario').onclick();
-    assert.deepEqual(lista().map(botao => botao.querySelector('span:last-child').firstChild.textContent), ['Ana','Bruno','Carla']);
-    assert.equal(lista()[0].disabled, true);
+    assert.deepEqual(lista().map(botao => botao.querySelector('strong').textContent), ['Bruno','Carla']);
+    assert.match(el('suiri-quiosque-atual').textContent, /AnaConta atual/);
+    assert.equal(el('suiri-quiosque-atual').querySelector('button'), null);
+    assert.equal(lista()[0].querySelector('img').getAttribute('loading'), 'lazy');
+    lista()[0].querySelector('img').dispatchEvent(new win.Event('error'));
+    assert.equal(lista()[0].querySelector('.suiri-quiosque-avatar').textContent, 'B');
     assert.doesNotMatch(dialogo().textContent, /excluida|Demitida|example\.test/);
     assert.deepEqual(JSON.parse(win.localStorage.getItem('suiri-quiosque:empresa')), [lembrada]);
 
-    lista()[1].click();
+    const busca = el('suiri-quiosque-busca');
+    const buscar = texto => { busca.value = texto; busca.dispatchEvent(new win.Event('input')); };
+    buscar('bruno producao');
+    assert.deepEqual(lista().map(botao => botao.hidden), [false, true]);
+    buscar('desconhecido');
+    assert.equal(el('suiri-quiosque-sem-resultados').hidden, false);
+    buscar('');
+    assert.equal(el('suiri-quiosque-sem-resultados').hidden, true);
+
+    lista()[0].click();
+    assert.equal(el('suiri-quiosque-equipe').hidden, true);
+    assert.equal(el('suiri-quiosque-form').hidden, false);
     assert.equal(el('suiri-quiosque-email-grupo').hidden, true);
     assert.equal(win.document.activeElement, el('suiri-quiosque-senha'));
+    el('suiri-quiosque-senha').value = 'temporária';
+    el('suiri-quiosque-mostrar-senha').click();
+    assert.equal(el('suiri-quiosque-senha').type, 'text');
+    el('suiri-quiosque-voltar').click();
+    assert.equal(el('suiri-quiosque-senha').type, 'password');
+    assert.equal(el('suiri-quiosque-senha').value, '');
+    assert.equal(win.document.activeElement, lista()[0]);
+    lista()[0].click();
     el('suiri-quiosque-senha').value = 'errada';
     await submit();
     assert.equal(tentativas.at(-1), lembrada.email);
@@ -111,7 +137,8 @@ try {
     assert.equal(trocas, 0);
     assert.equal(el('tela-app').classList.contains('oculto'), false);
 
-    lista()[2].click();
+    el('suiri-quiosque-voltar').click();
+    lista()[1].click();
     assert.equal(el('suiri-quiosque-email-grupo').hidden, false);
     assert.equal(win.document.activeElement, el('suiri-quiosque-email'));
     el('suiri-quiosque-email').value = lembrada.email;
@@ -128,6 +155,18 @@ try {
 
     el('suiri-quiosque-senha').value = 'correta';
     empresaVerificada = 'empresa';
+    vinculoAtivo = false;
+    await submit();
+    assert.equal(trocas, 0);
+    assert.match(el('suiri-quiosque-status').textContent, /vínculo ativo/);
+    vinculoAtivo = true;
+    autenticacaoFalha = true;
+    el('suiri-quiosque-senha').value = 'correta';
+    await submit();
+    assert.equal(trocas, 0);
+    assert.match(el('suiri-quiosque-status').textContent, /conexão/);
+    autenticacaoFalha = false;
+    el('suiri-quiosque-senha').value = 'correta';
     await submit();
     assert.equal(trocas, 1);
     assert.equal(recargas, 0);
@@ -154,14 +193,23 @@ try {
     win.document.body.classList.remove('suiri-sessao-transicao');
     verificarEquipe = async () => ({data:[equipe[2]],error:null});
     await el('suiri-trocar-usuario').onclick();
-    assert.equal(lista().length, 1);
+    assert.equal(lista().length, 0);
+    assert.match(el('suiri-quiosque-status').textContent, /Nenhuma outra conta/);
     assert.deepEqual(JSON.parse(win.localStorage.getItem('suiri-quiosque:empresa')), [nova]);
+    dialogo().close();
+    verificarEquipe = async () => ({error:{message:'Falha na consulta'}});
+    await el('suiri-trocar-usuario').onclick();
+    assert.equal(el('suiri-quiosque-repetir').hidden, false);
+    verificarEquipe = async () => ({data:equipe,error:null});
+    await el('suiri-quiosque-repetir').onclick();
+    assert.equal(el('suiri-quiosque-repetir').hidden, true);
+    assert.equal(lista().length, 2);
     dialogo().close();
     Object.defineProperty(win.navigator, 'onLine', {value:false});
     await el('suiri-trocar-usuario').onclick();
     assert.equal(lista().length, 0);
     assert.match(el('suiri-quiosque-status').textContent, /internet/);
-    console.log('Quiosque: equipe, senha, falha de troca preservada e recarga sem reutilizar a interface: OK');
+    console.log('Quiosque: fotos, busca, navegação, conexão, vínculo ativo e troca segura de sessão passaram.');
 } finally {
     win.close();
 }

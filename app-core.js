@@ -2188,6 +2188,7 @@ window.iniciarAppSeguro = async function() {
         document.getElementById('vinculo-pendente')?.classList.toggle('oculto', falhaDeRede || e.code === 'VINCULO_INATIVO');
         return;
     }
+    window.atualizarVisibilidadePonto?.();
     window.suiriDesenharNav?.();
     document.getElementById('abertura-suiri')?.classList.add('oculto');
     telaLogin?.classList.add('oculto'); telaApp?.classList.remove('oculto');
@@ -2219,7 +2220,9 @@ window.iniciarAppSeguro = async function() {
     if (tagSetor && perfilAtual?.setor) tagSetor.textContent = window.suiriSegmentos?.rotulo(perfilAtual.setor) ?? perfilAtual.setor;
 
     await window.prepararAvataresSuiri?.([perfilAtual, ...funcs]);
+    if (usuarioAtual?.id !== usuarioId) return;
     const fotoPerfil = window.urlAvatarSuiri ? window.urlAvatarSuiri(perfilAtual?.avatar_url) : perfilAtual?.avatar_url;
+    window.atualizarFotoQuiosqueSuiri?.(fotoPerfil, perfilAtual?.nome);
     const avatarImg = document.getElementById('avatar-img');
     const avatarPlaceholder = document.getElementById('avatar-placeholder');
     if (fotoPerfil && avatarImg && avatarPlaceholder) {

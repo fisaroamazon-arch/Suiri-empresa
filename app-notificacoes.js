@@ -22,7 +22,7 @@
     const tela = document.getElementById('tela-app');
     const topo = tela.querySelector('.suiri-marca-app');
     topo.querySelector('#suiri-trocar-usuario').insertAdjacentHTML('beforebegin', `
-        <button type="button" class="config-marca suiri-alertas-sino" id="abrir-alertas" aria-label="Notificações">
+        <button type="button" class="config-marca suiri-alertas-sino" id="abrir-alertas" aria-label="Notificações" hidden>
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg>
             <span id="alertas-contador" class="oculto"></span>
         </button>`);
@@ -172,6 +172,7 @@
         const total = habilitados.filter(item => !estado.lidos.has(item.id)).length;
         el('alertas-contador').textContent = total > 99 ? '99+' : total;
         el('alertas-contador').classList.toggle('oculto', total === 0);
+        el('abrir-alertas').hidden = total === 0;
         el('abrir-alertas').setAttribute('aria-label', total ? `Notificações, ${total} não lidas` : 'Notificações');
         el('ler-alertas').disabled = !total;
         el('alertas-status').textContent = erroConsulta

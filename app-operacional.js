@@ -109,6 +109,15 @@ function descansoAberto(turno) {
     return ultimo?.inicio && !ultimo.fim ? ultimo : null;
 }
 
+window.atualizarVisibilidadePonto = function(saidaPendente = false) {
+    const dispensado = perfilAtual?.suiri_livre_ponto === false;
+    const aberto = registroPontoAtual?.id && registroPontoAtual.perfil_id === usuarioAtual?.id
+        && String(registroPontoAtual.empresa_id) === String(empresaAtualId) && registroPontoAtual.horario_entrada
+        && !registroPontoAtual.horario_saida;
+    document.getElementById('cartao-registro-ponto')?.classList.toggle('oculto', dispensado);
+    document.getElementById('btn-ponto-encerrar-anterior')?.classList.toggle('oculto', !(dispensado && aberto && !saidaPendente));
+};
+
 window.carregarStatusPonto = async function() {
     const uid = usuarioAtual?.id;
     const empresa = empresaAtualId;
@@ -122,6 +131,7 @@ window.carregarStatusPonto = async function() {
     ]);
     if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
     if (typeof regra?.data?.suiri_livre_ponto === 'boolean') perfilAtual.suiri_livre_ponto = regra.data.suiri_livre_ponto;
+    window.atualizarVisibilidadePonto();
     const {data: dadosServidor, error: erroPonto} = ponto;
     let data = dadosServidor;
     if (!erroPonto && !data?.length && navigator.onLine) {
@@ -152,7 +162,7 @@ window.carregarStatusPonto = async function() {
 
     if (perfilAtual?.suiri_livre_ponto === false && !(data?.[0]?.id && data[0].horario_entrada && !data[0].horario_saida)) {
         registroPontoAtual = null;
-        statusPonto.textContent = 'Seu perfil está dispensado de registrar ponto.';
+        window.atualizarVisibilidadePonto();
         return;
     }
 
@@ -167,6 +177,7 @@ window.carregarStatusPonto = async function() {
             (payload.id && payload.id === registroPontoAtual.id) ||
             (payload.entrada_operacao && payload.entrada_operacao === registroPontoAtual.suiri_operacao_id)
         ));
+        window.atualizarVisibilidadePonto(!!saidaPendente);
         if (saidaPendente) {
             statusPonto.textContent = 'Saída salva no aparelho. Aguardando sincronização.';
         } else if (registroPontoAtual.status_turno === 'folga') {
@@ -274,6 +285,7 @@ async function registrarPonto(evento, saida) {
 
 document.getElementById('btn-ponto-entrada')?.addEventListener('click', evento => registrarPonto(evento, false));
 document.getElementById('btn-ponto-saida')?.addEventListener('click', evento => registrarPonto(evento, true));
+document.getElementById('btn-ponto-encerrar-anterior')?.addEventListener('click', evento => registrarPonto(evento, true));
 
 document.getElementById('btn-ponto-descanso')?.addEventListener('click', async evento => {
     const botao = evento.currentTarget;
@@ -669,7 +681,7 @@ window.verificarPontoParaOperar = function() {
         window.mostrarToast('Finalize o momento de descanso antes de trabalhar nas tarefas.', 'erro');
         return false;
     }
-    if (perfilAtual?.is_admin) return true;
+    if (perfilAtual?.is_admin || perfilAtual?.suiri_livre_ponto === false) return true;
 
     if (!registroPontoAtual || registroPontoAtual.horario_saida || (registroPontoAtual.status_turno !== 'presente' && registroPontoAtual.status_turno !== 'diaria_aprovada')) {
         window.mostrarToast("Você precisa registrar o ponto de entrada antes de iniciar ou ajudar em tarefas.", "erro");
