@@ -112,8 +112,10 @@ assert.equal(painel.open, true);
 painel.close();
 
 const registros = {};
+const consultasAlertas = [];
 win.cliente = {
     from(tabela) {
+        consultasAlertas.push(tabela);
         return {
             select() { return this; },
             eq() { return this; },
@@ -148,6 +150,12 @@ const consumo = notificacoes.find(item => item.id.startsWith('consumo:'));
 assert.equal(consumo.instante, 0);
 assert.match(consumo.detalhe, /R\$\s*4,50/);
 assert.match(el('#alertas-lista').textContent, /02\/12\/2026.*12:47/s);
+consultasAlertas.length = 0;
+registros.tarefas = [];
+await win.atualizarNotificacoesSuiri(['inicio']);
+assert.deepEqual(consultasAlertas, ['tarefas']);
+assert.doesNotMatch(el('#alertas-lista').textContent, /Montar a varanda/);
+assert.match(el('#alertas-lista').textContent, /Água/);
 win.close();
 
 const navegador = pagina();
