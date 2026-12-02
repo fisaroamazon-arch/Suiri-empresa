@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+
+const par = await crypto.subtle.generateKey({
+    name:'RSASSA-PKCS1-v1_5', modulusLength:2048, publicExponent:new Uint8Array([1,0,1]), hash:'SHA-256'
+}, true, ['sign','verify']);
+const assinatura = Buffer.from(await crypto.subtle.exportKey('pkcs8',par.privateKey)).toString('base64');
+const origem = 'https://suiri-workflow.test';
+const ambiente = {
+    SUPABASE_URL: origem,
+    SUPABASE_SERVICE_ROLE_KEY: 'chave-isolada-do-teste',
+    SUIRI_PUSH_WORKER_SECRET: 'segredo-isolado-do-teste',
+    SUIRI_FIREBASE_SERVICE_ACCOUNT: JSON.stringify({
+        project_id:'suiri-teste', client_email:'envio@example.test',
+        private_key:'-----BEGIN PRIVATE KEY-----\n' + assinatura + '\n-----END PRIVATE KEY-----'
+    })
+};
+let handler;
+globalThis.Deno = {env:{get:nome => ambiente[nome]}, serve:funcao => { handler = funcao; }};
+const etapa = [];
+const envios = [];
+const confirmacoes = [];
+const lote = ['aceito', 'inativo', 'limite'].map((token,i) => ({
+    id:String(i+1), reserva:crypto.randomUUID(), token, sessao:crypto.randomUUID(),
+    categoria:i===0?'mensagem':'tarefaFim', evento:String(i+30), instante:'2026-12-01T13:15:00Z'
+}));
+
+const fetchOriginal = globalThis.fetch;
+globalThis.fetch = async (url, opcoes) => {
+    etapa.push(url);
+    if (url === 'https://oauth2.googleapis.com/token') {
+        const jwt = opcoes.body.get('assertion');
+        assert.equal(jwt.split('.').length, 3);
+        return Response.json({access_token:'token-de-envio-ficticio'});
+    }
+    if (url.endsWith('/suiri_push_lembretes_v1')) return Response.json(null);
+    if (url.endsWith('/suiri_push_reservar_v1')) return Response.json(lote);
+    if (url.endsWith('/suiri_push_confirmar_v1')) {
+        confirmacoes.push(JSON.parse(opcoes.body));
+        return Response.json(null);
+    }
+    if (url === 'https://fcm.googleapis.com/v1/projects/suiri-teste/messages:send') {
+        assert.equal(opcoes.headers.Authorization, 'Bearer token-de-envio-ficticio');
+        const {message} = JSON.parse(opcoes.body);
+        envios.push(message);
+        if (message.token === 'inativo') {
+            return Response.json({error:{details:[{errorCode:'UNREGISTERED'}]}}, {status:404});
+        }
+        if (message.token === 'limite') return Response.json({}, {status:429});
+        return Response.json({name:'entrega-ficticia'});
+    }
+    throw Error('Consulta inesperada no teste sem rede.');
+};
+
+try {
+    await import('../supabase/functions/suiri-enviar-push/index.ts');
+    const destino = origem + '/suiri-enviar-push?lembretes=1';
+    assert.equal((await handler(new Request(destino,{method:'POST'}))).status,403);
+    assert.equal(etapa.length,0);
+    const recebido = await handler(new Request(destino,{method:'POST',headers:{'x-suiri-worker':ambiente.SUIRI_PUSH_WORKER_SECRET}}));
+    assert.deepEqual(await recebido.json(),{enviado:1,expirado:1,repetir:1});
+    assert.ok(etapa[0].endsWith('/suiri_push_lembretes_v1'));
+    assert.deepEqual(confirmacoes.map(r=>r.p_resultado).sort(),['enviado','expirado','repetir']);
+    assert.equal(envios[0].notification,undefined);
+    assert.equal(envios[0].data.sessao,lote[0].sessao);
+    assert.equal(envios[0].data.categoria,'mensagem');
+    assert.match(envios[0].data.detalhe,/Abra o Suíri/);
+    console.log('Push HTTP v1: autenticação, envio sem conteúdo privado, tokens expirados e reenvio passaram.');
+} finally {
+    globalThis.fetch = fetchOriginal;
+    delete globalThis.Deno;
+}

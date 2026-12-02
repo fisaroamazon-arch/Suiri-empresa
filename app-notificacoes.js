@@ -61,6 +61,45 @@
     let timer;
     let foco;
     let erroConsulta = false;
+    let registroPush;
+    let pushAtivo = false;
+    let filaPush = Promise.resolve();
+
+    function categoriasPush() {
+        return Object.keys(categorias).filter(tipo => preferencia(tipo).ativa && preferencia(tipo).bandeja);
+    }
+
+    function atualizarPush() {
+        if (!identidade || !estado || !window.suiriAndroid?.registrarPush) return;
+        const versao = geracao;
+        if (registroPush) window.suiriAndroid.categoriasPush(registroPush.sessao, categoriasPush());
+        if (!navigator.onLine) return;
+        filaPush = filaPush.then(async () => {
+            if (versao !== geracao) return;
+            const registro = await window.suiriAndroid.registrarPush(identidade);
+            if (versao !== geracao) return;
+            if (!registro?.token || !registro.sessao || !registro.instalacao) {
+                pushAtivo = false;
+                if (el('alertas-permissao').textContent === 'Avisos em segundo plano ativos neste aparelho.') {
+                    el('alertas-permissao').textContent = '';
+                }
+                return;
+            }
+            registroPush = registro;
+            const tipos = categoriasPush();
+            window.suiriAndroid.categoriasPush(registro.sessao, tipos);
+            const {data, error} = await cliente.rpc('suiri_push_registrar_v1', {
+                p_instalacao: registro.instalacao, p_sessao: registro.sessao, p_token: registro.token, p_categorias: tipos
+            });
+            if (versao === geracao) {
+                pushAtivo = !error && data === true;
+                el('alertas-permissao').textContent = pushAtivo
+                    ? 'Avisos em segundo plano ativos neste aparelho.' : 'Avisos disponíveis enquanto o aplicativo está em uso.';
+            }
+        }).catch(() => {
+            if (versao === geracao) pushAtivo = false;
+        });
+    }
 
     function lerEstado() {
         try {
@@ -299,7 +338,7 @@
         salvarEstado();
         renderizar();
         if (!novas.length) return;
-        if (window.suiriAndroid?.notificarDetalhes) {
+        if (!pushAtivo && window.suiriAndroid?.notificarDetalhes) {
             const mensagens = novas.filter(item => preferencia(item.tipo).bandeja)
                 .map(({id, titulo, detalhe, tipo, data}) => ({
                     id, titulo, detalhe: detalhe || titulo, categoria: categorias[tipo], instante: instanteDeAviso(data)
@@ -326,9 +365,21 @@
         return consulta;
     }
 
-    window.pararNotificacoesSuiri = () => {
+    window.pararNotificacoesSuiri = (desativar = true) => {
         geracao++;
         clearInterval(timer);
+        if (desativar) {
+            window.suiriAndroid?.desativarPush?.();
+            if (registroPush && navigator.onLine) {
+                const {instalacao, sessao} = registroPush;
+                Promise.resolve(cliente.rpc('suiri_push_desativar_v1', {
+                    p_instalacao: instalacao, p_sessao: sessao
+                })).catch(() => {});
+            }
+            window.suiriAndroid?.limparNotificacoes?.().catch(() => {});
+        }
+        registroPush = null;
+        pushAtivo = false;
         identidade = null;
         consulta = null;
         estado = null;
@@ -337,7 +388,6 @@
         if (dialogo.open) dialogo.close();
         el('alertas-preferencias').replaceChildren();
         el('alertas-permissao').textContent = '';
-        window.suiriAndroid?.limparNotificacoes?.().catch(() => {});
         renderizar();
     };
 
@@ -345,14 +395,18 @@
         if (!usuarioAtual || !perfilAtual || !empresaAtualId) return;
         const chave = `suiri-alertas:${empresaAtualId}:${usuarioAtual.id}`;
         if (identidade === chave) return sincronizar();
-        window.pararNotificacoesSuiri();
+        window.pararNotificacoesSuiri(false);
         identidade = chave;
         estado = lerEstado();
         preferencias();
         const ajustesAndroid = el('ativar-alertas-android');
         ajustesAndroid.classList.toggle('oculto', !window.suiriAndroid?.permitirNotificacoes);
         if (window.suiriAndroid?.abrirPermissoes) ajustesAndroid.textContent = 'Permissões do Android';
-        timer = setInterval(sincronizar, 60000);
+        atualizarPush();
+        timer = setInterval(() => {
+            atualizarPush();
+            sincronizar();
+        }, 60000);
         return sincronizar();
     };
 
@@ -366,6 +420,7 @@
         });
         if (!preferencia(tipo).ativa || !preferencia(tipo).bandeja) window.suiriAndroid?.cancelarCategoria?.(tipo);
         salvarEstado();
+        atualizarPush();
         renderizar();
     };
     el('ativar-alertas-android').onclick = async () => {
@@ -400,4 +455,6 @@
     window.atualizarNotificacoesSuiri = sincronizar;
     document.addEventListener('visibilitychange', sincronizar);
     window.addEventListener('online', sincronizar);
+    window.addEventListener('online', atualizarPush);
+    window.addEventListener('suiri-android-permissoes', atualizarPush);
 })();

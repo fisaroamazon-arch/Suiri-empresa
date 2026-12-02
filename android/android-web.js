@@ -10,15 +10,18 @@
         pendentes.get(id)?.(resultado);
         pendentes.delete(id);
     };
-    function solicitarNativo(executar) {
+    function solicitarNativo(executar, limite) {
         return new Promise(resolve => {
             const id = String(++ordem);
-            pendentes.set(id, resolve);
-            try { executar(id); }
-            catch {
+            const finalizar = resultado => {
+                clearTimeout(timer);
                 pendentes.delete(id);
-                resolve(false);
-            }
+                resolve(resultado);
+            };
+            const timer = limite ? setTimeout(() => finalizar(false), limite) : undefined;
+            pendentes.set(id, finalizar);
+            try { executar(id); }
+            catch { finalizar(false); }
         });
     }
 
@@ -35,6 +38,12 @@
         },
         async limparNotificacoes() { nativo.clearNotifications(); },
         cancelarCategoria(tipo) { nativo.cancelNotificationCategory?.(tipo); },
+        registrarPush(identidade) {
+            if (typeof nativo.requestPush !== 'function') return Promise.resolve(false);
+            return solicitarNativo(id => nativo.requestPush(id, identidade), 15000);
+        },
+        categoriasPush(sessao, categorias) { nativo.pushCategories?.(sessao, categorias.join(',')); },
+        desativarPush() { nativo.clearPush?.(); },
         async salvarArquivo(blob, nome, tipo) {
             const dados = await new Promise((resolve, reject) => {
                 const leitor = new FileReader();

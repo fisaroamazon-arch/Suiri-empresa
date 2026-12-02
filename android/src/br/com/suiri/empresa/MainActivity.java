@@ -54,7 +54,7 @@ public final class MainActivity extends Activity {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
     private static final String LEGACY_CHANNEL = "suiri_alertas_detalhados";
     private static final String SOUND_CHANNEL = "suiri_avisos_som_proprio";
-    private static final String ALERT_ACTION = "br.com.suiri.ABRIR_ALERTAS";
+    static final String ALERT_ACTION = "br.com.suiri.ABRIR_ALERTAS";
     private static final int CAMERA_REQUEST = 11;
     private static final int LOCATION_REQUEST = 12;
     private static final int NOTIFICATION_REQUEST = 13;
@@ -84,6 +84,7 @@ public final class MainActivity extends Activity {
             alertChannel = legacy == null || getPreferences(MODE_PRIVATE).getBoolean("usar_som_suiri", false)
                 ? SOUND_CHANNEL : LEGACY_CHANNEL;
             if (SOUND_CHANNEL.equals(alertChannel)) createSoundChannel(legacy);
+            PushSession.channel(this, alertChannel);
         }
         alertIcon = BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher_foreground);
 
@@ -422,6 +423,34 @@ public final class MainActivity extends Activity {
         web.evaluateJavascript("window.suiriResultadoNativo?.(" + JSONObject.quote(id) + "," + result + ")", null);
     }
 
+    private void registerPush(String id, String identity) {
+        if (identity == null || identity.length() > 120 || !allowedNotifications()) {
+            reply(id, false);
+            return;
+        }
+        try {
+            Class<?> firebase = Class.forName("br.com.suiri.empresa.FirebasePush");
+            JSONObject registration = PushSession.bind(this, identity);
+            String session = registration.getString("sessao");
+            ValueCallback<String> callback = token -> runOnUiThread(() -> {
+                if (token == null || !PushSession.matches(this, session)) {
+                    reply(id, false);
+                    return;
+                }
+                try {
+                    registration.put("token", token);
+                    web.evaluateJavascript("window.suiriResultadoNativo?.(" + JSONObject.quote(id) + ","
+                        + registration.toString() + ")", null);
+                } catch (JSONException error) {
+                    reply(id, false);
+                }
+            });
+            firebase.getMethod("token", android.content.Context.class, ValueCallback.class).invoke(null, this, callback);
+        } catch (ReflectiveOperationException | JSONException unavailable) {
+            reply(id, false);
+        }
+    }
+
     private boolean displayNotifications(String events) {
         if (!allowedNotifications()) return false;
         try {
@@ -568,6 +597,18 @@ public final class MainActivity extends Activity {
             });
         }
 
+        @JavascriptInterface public void requestPush(String id, String identity) {
+            runOnUiThread(() -> registerPush(id, identity));
+        }
+
+        @JavascriptInterface public void pushCategories(String session, String categories) {
+            if (categories != null && categories.length() <= 256) PushSession.categories(MainActivity.this, session, categories);
+        }
+
+        @JavascriptInterface public void clearPush() {
+            PushSession.clear(MainActivity.this);
+        }
+
         @JavascriptInterface public void requestNotifications(String id) {
             runOnUiThread(() -> MainActivity.this.requestDevicePermission(id, "notificacoes"));
         }
@@ -602,6 +643,7 @@ public final class MainActivity extends Activity {
                 if (Build.VERSION.SDK_INT < 26 || !LEGACY_CHANNEL.equals(alertChannel)) return;
                 createSoundChannel(notifications.getNotificationChannel(LEGACY_CHANNEL));
                 alertChannel = SOUND_CHANNEL;
+                PushSession.channel(MainActivity.this, alertChannel);
                 getPreferences(MODE_PRIVATE).edit().putBoolean("usar_som_suiri", true).apply();
                 web.evaluateJavascript("window.dispatchEvent(new Event('suiri-android-permissoes'))", null);
             });
