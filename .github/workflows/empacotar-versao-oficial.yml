@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, codex/notificacoes-push]
-    paths: [.github/workflows/empacotar-versao-oficial.yml, downloads/Suiri-Empresa.apk]
+    paths: [.github/workflows/empacotar-versao-oficial.yml, android/google-services.json, downloads/Suiri-Empresa.apk]
 
 permissions:
   contents: read
@@ -15,12 +15,7 @@ concurrency:
 
 jobs:
   assinar:
-    if: >-
-      github.ref_name == 'codex/notificacoes-push'
-      && vars.SUIRI_FIREBASE_APP_ID != ''
-      && vars.SUIRI_FIREBASE_PROJECT_ID != ''
-      && vars.SUIRI_FIREBASE_API_KEY != ''
-      && vars.SUIRI_FIREBASE_SENDER_ID != ''
+    if: github.ref_name == 'codex/notificacoes-push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,6 +30,38 @@ jobs:
             echo 'Cadastre os dois segredos de assinatura antes de gerar o APK oficial.' >&2
             exit 1
           fi
+      - name: Carregar a configuração pública do Firebase Android
+        env:
+          SUIRI_FIREBASE_APP_ID: ${{ vars.SUIRI_FIREBASE_APP_ID }}
+          SUIRI_FIREBASE_PROJECT_ID: ${{ vars.SUIRI_FIREBASE_PROJECT_ID }}
+          SUIRI_FIREBASE_API_KEY: ${{ vars.SUIRI_FIREBASE_API_KEY }}
+          SUIRI_FIREBASE_SENDER_ID: ${{ vars.SUIRI_FIREBASE_SENDER_ID }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          config = json.loads(Path('android/google-services.json').read_text(encoding='utf-8'))
+          projeto = config['project_info']
+          cliente, = [cliente for cliente in config['client']
+                      if cliente['client_info']['android_client_info']['package_name'] == 'br.com.suiri.empresa']
+          padrao = {
+              'SUIRI_FIREBASE_APP_ID': cliente['client_info']['mobilesdk_app_id'],
+              'SUIRI_FIREBASE_PROJECT_ID': projeto['project_id'],
+              'SUIRI_FIREBASE_API_KEY': cliente['api_key'][0]['current_key'],
+              'SUIRI_FIREBASE_SENDER_ID': str(projeto['project_number']),
+          }
+          valores = {nome: os.environ[nome] for nome in padrao}
+          if not all(valores.values()):
+              valores = padrao
+          if any(not re.fullmatch(r'[A-Za-z0-9:_-]+', valor) for valor in valores.values()):
+              raise SystemExit('Configuração pública do Firebase inválida.')
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as arquivo:
+              for nome, valor in valores.items():
+                  print(f'{nome}={valor}', file=arquivo)
+          PY
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -72,10 +99,6 @@ jobs:
           SUIRI_KEYSTORE_PASSWORD: ${{ secrets.SUIRI_KEYSTORE_PASSWORD }}
           SUIRI_ANDROID_CHANNEL: oficial
           SUIRI_ANDROID_PUSH: '1'
-          SUIRI_FIREBASE_APP_ID: ${{ vars.SUIRI_FIREBASE_APP_ID }}
-          SUIRI_FIREBASE_PROJECT_ID: ${{ vars.SUIRI_FIREBASE_PROJECT_ID }}
-          SUIRI_FIREBASE_API_KEY: ${{ vars.SUIRI_FIREBASE_API_KEY }}
-          SUIRI_FIREBASE_SENDER_ID: ${{ vars.SUIRI_FIREBASE_SENDER_ID }}
           SUIRI_VERSION_NAME: 4.4.12
           SUIRI_VERSION_CODE: 45002
         run: |

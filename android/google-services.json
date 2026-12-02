@@ -1,0 +1,22 @@
+{
+  "project_info": {
+    "project_number": "976827521822",
+    "project_id": "suiri-empresa"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:976827521822:android:24690b2a5cb495e875c70f",
+        "android_client_info": {
+          "package_name": "br.com.suiri.empresa"
+        }
+      },
+      "api_key": [
+        {
+          "current_key": "AIzaSyB11YfffWWaak-FywxKwGTFEqXyy4Lql8o"
+        }
+      ]
+    }
+  ],
+  "configuration_version": "1"
+}

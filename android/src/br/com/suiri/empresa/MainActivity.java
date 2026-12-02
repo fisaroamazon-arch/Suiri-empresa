@@ -141,7 +141,7 @@ public final class MainActivity extends Activity {
     }
 
     private void setPalette(boolean dark) {
-        int background = Color.parseColor(dark ? "#10141e" : "#F5F7FA");
+        int background = Color.parseColor(dark ? "#101827" : "#EDF4F6");
         root.setBackgroundColor(background);
         web.setBackgroundColor(background);
         if (Build.VERSION.SDK_INT < 35) {
