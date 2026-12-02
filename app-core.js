@@ -1371,21 +1371,15 @@ window.excluirColaboradorModal = async function() {
     }
 };
 
-window.emitirRelatorioPagamento = function(colabId) {
-    window.irParaRelatorioFuncionario(colabId);
-    setTimeout(() => { 
-        const tRel = document.getElementById('tipo-relatorio');
-        if(tRel) tRel.value = 'financeiro'; 
-        if(typeof window.gerarRelatorio === 'function') window.gerarRelatorio(); 
-    }, 400);
-};
+window.emitirRelatorioPagamento = colabId => window.irParaRelatorioFuncionario(colabId, 'financeiro');
 
-window.irParaRelatorioFuncionario = function(colabId) {
+window.irParaRelatorioFuncionario = function(colabId, tipo) {
     window.fecharPainelPerfil();
     window.alternarTelas('relatorios');
-    const fRel = document.getElementById('filtro-func-relatorio');
-    if (fRel) fRel.value = colabId;
-    if(typeof window.gerarRelatorio === 'function') window.gerarRelatorio(); 
+    const seletor = document.getElementById('filtro-func-relatorio');
+    if (seletor) seletor.value = colabId;
+    if (tipo) document.getElementById('tipo-relatorio').value = tipo;
+    window.gerarRelatorio?.();
 };
 
 // ------------------ ATUALIZAR PRÓPRIA SENHA & FOTO CROP ------------------
@@ -2366,6 +2360,7 @@ window.recarregarSessaoSuiri = function() {
     empresaAtualId = null;
     try {
         window.pararInterfaceSuiri?.();
+        window.suiriLimparRelatorios?.();
         window.fecharLeitorCameraGestao?.();
     } finally {
         window.location.reload();
@@ -2430,6 +2425,7 @@ if (cliente && cliente.auth) {
         } else if (event === 'SIGNED_OUT') {
             window.pararInterfaceSuiri?.();
             usuarioAtual = null; perfilAtual = null; empresaAtualId = null;
+            window.suiriLimparRelatorios?.();
             window.fecharLeitorCameraGestao?.();
             window.inicializarCardapioConsumo?.();
             window.atualizarConsumoSuiri?.();

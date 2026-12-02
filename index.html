@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="style.css?v=e97c8b62ed9f-cc634fc38d41">
     <link rel="stylesheet" href="marca.css?v=e97c8b62ed9f-cc634fc38d41">
     <link rel="stylesheet" href="visual-suiri.css?v=e97c8b62ed9f-cc634fc38d41">
+    <link rel="stylesheet" href="relatorios.css?v=e97c8b62ed9f-cc634fc38d41">
     <link rel="stylesheet" href="android/android-web.css?v=e97c8b62ed9f-cc634fc38d41">
 </head>
 <body>
@@ -1118,66 +1119,87 @@
         <!-- PÁGINA: CENTRAL DE RELATÓRIOS REFINADA -->
         <main id="conteudo-relatorios" class="oculto">
             
-            <!-- EXTRAÇÃO DE RELATÓRIOS GERAIS (PDF COM NOME INTELIGENTE) -->
-            <section class="cartao-geral cartao-admin">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                    <h3 style="margin-bottom: 0;">Extração de Relatórios</h3>
-                    <button class="btn-travar-home destravado oculto btn-admin-only" data-tela="relatorios" onclick="window.alternarTravamentoHome('relatorios')" aria-label="Definir Relatórios como página inicial">🔓</button>
-                </div>
-                
-                <div class="form-insercao" style="background: transparent;">
-                    <label>Tipo de Relatório</label>
-                    <select id="tipo-relatorio" style="margin-bottom: 10px;">
-                        <option value="produtividade">Produtividade de Tarefas & Tempos</option>
-                        <option value="financeiro" selected>Fechamento Financeiro (Vales & Histórico 6 Meses)</option>
-                        <option value="fechamento_caixa">Fechamento de Caixa Diário</option>
-                        <option value="frequencia">Assiduidade e Ponto</option>
-                        <option value="pedidos">Itens Faltantes / Reposição de Estoque</option>
-                        <option value="ambos">Dossiê Completo Geral</option>
-                    </select>
+            <section class="cartao-geral cartao-admin relatorios-painel" aria-labelledby="relatorios-titulo">
+                <header class="relatorios-cabecalho">
+                    <div>
+                        <h3 id="relatorios-titulo">Relatórios</h3>
+                        <p>Acompanhe os resultados da empresa por período.</p>
+                    </div>
+                    <button class="btn-travar-home destravado oculto btn-admin-only" type="button" data-tela="relatorios" onclick="window.alternarTravamentoHome('relatorios')" aria-label="Definir Relatórios como página inicial">🔓</button>
+                </header>
 
-                    <div class="flex-linha-mobile" style="margin-bottom: 10px;">
-                        <div style="flex: 1;">
-                            <label>Filtrar por Colaborador</label>
-                            <select id="filtro-func-relatorio"><option value="todos">Toda a Equipe</option></select>
-                        </div>
-                        <div style="flex: 1;">
-                            <label>Filtrar por Setor</label>
+                <form id="relatorios-filtros">
+                    <label class="relatorios-campo" for="tipo-relatorio">Tipo de relatório
+                        <select id="tipo-relatorio">
+                            <option value="ambos">Visão geral da empresa</option>
+                            <option value="produtividade">Produtividade de tarefas</option>
+                            <option value="frequencia">Frequência e ponto</option>
+                            <option value="financeiro" selected>Vales, consumo e acerto</option>
+                            <option value="fechamento_caixa">Fechamento de caixa</option>
+                            <option value="pedidos">Pedidos de reposição</option>
+                            <option value="contas">Contas a pagar</option>
+                            <option value="vendas">Vendas e recebimentos</option>
+                        </select>
+                    </label>
+
+                    <fieldset class="relatorios-atalhos">
+                        <legend>Período</legend>
+                        <button type="button" class="btn-secundario" data-relatorio-periodo="7" aria-pressed="false">7 dias</button>
+                        <button type="button" class="btn-secundario" data-relatorio-periodo="30" aria-pressed="false">30 dias</button>
+                        <button type="button" class="btn-secundario" data-relatorio-periodo="mes" aria-pressed="false">Este mês</button>
+                        <button type="button" class="btn-secundario" data-relatorio-periodo="anterior" aria-pressed="false">Mês anterior</button>
+                    </fieldset>
+
+                    <div class="relatorios-grade-filtros">
+                        <label class="relatorios-campo" for="data-inicio">De
+                            <input type="date" id="data-inicio" required>
+                        </label>
+                        <label class="relatorios-campo" for="data-fim">Até
+                            <input type="date" id="data-fim" required>
+                        </label>
+                        <label class="relatorios-campo" id="campo-func-relatorio" for="filtro-func-relatorio">Colaborador
+                            <select id="filtro-func-relatorio"><option value="todos">Toda a equipe</option></select>
+                        </label>
+                        <label class="relatorios-campo" id="campo-setor-relatorio" for="filtro-setor-relatorio">Setor
                             <select id="filtro-setor-relatorio">
-                                <option value="todos">Todos os Setores</option>
+                                <option value="todos">Todos os setores</option>
                                 <option value="frente">Frente</option>
                                 <option value="copa">Copa</option>
                                 <option value="cozinha">Cozinha</option>
                                 <option value="logistica">Logística</option>
                             </select>
-                        </div>
+                        </label>
+                        <label class="relatorios-campo" id="campo-categoria-relatorio" for="filtro-categoria-relatorio" hidden>Categoria do produto
+                            <select id="filtro-categoria-relatorio"><option value="todos">Todas as categorias</option></select>
+                        </label>
                     </div>
-
-                    <div class="flex-linha-mobile" style="margin-bottom: 16px;">
-                        <div style="flex: 1;">
-                            <label>Data Início</label>
-                            <input type="date" id="data-inicio">
-                        </div>
-                        <div style="flex: 1;">
-                            <label>Data Fim</label>
-                            <input type="date" id="data-fim">
-                        </div>
-                    </div>
-
-                    <label id="campo-categoria-relatorio" hidden>Categoria do produto
-                        <select id="filtro-categoria-relatorio"><option value="todos">Todas as categorias</option></select>
-                    </label>
-
-                    <button class="btn-admin-roxo" onclick="gerarRelatorio()">Gerar relatório</button>
-                    <button class="btn-secundario oculto" id="btn-imprimir-pdf" onclick="imprimirPDF()" style="margin-top: 8px; width: 100%;">Baixar Relatório em PDF</button>
-                    <button class="btn-whats oculto" id="btn-whatsapp-fechamento" onclick="window.enviarResumoFechamentoWhatsApp()" style="margin-top: 8px; width: 100%; justify-content: center;">📲 Enviar Resumo no WhatsApp do Colaborador</button>
-                </div>
+                    <label class="relatorios-comparar"><input type="checkbox" id="relatorios-comparar">Comparar com o período anterior de mesma duração</label>
+                    <button type="submit" id="relatorios-gerar" class="btn-principal">Gerar relatório</button>
+                </form>
             </section>
 
-            <!-- CONTAINER DO PDF -->
-            <div id="relatorio-pdf-container" class="oculto">
+            <p id="relatorios-status" role="status" aria-live="polite"></p>
+            <section id="relatorio-pdf-container" class="oculto" aria-label="Resultado do relatório">
+                <header class="relatorios-resultado-topo">
+                    <h3 id="relatorios-resultado-titulo"></h3>
+                    <p id="relatorios-resultado-contexto"></p>
+                </header>
+                <div class="relatorios-exportar">
+                    <label class="relatorios-campo" for="relatorios-formato">Formato do relatório
+                        <select id="relatorios-formato">
+                            <option value="resumido">Resumido · indicadores e gráficos</option>
+                            <option value="analitico">Analítico · inclui registros</option>
+                        </select>
+                    </label>
+                    <div class="relatorios-acoes">
+                        <button type="button" class="btn-secundario" id="btn-imprimir-pdf">Baixar PDF</button>
+                        <button type="button" class="btn-secundario" id="relatorios-excel">Baixar Excel</button>
+                        <button type="button" class="btn-secundario" id="relatorios-imprimir">Imprimir</button>
+                    </div>
+                    <button type="button" class="btn-whats oculto" id="btn-whatsapp-fechamento">Abrir resumo no WhatsApp</button>
+                </div>
                 <div id="area-resultados-relatorio"></div>
-            </div>
+            </section>
         </main>
     </div>
 
@@ -1527,6 +1549,9 @@
     <script src="app-ranking.js?v=e97c8b62ed9f-cc634fc38d41"></script>
     <script src="app-notificacoes.js?v=e97c8b62ed9f-cc634fc38d41"></script>
     <script src="app-consumo.js?v=e97c8b62ed9f-cc634fc38d41"></script>
+    <script src="app-relatorios-exportacao.js?v=e97c8b62ed9f-cc634fc38d41"></script>
+    <script src="app-relatorios-dados.js?v=e97c8b62ed9f-cc634fc38d41"></script>
+    <script src="app-relatorios.js?v=e97c8b62ed9f-cc634fc38d41"></script>
     <script src="visual-suiri.js?v=e97c8b62ed9f-cc634fc38d41"></script>
 
     <script src="app-recompensas.js?v=e97c8b62ed9f-cc634fc38d41"></script>

@@ -44,6 +44,10 @@
         },
         categoriasPush(sessao, categorias) { nativo.pushCategories?.(sessao, categorias.join(',')); },
         desativarPush() { nativo.clearPush?.(); },
+        imprimirDocumento(html, nome, paisagem) {
+            if (typeof nativo.printReport !== 'function') return Promise.resolve(false);
+            return solicitarNativo(id => nativo.printReport(id, html, nome, paisagem), 15000);
+        },
         async salvarArquivo(blob, nome, tipo) {
             const dados = await new Promise((resolve, reject) => {
                 const leitor = new FileReader();

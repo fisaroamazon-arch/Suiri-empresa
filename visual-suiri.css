@@ -219,7 +219,6 @@ html[data-tema="escuro"] #tela-app [style*="background: #e2e8f0"] {background:va
 html[data-tema="escuro"] #tela-app [style*="color: #0f172a"],html[data-tema="escuro"] #tela-app [style*="color:#0f172a"],
 html[data-tema="escuro"] #tela-app [style*="color: #334155"],html[data-tema="escuro"] #tela-app [style*="color:#334155"] {color:var(--cor-texto)!important;}
 /* Keep printed/exported reports on their original white paper surface. */
-#relatorio-pdf-container {color:#172c32;background:#fff;}
 @media(max-width:540px){
     #tela-app {padding:12px 12px calc(104px + env(safe-area-inset-bottom));}
     #tela-login {padding:14px;}
@@ -250,10 +249,6 @@ html[data-tema="escuro"] #tela-app [style*="color: #334155"],html[data-tema="esc
     #suiri-nav button {font-size:8px;}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important;}}
-#relatorio-pdf-container .relatorio-cabecalho img {
-    content:url('marca-suiri.png');background:linear-gradient(110deg,#0c243d,#262758 67%,#473578);
-    border-radius:12px;width:154px;height:77px;max-height:77px!important;object-fit:contain!important;
-}
 .botoes-topo {height:auto;}
 .botoes-topo:not(:has(#btn-tarefa-autonoma:not(.oculto))) {display:none;}
 #comercial-status:empty {display:none;}

@@ -194,6 +194,7 @@ window.alternarTelas = function(tela, secaoGestao) {
     suiriEl('cabecalho-topo-usuario')?.classList.toggle('oculto',tela !== 'operacao');
     suiriTelaAtual = tela;
     suiriDesenharNav(); suiriAplicarPermissoes();
+    if (tela === 'relatorios') window.suiriPrepararRelatorios?.();
     if (tela !== 'gestao') window.fecharLeitorCameraGestao?.();
     if (tela === 'operacao') window.atualizarConsumoSuiri?.(true);
     if (tela === 'gestao') {
