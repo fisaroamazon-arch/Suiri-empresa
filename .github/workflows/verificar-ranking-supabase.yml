@@ -26,7 +26,6 @@ jobs:
       - name: Iniciar Supabase isolado e validar o ranking
         run: |
           set -euo pipefail
-          supabase init
           trap 'supabase stop --no-backup >/dev/null 2>&1' EXIT
           supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector,supavisor
           supabase status -o json | node validacao/test-ranking-supabase.mjs
