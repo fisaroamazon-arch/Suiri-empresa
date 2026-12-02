@@ -11,6 +11,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.BitmapFactory;
 import android.os.Build;
+import android.text.TextUtils;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -95,9 +96,13 @@ final class PushSession {
             .setContentTitle(data.getOrDefault("titulo", "Novo aviso do Suíri")).setContentText(body)
             .setStyle(new Notification.BigTextStyle().bigText(body)).setContentIntent(pending)
             .setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).build();
-        manager.notify(id, 1, notice);
+        try {
+            manager.notify(id, 1, notice);
+        } catch (SecurityException revoked) {
+            return;
+        }
         seen.add(id);
         if (seen.size() > 256) seen.remove(seen.iterator().next());
-        prefs.edit().putString("vistos", String.join("|", seen)).apply();
+        prefs.edit().putString("vistos", TextUtils.join("|", seen)).apply();
     }
 }
