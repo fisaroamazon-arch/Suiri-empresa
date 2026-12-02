@@ -32,11 +32,11 @@ globalThis.fetch = async (url, opcoes) => {
         assert.equal(jwt.split('.').length, 3);
         return Response.json({access_token:'token-de-envio-ficticio'});
     }
-    if (url.endsWith('/suiri_push_lembretes_v1')) return Response.json(null);
+    if (url.endsWith('/suiri_push_lembretes_v1')) return new Response(null,{status:204});
     if (url.endsWith('/suiri_push_reservar_v1')) return Response.json(lote);
     if (url.endsWith('/suiri_push_confirmar_v1')) {
         confirmacoes.push(JSON.parse(opcoes.body));
-        return Response.json(null);
+        return new Response(null,{status:204});
     }
     if (url === 'https://fcm.googleapis.com/v1/projects/suiri-teste/messages:send') {
         assert.equal(opcoes.headers.Authorization, 'Bearer token-de-envio-ficticio');

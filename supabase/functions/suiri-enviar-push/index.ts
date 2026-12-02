@@ -111,6 +111,7 @@ Deno.serve(async request => {
       body: JSON.stringify(dados),
     });
     if (!resposta.ok) throw new Error("Falha na fila de notificações.");
+    if (resposta.status === 204) return null as T;
     return await resposta.json();
   }
 
