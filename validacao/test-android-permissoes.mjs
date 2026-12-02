@@ -125,6 +125,7 @@ win.cliente = {
     async rpc() { return {data: {itens: []}}; }
 };
 win.todosRegistrosSuiri = consulta => Promise.resolve(consulta);
+win.buscarAvisosSuiri = async () => ({data: registros.avisos || [], error: null});
 win.podeSuiri = () => false;
 win.obterNomeColaborador = () => 'Pessoa de teste';
 online = true;

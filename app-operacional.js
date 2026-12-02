@@ -759,17 +759,22 @@ window.concluirTarefa = async function(id) {
 
     if (tarefa.autonoma === true && !perfilAtual?.is_admin) {
         const agora = new Date().toISOString();
-        const {error:erroConclusao} = await cliente.from('tarefas').update({
+        const {data: enviada, error: erroConclusao} = await cliente.from('tarefas').update({
             status: 'aguardando_aprovacao',
             hora_fim: agora
-        }).eq('id', id);
+        }).eq('id', id).eq('status', 'em_andamento').select('id').maybeSingle();
 
         if (erroConclusao) return window.mostrarToast('Não foi possível concluir: '+erroConclusao.message,'erro');
+        if (!enviada) {
+            window.mostrarToast('A tarefa mudou. Confira o estado atualizado.', 'info');
+            return window.carregarTarefas();
+        }
+        if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
         const nomeExecutor = window.obterNomeColaborador(tarefa.assumido_por, 'Colaborador');
         const tituloAviso = `Aprovação de Tarefa Autônoma: ${tarefa.titulo}`;
         const msgAviso = `${nomeExecutor} concluiu a tarefa autônoma "${tarefa.titulo}". Necessária aprovação gerencial.`;
 
-        await cliente.from('avisos').insert([{
+        const {error: erroAviso} = await cliente.from('avisos').insert([{
             titulo: tituloAviso,
             mensagem: msgAviso,
             setor_destino: 'todos',
@@ -780,7 +785,8 @@ window.concluirTarefa = async function(id) {
         }]);
 
         if (window.somConcluirTarefa) window.somConcluirTarefa();
-        window.mostrarToast("Tarefa enviada aos administradores para aprovação!");
+        if (erroAviso) window.mostrarToast('A tarefa ficou pendente. Não foi possível confirmar o aviso.', 'erro');
+        else window.mostrarToast('Tarefa enviada aos administradores para aprovação!');
         window.carregarTarefas();
         if (typeof window.carregarAvisos === 'function') window.carregarAvisos();
         return;
@@ -793,15 +799,19 @@ window.concluirTarefa = async function(id) {
 // ------------------ HOMOLOGAÇÃO DE TAREFA AUTÓNOMA ------------------
 window.aprovarTarefaAutonoma = async function(tarefaId, avisoId) {
     const agora = new Date().toISOString();
-    const { error: erroTarefa } = await cliente.from('tarefas').update({
+    const {data: aprovada, error: erroTarefa} = await cliente.from('tarefas').update({
         status: 'concluida',
         hora_fim: agora
-    }).eq('id', tarefaId);
+    }).eq('id', tarefaId).eq('status', 'aguardando_aprovacao').select('id').maybeSingle();
 
     if (erroTarefa) {
         return window.mostrarToast("Erro ao aprovar tarefa: " + erroTarefa.message, "erro");
     }
 
+    if (!aprovada) {
+        window.mostrarToast('Esta tarefa já saiu da fila de aprovação.', 'info');
+        return window.carregarAvisos();
+    }
     if (avisoId) {
         await cliente.from('avisos').delete().eq('id', avisoId);
     }
@@ -815,19 +825,23 @@ window.aprovarTarefaAutonoma = async function(tarefaId, avisoId) {
 window.transformarTarefaAutonomaEmRotina = async function(tarefaId, avisoId) {
     const agora = new Date().toISOString();
     const hojeStr = agora.split('T')[0];
-    const { error: erroTarefa } = await cliente.from('tarefas').update({
+    const {data: aprovada, error: erroTarefa} = await cliente.from('tarefas').update({
         status: 'concluida',
         recorrente: true,
         horario_reinicio: '01:00',
         hora_fim: agora,
         ultimo_reinicio: hojeStr,
         autonoma: false
-    }).eq('id', tarefaId);
+    }).eq('id', tarefaId).eq('status', 'aguardando_aprovacao').select('id').maybeSingle();
 
     if (erroTarefa) {
         return window.mostrarToast("Erro ao transformar em rotina: " + erroTarefa.message, "erro");
     }
 
+    if (!aprovada) {
+        window.mostrarToast('Esta tarefa já saiu da fila de aprovação.', 'info');
+        return window.carregarAvisos();
+    }
     if (avisoId) {
         await cliente.from('avisos').delete().eq('id', avisoId);
     }
@@ -839,10 +853,13 @@ window.transformarTarefaAutonomaEmRotina = async function(tarefaId, avisoId) {
 };
 
 window.reprovarTarefaAutonoma = async function(tarefaId, avisoId) {
-    if (!confirm("Rejeitar e desaprovar esta tarefa autônoma?")) return;
-
-    if (tarefaId) {
-        await cliente.from('tarefas').delete().eq('id', tarefaId);
+    if (!tarefaId || !confirm('Rejeitar esta tarefa autônoma?')) return;
+    const {data: rejeitada, error} = await cliente.from('tarefas').delete().eq('id', tarefaId)
+        .eq('status', 'aguardando_aprovacao').select('id').maybeSingle();
+    if (error) return window.mostrarToast('Não foi possível reprovar a tarefa: ' + error.message, 'erro');
+    if (!rejeitada) {
+        window.mostrarToast('Esta tarefa já saiu da fila de aprovação.', 'info');
+        return window.carregarAvisos();
     }
     if (avisoId) {
         await cliente.from('avisos').delete().eq('id', avisoId);
@@ -1495,7 +1512,7 @@ window.desenharTarefas = function(tarefas) {
                 <div class="missao-tarefa-resumo">
                     <h5>${emAndamento && participa
                         ? `<button type="button" class="suiri-missao-titulo-abrir" onclick="window.abrirChecklistMissao(${tarefaJS})">${esc(tarefa.titulo)}</button>`
-                        : `${concluida ? '<span class="missao-concluida-marca" aria-hidden="true">✓</span>' : ''}${esc(tarefa.titulo)}`}</h5>
+                : `${concluida ? '<span class="missao-concluida-marca" aria-hidden="true">✓</span>' : ''}${esc(tarefa.titulo)}`}</h5>
                     ${realizacaoHTML}
                     ${metaHTML ? `<p class="missao-metadados">${metaHTML}</p>` : ''}
                     ${textoStatus ? `<p class="missao-status">${textoStatus}</p>` : ''}
@@ -2017,6 +2034,7 @@ window.enviarMensagemDiretaWhatsApp = function() {
 
 // ------------------ MURAL DE AVISOS COM EMPRESA_ID ------------------
 window.criarAviso = async function() {
+    if (!window.podeSuiri('avisos')) return;
     const titulo = document.getElementById('input-titulo-aviso')?.value;
     const mensagem = document.getElementById('input-msg-aviso')?.value;
     const setor = document.getElementById('select-setor-aviso')?.value;
@@ -2032,14 +2050,15 @@ window.criarAviso = async function() {
         lidos_por: []
     };
 
-    await cliente.from('avisos').insert([payload]);
+    const { error } = await cliente.from('avisos').insert([payload]);
+    if (error) return window.mostrarToast('Não foi possível publicar: ' + error.message, 'erro');
     document.getElementById('input-titulo-aviso').value = '';
     document.getElementById('input-msg-aviso').value = '';
     document.getElementById('form-novo-aviso')?.classList.add('oculto');
-    if (typeof window.toggleFormAviso === 'function') {
-        const btn = document.getElementById('btn-toggle-form-aviso');
-        if (btn) { btn.textContent = '+ Publicar'; btn.classList.remove('btn-toggle-aberto'); }
-    }
+    const btn = document.getElementById('btn-toggle-form-aviso');
+    btn.textContent = 'Publicar aviso';
+    btn.setAttribute('aria-expanded', 'false');
+    btn.classList.remove('btn-toggle-aberto');
     window.mostrarToast("Aviso publicado no mural!");
     window.carregarAvisos();
 };
@@ -2069,34 +2088,60 @@ window.marcarAvisoLido = async function(id) {
     }
 };
 
+window.buscarAvisosSuiri = async function(desde, apenasPendentes) {
+    const uid = usuarioAtual?.id;
+    const empresa = empresaAtualId;
+    const perfil = perfilAtual;
+    if (!uid || !empresa || !perfil) return {data: [], error: null};
+    const consulta = cliente.rpc('suiri_avisos_operacionais_v1', {
+        p_desde: desde, p_apenas_pendentes: apenasPendentes
+    });
+    let resposta = consulta.range
+        ? await window.todosRegistrosSuiri(consulta.order('criado_em', {ascending: false}).order('id'))
+        : await consulta;
+    if (['PGRST202', '42883'].includes(resposta.error?.code) || (!resposta.error && !Array.isArray(resposta.data))) {
+        // Compatibilidade enquanto um ambiente de testes ainda usa o banco da versão anterior.
+        resposta = await window.todosRegistrosSuiri(cliente.from('avisos').select('*').eq('empresa_id', empresa)
+            .order('criado_em', {ascending: false}).order('id'));
+    }
+    if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return {data: [], error: null};
+    if (resposta.error) return resposta;
+    const gerencia = perfil.is_admin || perfil.is_socio || perfil.is_gerente;
+    const leiturasNaFila = new Set((window.obterFilaOffline?.() || [])
+        .filter(item => item.tipo === 'aviso_leitura').map(item => String(item.payload.id)));
+    const avisos = (resposta.data || []).filter(aviso => {
+        if (aviso.destinado_a && aviso.destinado_a !== uid) return false;
+        if (aviso.tarefa_autonoma_id) return window.podeSuiri('tarefas');
+        if (aviso.ponto_freelance_id) return gerencia;
+        if (desde && Date.parse(aviso.criado_em) < Date.parse(desde)) return false;
+        if (apenasPendentes && (aviso.lidos_por?.includes(uid) || leiturasNaFila.has(String(aviso.id)))) return false;
+        return aviso.destinado_a || !aviso.setor_destino || ['todos', perfil.setor].includes(aviso.setor_destino)
+            || gerencia || window.podeSuiri('avisos');
+    });
+    return {data: avisos, error: null};
+};
+
+let revisaoMuralSuiri = 0;
 window.carregarAvisos = async function() {
-    const limite12h = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString();
-    let query = cliente.from('avisos').select('*').gte('criado_em', limite12h);
-    if (empresaAtualId) {
-        query = query.eq('empresa_id', empresaAtualId);
-    }
-    const { data, error } = await query.order('criado_em', { ascending: false });
-    if (error) return;
+    const uid = usuarioAtual?.id;
+    const empresa = empresaAtualId;
+    const revisao = ++revisaoMuralSuiri;
+    const { data, error } = await window.buscarAvisosSuiri(null, true);
+    if (error || revisao !== revisaoMuralSuiri || usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
 
-    cacheAvisos = data || []; 
-    const setorUsuario = perfilAtual?.setor || 'frente';
+    cacheAvisos = data || [];
+    const mural = document.getElementById('secao-quadro-avisos');
     const listaAvisosEl = document.getElementById('lista-avisos');
-    if(!listaAvisosEl) return;
-    
-    if (cacheAvisos.length === 0) { 
-        listaAvisosEl.innerHTML = '<p class="status-texto" style="text-align: center;">Mural Limpo.</p>'; 
-        return; 
-    }
-
-    listaAvisosEl.innerHTML = '';
+    listaAvisosEl.replaceChildren();
+    if (mural.hidden && cacheAvisos.length) mural.open = true;
+    mural.hidden = cacheAvisos.length === 0;
+    document.getElementById('mural-contador').textContent = cacheAvisos.length || '';
+    const temPermissaoGerencial = perfilAtual?.is_admin || perfilAtual?.is_socio || perfilAtual?.is_gerente;
     cacheAvisos.forEach(aviso => {
-        const temPermissaoGerencial = perfilAtual?.is_admin || perfilAtual?.is_socio || perfilAtual?.is_gerente;
-        const paraMimDireto = aviso.destinado_a === usuarioAtual.id;
-        const paraMeuSetor = (aviso.setor_destino === 'todos' || aviso.setor_destino === setorUsuario || temPermissaoGerencial || paraMimDireto);
-        if (!paraMeuSetor) return;
 
         const card = document.createElement('div');
         card.className = 'cartao-lista cartao-aviso';
+        card.id = 'aviso-mural-' + aviso.id;
         const dataAviso = new Date(aviso.criado_em).toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
         
         let tagDestino = window.suiriSegmentos?.rotulo(aviso.setor_destino, 'Geral') ?? (aviso.setor_destino || 'Geral');
@@ -2114,7 +2159,7 @@ window.carregarAvisos = async function() {
         }
 
         let blocoAprovacaoHTML = '';
-        if (aviso.tarefa_autonoma_id && temPermissaoGerencial) {
+        if (aviso.tarefa_autonoma_id && window.podeSuiri('tarefas')) {
             blocoAprovacaoHTML = `
                 <div style="display:flex; flex-wrap:wrap; gap:6px; margin: 8px 0;">
                     <button class="btn-acao btn-concluir" style="flex:1; padding:6px; font-size:11px;" onclick="window.aprovarTarefaAutonoma('${aviso.tarefa_autonoma_id}', '${aviso.id}')">✓ Aprovar</button>
@@ -2137,11 +2182,11 @@ window.carregarAvisos = async function() {
         let btnAcaoUsuario = '';
         const jaLeu = lidosArr.includes(usuarioAtual.id);
         if (!jaLeu && !aviso.tarefa_autonoma_id && !aviso.ponto_freelance_id) {
-            btnAcaoUsuario = `<button class="btn-acao" style="background:var(--cor-sucesso); margin-bottom: 6px;" onclick="window.marcarAvisoLido('${aviso.id}')">✓ Mensagem Lida</button>`;
+            btnAcaoUsuario = `<button type="button" class="btn-secundario" onclick="window.marcarAvisoLido('${aviso.id}')">Marcar como lido</button>`;
         }
 
         let controlesAdminHTML = '';
-        if (temPermissaoGerencial && !aviso.tarefa_autonoma_id && !aviso.ponto_freelance_id) {
+        if (window.podeSuiri('avisos') && !aviso.tarefa_autonoma_id && !aviso.ponto_freelance_id) {
             controlesAdminHTML = `<div class="controles-admin" style="margin-top:6px;"><button class="btn-admin-tarefa btn-apagar" style="background:none; border:none; color:var(--cor-erro); cursor:pointer; font-size:11px; font-weight:700;" onclick="window.apagarAviso('${aviso.id}')">Excluir Aviso</button></div>`;
         }
 
@@ -2162,4 +2207,13 @@ window.carregarAvisos = async function() {
     if (painelAoVivoEl && !painelAoVivoEl.classList.contains('oculto')) {
         window.carregarPainelAoVivo();
     }
+};
+
+window.abrirAvisoNoMuralSuiri = async function(id) {
+    window.alternarTelas('operacao');
+    await window.carregarAvisos();
+    const card = document.getElementById('aviso-mural-' + id);
+    if (!card) return;
+    document.getElementById('secao-quadro-avisos').open = true;
+    card.scrollIntoView({block: 'center'});
 };

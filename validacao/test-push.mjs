@@ -136,7 +136,39 @@ try {
     assert.equal((await banco.query('select perfil_id from suiri_private.push_aparelhos where instalacao=$1',
         [frente.instalacao])).rows[0].perfil_id, externa.id);
     assert.ok((await banco.query('select * from suiri_push_reservar_v1()')).rows.every(x => x.sessao !== frente.sessao));
+    // Uma segunda tarefa pendente do cliente antigo ficou sem o aviso.
+    const pendenteAntiga = (await como(banco, admin.id, `insert into tarefas
+        (empresa_id,titulo,criado_por,assumido_por,autonoma,status,hora_inicio,hora_fim)
+        values($1,'Aprovação antiga',$2,$3,true,'aguardando_aprovacao',now()-interval '9 days',now()-interval '9 days') returning id`,
+        [admin.empresa,admin.id,frente.id])).rows[0].id;
+    const aplicar = () => banco.exec(readFileSync('banco/23_APROVACOES_E_MURAL.sql', 'utf8'));
+    await aplicar();
+    await aplicar();
+    const avisoAntigo = (await banco.query('select id from avisos where tarefa_autonoma_id=$1',[pendenteAntiga])).rows[0].id;
+    await banco.query("update avisos set criado_em=now()-interval '9 days' where id=$1",[avisoAntigo]);
+    const mural = async (pessoa, pendentes = true, dias = null) => (await como(banco, pessoa.id,
+        "select id,tarefa_autonoma_id from suiri_avisos_operacionais_v1(now()-make_interval(days=>$1),$2)",[dias,pendentes])).rows;
+    assert.ok((await mural(admin, false, 7)).some(a => a.id === avisoAntigo));
+    assert.ok(!(await mural(frente)).some(a => a.id === avisoAntigo));
+    assert.ok(!(await mural(externa)).some(a => a.id === avisoAntigo));
+
+    const tarefaNova = (await como(banco, frente.id, `insert into tarefas
+        (empresa_id,titulo,criado_por,assumido_por,autonoma,status,hora_inicio)
+        values($1,'Aprovação nova',$2,$2,true,'em_andamento',now()) returning id`,
+        [admin.empresa,frente.id])).rows[0].id;
+    await como(banco, frente.id, "update tarefas set status='aguardando_aprovacao',hora_fim=now() where id=$1",[tarefaNova]);
+    const listaNova = (await banco.query('select id from avisos where tarefa_autonoma_id=$1',[tarefaNova])).rows;
+    assert.equal(listaNova.length, 1);
+    await como(banco, frente.id, `insert into avisos(empresa_id,titulo,criado_por,tarefa_autonoma_id)
+        values($1,'Repetição do aplicativo anterior',$2,$3)`,[admin.empresa,frente.id,tarefaNova]);
+    assert.equal((await banco.query('select id from avisos where tarefa_autonoma_id=$1',[tarefaNova])).rows.length, 1);
+    assert.ok((await mural(admin)).some(a => a.tarefa_autonoma_id === tarefaNova));
+    await como(banco, admin.id, "update tarefas set status='concluida',hora_fim=now() where id=$1",[tarefaNova]);
+    assert.ok(!(await mural(admin)).some(a => a.tarefa_autonoma_id === tarefaNova));
+    await como(banco, admin.id,'delete from tarefas where id=$1',[pendenteAntiga]);
+    assert.equal((await banco.query('select id from avisos where tarefa_autonoma_id=$1',[pendenteAntiga])).rows.length, 0);
     console.log('Push: 15 categorias, nomes e horários, pausas, destinatários isolados, reenvio e troca de conta passaram.');
+    console.log('Aprovações: avisos existentes, recuperação, criação no servidor, repetição, isolamento e resolução passaram.');
 } finally {
     await banco.close();
 }

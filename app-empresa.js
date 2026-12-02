@@ -163,7 +163,11 @@ window.processarFilaOffline = async function() {
     } catch(e) { suiriErro(e); }
     finally { suiriSincronizando = false; window.atualizarIndicadorOffline(); }
     window.atualizarConsumoSuiri?.();
-    if (!window.obterFilaOffline().length) { window.carregarStatusPonto?.(); window.carregarTarefas?.(); }
+    if (!window.obterFilaOffline().length) {
+        window.carregarStatusPonto?.();
+        window.carregarTarefas?.();
+        window.carregarAvisos?.();
+    }
 };
 
 const suiriTelas = [
@@ -567,8 +571,17 @@ window.abrirModalGerenciarCardapio = function() {
 };
 window.marcarAvisoLido = async function(id) {
     try {
-        if (!navigator.onLine) {window.adicionarFilaOffline('aviso_leitura',{id});window.mostrarToast('Leitura salva para sincronizar.');return;}
-        await suiriDB(cliente.rpc('suiri_ler_aviso',{p_id:String(id)}));await window.carregarAvisos();
+        if (!navigator.onLine) {
+            window.adicionarFilaOffline('aviso_leitura', {id});
+            suiriEl('aviso-mural-' + id)?.remove();
+            const total = suiriEl('lista-avisos').childElementCount;
+            suiriEl('secao-quadro-avisos').hidden = !total;
+            suiriEl('mural-contador').textContent = total || '';
+            window.mostrarToast('Leitura salva para sincronizar.');
+            return;
+        }
+        await suiriDB(cliente.rpc('suiri_ler_aviso',{p_id:String(id)}));
+        await Promise.all([window.carregarAvisos(), window.atualizarNotificacoesSuiri?.()]);
     }catch(e){suiriErro(e);}
 };
 

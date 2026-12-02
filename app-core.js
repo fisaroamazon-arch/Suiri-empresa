@@ -263,7 +263,8 @@ window.toggleFormAviso = function() {
     if (!form || !btn) return;
     form.classList.toggle('oculto');
     const aberto = !form.classList.contains('oculto');
-    btn.textContent = aberto ? '✕ Fechar' : '+ Publicar';
+    btn.textContent = aberto ? 'Fechar publicação' : 'Publicar aviso';
+    btn.setAttribute('aria-expanded', String(aberto));
     btn.classList.toggle('btn-toggle-aberto', aberto);
 };
 
