@@ -798,7 +798,7 @@ window.salvarMeuWhatsApp = async function() {
 window.prepararTelaAdministracao = function() {
     const selecionar = ['select-inspecionar-colab', 'suiri-config-colaborador'].map(id => document.getElementById(id));
     const nomes = Object.values(mapaPerfis).map(p => {
-        const papel = p.is_admin ? 'Admin' : p.is_socio ? 'Sócio' : p.is_gerente ? 'Gerente' : 'Funcionário';
+        const papel = window.suiriConfiguracoes.cargoDe(p);
         const setor = window.suiriSegmentos?.rotulo(p.setor) ?? (p.setor || 'Sem setor');
         const caixa = p.pode_fechar_caixa ? ' · Caixa' : '';
         return [`${p.nome} (${papel} · ${setor}${caixa})`, p.id];
@@ -893,6 +893,8 @@ window.salvarConfiguracaoCargo = async function() {
         pode_fechar_caixa: podeFecharCaixa,
         permissoes_gerente: isGerente ? permissoes : []
     };
+    const cargo = document.getElementById('suiri-cargo-personalizado');
+    if (cargo && !cargo.disabled) payload.suiri_cargo_personalizado = cargo.value || null;
 
     if (perfilAtual?.is_admin) {
         payload.is_admin = isAdmin;
@@ -926,6 +928,7 @@ window.revogarTodosCargosModal = async function() {
         pode_fechar_caixa: false,
         permissoes_gerente: []
     };
+    if (Object.hasOwn(mapaPerfis[id] || {}, 'suiri_cargo_personalizado')) payload.suiri_cargo_personalizado = null;
 
     if (perfilAtual?.is_admin) {
         payload.is_admin = false;
@@ -1001,6 +1004,7 @@ window.inspecionarColaborador = async function(colabId) {
     const listaConsumoFechamento = document.getElementById('inspecao-lista-consumo-fechamento');
     card?.classList.add('oculto');
     if (!colabId) return;
+    window.suiriConfiguracoes?.atualizarPontoRelatorio(colabId);
     document.getElementById('suiri-atalho-editar-colab')?.classList.toggle('oculto', !window.suiriConfiguracoes?.podeEditarEquipe());
 
     const { data: valesPendentes } = await cliente.from('vales')
@@ -2190,7 +2194,8 @@ window.iniciarAppSeguro = async function() {
     document.getElementById('msg-erro')?.classList.add('oculto');
     document.getElementById('vinculo-pendente')?.classList.add('oculto');
 
-    await Promise.all([window.carregarDadosEmpresa(), window.suiriSegmentos?.carregarSetores(), window.suiriNavegacao?.carregar()]);
+    await Promise.all([window.carregarDadosEmpresa(), window.suiriSegmentos?.carregarSetores(), window.suiriNavegacao?.carregar(),
+        window.suiriConfiguracoes?.carregarCargos()]);
 
     // FILTRO MULTI-EMPRESA PRIVADO
     let queryPerfis = cliente.from('perfis').select('*').order('nome');

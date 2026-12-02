@@ -81,6 +81,7 @@ public final class MainActivity extends Activity {
     private NotificationManager notifications;
     private String alertChannel;
     private Bitmap alertIcon;
+    private boolean atualizandoApp;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -396,6 +397,7 @@ public final class MainActivity extends Activity {
             boolean allowed = code == NOTIFICATION_REQUEST ? allowedNotifications()
                 : has(code == LOCATION_REQUEST ? Manifest.permission.ACCESS_FINE_LOCATION : Manifest.permission.CAMERA);
             reply(id, allowed);
+            if (ready) web.evaluateJavascript("window.dispatchEvent(new Event('suiri-android-permissoes'))", null);
         } else if (code == CAMERA_REQUEST && cameraRequest != null) {
             if (has(Manifest.permission.CAMERA)) cameraRequest.grant(cameraRequest.getResources());
             else cameraRequest.deny();
@@ -427,6 +429,73 @@ public final class MainActivity extends Activity {
 
     private void reply(String id, boolean result) {
         web.evaluateJavascript("window.suiriResultadoNativo?.(" + JSONObject.quote(id) + "," + result + ")", null);
+    }
+
+    private void resultadoAtualizacao(String id, String resultado, String instalada, String disponivel) {
+        JSONObject resposta = new JSONObject();
+        try {
+            resposta.put("estado", resultado);
+            resposta.put("instalada", instalada);
+            resposta.put("disponivel", disponivel);
+        } catch (JSONException erro) {
+            reply(id, false);
+            return;
+        }
+        web.evaluateJavascript("window.suiriResultadoNativo?.(" + JSONObject.quote(id) + "," + resposta + ")", null);
+    }
+
+    private void consultarAtualizacao(String id, boolean instalar) {
+        if (!AtualizacaoSuiri.disponivel(this) || atualizandoApp) {
+            reply(id, false);
+            return;
+        }
+        atualizandoApp = true;
+        new Thread(() -> {
+            try {
+                String atual = AtualizacaoSuiri.instalada(this);
+                String nova = AtualizacaoSuiri.buscarVersao();
+                boolean disponivel = AtualizacaoSuiri.maisNova(nova, atual);
+                if (!instalar || !disponivel) {
+                    runOnUiThread(() -> {
+                        atualizandoApp = false;
+                        resultadoAtualizacao(id, disponivel ? "disponivel" : "atual", atual, nova);
+                    });
+                    return;
+                }
+                if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                    runOnUiThread(() -> {
+                        atualizandoApp = false;
+                        try {
+                            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:" + getPackageName())));
+                            resultadoAtualizacao(id, "permissao", atual, nova);
+                        } catch (RuntimeException erro) {
+                            reply(id, false);
+                        }
+                    });
+                    return;
+                }
+                AtualizacaoSuiri.baixar(this, nova);
+                runOnUiThread(() -> {
+                    atualizandoApp = false;
+                    if (isFinishing() || isDestroyed()) return;
+                    try {
+                        Intent instalador = new Intent(Intent.ACTION_VIEW)
+                            .setDataAndType(AtualizacaoProvider.uri(this), AtualizacaoProvider.MIME)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(instalador);
+                        resultadoAtualizacao(id, "instalador", atual, nova);
+                    } catch (RuntimeException erro) {
+                        reply(id, false);
+                    }
+                });
+            } catch (Exception erro) {
+                runOnUiThread(() -> {
+                    atualizandoApp = false;
+                    if (!isFinishing() && !isDestroyed()) reply(id, false);
+                });
+            }
+        }, "SuiriAtualizacao").start();
     }
 
     private void registerPush(String id, String identity) {
@@ -630,6 +699,22 @@ public final class MainActivity extends Activity {
                 ready = true;
                 dispatchOpenAlerts();
             });
+        }
+
+        @JavascriptInterface public boolean iniciarPermissoes() {
+            return !getPreferences(MODE_PRIVATE).getBoolean("permissoes_iniciais_v1", false);
+        }
+
+        @JavascriptInterface public void registrarPermissoesIniciais() {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("permissoes_iniciais_v1", true).apply();
+        }
+
+        @JavascriptInterface public boolean possuiAtualizacaoOficial() {
+            return AtualizacaoSuiri.disponivel(MainActivity.this);
+        }
+
+        @JavascriptInterface public void consultarAtualizacao(String id, boolean instalar) {
+            runOnUiThread(() -> MainActivity.this.consultarAtualizacao(id, instalar));
         }
 
         @JavascriptInterface public void palette(boolean dark) {
