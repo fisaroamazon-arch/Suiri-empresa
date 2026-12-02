@@ -73,10 +73,9 @@
         } catch { /* A sessão continua mesmo sem armazenamento local. */ }
     }
 
-    function foto(elemento, conta) {
+    function foto(elemento, conta, url = window.urlAvatarSuiri ? window.urlAvatarSuiri(conta.foto) : conta.foto) {
         const inicial = Array.from(conta.nome.trim())[0]?.toLocaleUpperCase('pt-BR') || '?';
         elemento.replaceChildren();
-        const url = window.urlAvatarSuiri ? window.urlAvatarSuiri(conta.foto) : conta.foto;
         if (url && /^https:\/\//i.test(url)) {
             const img = document.createElement('img');
             img.src = url;
@@ -87,6 +86,10 @@
             elemento.append(img);
         } else elemento.textContent = inicial;
     }
+
+    window.atualizarFotoQuiosqueSuiri = (url, nome) => {
+        foto(el('suiri-foto-usuario'), {nome: nome || 'Usuário'}, url || null);
+    };
 
     const normalizarBusca = texto => texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR');
 
@@ -324,8 +327,7 @@
     window.iniciarAppSeguro = async () => {
         await iniciar();
         if (!usuarioAtual || !empresaAtualId || el('tela-app').classList.contains('oculto')) return;
-        const conta = {id:usuarioAtual.id, email:usuarioAtual.email, nome:perfilAtual.nome || 'Usuário', foto:perfilAtual.avatar_url};
-        foto(el('suiri-foto-usuario'), conta);
+        const conta = {id:usuarioAtual.id, email:usuarioAtual.email};
         if (conta.email) {
             salvarContas(empresaAtualId, [
                 ...contas(empresaAtualId).filter(item => item.id !== conta.id), conta

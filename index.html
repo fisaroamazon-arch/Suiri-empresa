@@ -112,7 +112,7 @@
     <!-- TELA PRINCIPAL DO APP -->
     <div id="tela-app" class="container oculto">
         <div class="faixa-marca suiri-marca-app"><div class="assinatura"><span class="marca-recorte"><img src="marca-suiri.png" alt="Suiri" width="154" height="77"></span><span class="empresa">Empresa</span></div><button type="button" id="suiri-trocar-usuario" class="suiri-trocar-usuario" aria-label="Trocar usuário">
-            <span id="suiri-foto-usuario" aria-hidden="true"></span><small>Trocar usuário</small>
+            <span id="suiri-foto-usuario" aria-hidden="true">?</span><small>Trocar usuário</small>
         </button></div>
 
         
@@ -935,7 +935,8 @@
 
         <!-- PÁGINA OPERACIONAL PRINCIPAL -->
         <main id="conteudo-operacional">
-            <section class="cartao-geral cartao-ponto" aria-labelledby="ponto-titulo">
+            <button type="button" id="btn-ponto-encerrar-anterior" class="btn-secundario oculto">Encerrar turno anterior</button>
+            <section id="cartao-registro-ponto" class="cartao-geral cartao-ponto" aria-labelledby="ponto-titulo">
                 <h3 id="ponto-titulo">Registro de ponto</h3>
                 <p id="status-ponto" class="status-texto">Verificando turno...</p>
                 <p id="ponto-localizacao-indicacao" class="oculto"></p>

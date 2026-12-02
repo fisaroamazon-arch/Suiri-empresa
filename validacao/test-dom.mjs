@@ -82,7 +82,17 @@ const empresaMural = (await db.query('select empresa_id from perfis where id=$1'
 await win.carregarAvisos();
 assert.equal(el('secao-quadro-avisos').hidden, true);
 assert.equal(el('secao-quadro-avisos').previousElementSibling.getAttribute('aria-labelledby'), 'ponto-titulo');
-click('#abrir-alertas');
+assert.equal(el('abrir-alertas').hidden, true);
+assert.equal(el('suiri-foto-usuario').textContent, 'A');
+const fotoCabecalho = 'https://suiri.test/foto-ficticia.webp';
+await como(db, muralAdmin.id, 'update perfis set avatar_url=$1 where id=$2', [fotoCabecalho, muralAdmin.id]);
+await abrir(muralAdmin);
+await esperar(() => el('suiri-foto-usuario').querySelector('img')?.src === fotoCabecalho);
+assert.equal(el('avatar-img').src, fotoCabecalho);
+el('suiri-foto-usuario').querySelector('img').dispatchEvent(new win.Event('error'));
+assert.equal(el('suiri-foto-usuario').textContent, 'A');
+nav('configuracoes');
+click('#abrir-alertas-ajustes');
 assert.equal(el('notificacoes-suiri').contains(el('btn-toggle-form-aviso')), true);
 assert.equal(el('btn-toggle-form-aviso').classList.contains('suiri-sem-acesso'), false);
 win.toggleFormAviso();
@@ -99,6 +109,12 @@ assert.equal(el('secao-quadro-avisos').hidden, true);
 await abrir(muralStaff);
 await win.carregarAvisos();
 assert.match(el('lista-avisos').textContent, /Aviso do turno QA/);
+await win.atualizarNotificacoesSuiri();
+assert.equal(el('abrir-alertas').hidden, false);
+click('#abrir-alertas');
+click('#ler-alertas');
+assert.equal(el('abrir-alertas').hidden, true);
+el('notificacoes-suiri').close();
 await win.marcarAvisoLido(avisoMural);
 assert.equal(el('secao-quadro-avisos').hidden, true);
 await abrir(muralAdmin);
@@ -109,6 +125,7 @@ const avisoAprovacao = (await db.query(`insert into avisos (empresa_id,titulo,cr
 await Promise.all([win.carregarAvisos(),win.atualizarNotificacoesSuiri()]);
 assert.match(el('lista-avisos').textContent, /Aprovação do mural QA/);
 assert.match(el('alertas-lista').textContent, /Aprovação do mural QA/);
+assert.equal(el('abrir-alertas').hidden, false);
 assert.ok(el('aviso-mural-' + avisoAprovacao).querySelector('button[onclick*="aprovarTarefaAutonoma"]'));
 await win.aprovarTarefaAutonoma(tarefaMural,avisoAprovacao);
 await win.carregarAvisos();
@@ -733,7 +750,8 @@ assert.deepEqual((await db.query('select ajudantes from tarefas where id=$1', [m
 
 await alterarLivrePonto(false);
 await win.carregarStatusPonto();
-assert.match(el('status-ponto').textContent, /dispensado de registrar ponto/);
+assert.ok(el('cartao-registro-ponto').classList.contains('oculto'));
+assert.ok(el('btn-ponto-encerrar-anterior').classList.contains('oculto'));
 assert.ok(el('btn-ponto-entrada').classList.contains('oculto'));
 nav('operacao');
 const pegarDispensado = win.iniciarTarefa(missaoDispensa.id);
@@ -756,6 +774,7 @@ assert.equal(removidasDispensa.rows.length, 3);
 await alterarLivrePonto(true);
 await win.carregarStatusPonto();
 await win.carregarTarefas();
+assert.ok(!el('cartao-registro-ponto').classList.contains('oculto'));
 assert.equal(win.verificarPontoParaOperar(), false);
 console.log('Livre ponto: dispensa permite pegar, ajudar e iniciar tarefa autônoma. A regra volta ao reativar o ponto.');
 
@@ -795,6 +814,8 @@ await assert.rejects(() => como(db, funcionarioGPS, `
 assert.equal(win.verificarPontoParaOperar(), false);
 await alterarLivrePonto(false);
 await win.carregarStatusPonto();
+assert.ok(el('cartao-registro-ponto').classList.contains('oculto'));
+assert.ok(!el('btn-ponto-encerrar-anterior').classList.contains('oculto'));
 assert.equal(win.verificarPontoParaOperar(), false);
 await alterarLivrePonto(true);
 await win.carregarStatusPonto();
@@ -802,7 +823,12 @@ await responderOperacao('#btn-ponto-descanso', /finalizar o momento de descanso/
 await esperar(() => el('btn-ponto-descanso').textContent.startsWith('Iniciar'));
 await responderOperacao('#btn-ponto-descanso', /iniciar o momento de descanso/);
 await esperar(() => el('status-ponto').textContent.includes('Em descanso'));
-await responderOperacao('#btn-ponto-saida', /sair do turno/);
+await alterarLivrePonto(false);
+await win.carregarStatusPonto();
+await responderOperacao('#btn-ponto-encerrar-anterior', /sair do turno/);
+await esperar(() => el('btn-ponto-encerrar-anterior').classList.contains('oculto'));
+await alterarLivrePonto(true);
+await win.carregarStatusPonto();
 await esperar(() => el('status-ponto').textContent.includes('Concluído'));
 const pontoGPS = (await db.query(`
     select horario_saida, ponto_geolocalizacao, suiri_descansos,
