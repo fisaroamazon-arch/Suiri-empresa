@@ -458,7 +458,7 @@ window.obterTempoEstimadoAjustado = function(tarefa) {
     const minutos = temHistorico
         ? Math.round(amostras.reduce((total, tempo) => total + tempo, 0) / amostras.length)
         : 15;
-    return {minutos, temHistorico, totalExecucoes:amostras.length, pontosPrevistos:temHistorico ? minutos / 10 : null};
+    return {minutos, temHistorico, totalExecucoes:amostras.length};
 };
 
 window.adicionarCampoSubitem = function(item, containerId = 'container-campos-subitens') {
@@ -1444,13 +1444,12 @@ window.desenharTarefas = function(tarefas) {
         if (tarefa.autonoma) detalhesExecucao.push('Tarefa autônoma');
         if (emAberto) {
             const infoTempo = previsaoSalva
-                ? {minutos: previsaoSalva, pontosPrevistos: previsaoSalva / 10, temHistorico: true}
+                ? {minutos: previsaoSalva, temHistorico: true}
                 : window.obterTempoEstimadoAjustado(tarefa);
             const duracao = window.formatarTempoDuracao(infoTempo.minutos);
             if (duracao) {
-                const pontos = infoTempo.pontosPrevistos?.toLocaleString('pt-BR', {maximumFractionDigits: 1});
                 detalhesExecucao.push(infoTempo.temHistorico
-                    ? `${previsaoSalva ? 'Prazo estimado' : 'Média'} de ${duracao} · ${pontos} pts previstos`
+                    ? `${previsaoSalva ? 'Prazo estimado' : 'Média'} de ${duracao}`
                     : `Estimativa inicial de ${duracao} · ${infoTempo.totalExecucoes}/3 realizações para calcular a média`);
             }
         }

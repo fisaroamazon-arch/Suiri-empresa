@@ -158,6 +158,49 @@ assert.doesNotMatch(el('#alertas-lista').textContent, /Montar a varanda/);
 assert.match(el('#alertas-lista').textContent, /Água/);
 win.close();
 
+const primeiraAbertura = pagina();
+const androidNovo = primeiraAbertura.window;
+const permissoesIniciais = [];
+const consultasVersao = [];
+let iniciouPermissoes = false;
+androidNovo.HTMLDialogElement.prototype.showModal = function() { this.open = true; };
+androidNovo.HTMLDialogElement.prototype.close = function() { this.open = false; };
+androidNovo.document.body.insertAdjacentHTML('beforeend', '<details id="suiri-config-conta"><div class="suiri-config-corpo"></div></details>');
+androidNovo.SuiriAndroidNative = {
+    palette() {},
+    ready() {},
+    permissionState: () => JSON.stringify({notificacoes:'pendentes', localizacao:'pendente', camera:false}),
+    iniciarPermissoes: () => !iniciouPermissoes,
+    registrarPermissoesIniciais() { iniciouPermissoes = true; },
+    requestDevicePermission(id, tipo) {
+        permissoesIniciais.push(tipo);
+        androidNovo.suiriResultadoNativo(id, true);
+    },
+    possuiAtualizacaoOficial: () => true,
+    consultarAtualizacao(id, instalar) {
+        consultasVersao.push(instalar);
+        androidNovo.suiriResultadoNativo(id, {
+            estado: instalar ? 'instalador' : 'disponivel', instalada: '4.4.16', disponivel: '4.4.17'
+        });
+    }
+};
+androidNovo.eval(ler('android/android-web.js'));
+await setImmediate();
+assert.deepEqual(permissoesIniciais, ['notificacoes','localizacao','camera']);
+assert.equal(iniciouPermissoes, true);
+const atualizacaoAndroid = androidNovo.document.querySelector('#suiri-config-conta .suiri-ajuste');
+const [buscarAtualizacao, instalarAtualizacao] = atualizacaoAndroid.querySelectorAll('button');
+assert.equal(instalarAtualizacao.hidden, true);
+buscarAtualizacao.click();
+await setImmediate();
+assert.equal(instalarAtualizacao.hidden, false);
+assert.match(atualizacaoAndroid.textContent, /4\.4\.17 disponível/);
+instalarAtualizacao.click();
+await setImmediate();
+assert.match(atualizacaoAndroid.textContent, /Confirme a atualização na tela do Android/);
+assert.deepEqual(consultasVersao, [false,true]);
+androidNovo.close();
+
 const navegador = pagina();
 navegador.window.eval(ler('android/android-web.js'));
 assert.equal(navegador.window.document.querySelector('#suiri-android-permissoes'), null);

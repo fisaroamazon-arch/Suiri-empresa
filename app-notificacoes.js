@@ -52,7 +52,7 @@
             <p>Escolha os avisos que quer receber. As janelas aparecem enquanto o app está em uso.</p>
             <div class="suiri-alertas-acoes">
                 <button type="button" class="btn-secundario" id="abrir-alertas-ajustes">Ver notificações</button>
-                <button type="button" class="btn-secundario oculto" id="ativar-alertas-android">Permitir no Android</button>
+                <button type="button" class="btn-secundario oculto" id="ativar-alertas-android">Permissões do Android</button>
             </div>
             <p id="alertas-permissao" role="status"></p>
             <div id="alertas-preferencias"></div>
@@ -81,16 +81,23 @@
         if (!identidade || !estado || !window.suiriAndroid?.registrarPush) return;
         const versao = geracao;
         if (registroPush) window.suiriAndroid.categoriasPush(registroPush.sessao, categoriasPush());
-        if (!navigator.onLine) return;
+        const permissaoAndroid = window.suiriAndroid.estadoPermissoes?.().notificacoes;
+        if (permissaoAndroid && permissaoAndroid !== 'permitidas') {
+            pushAtivo.clear();
+            el('alertas-permissao').textContent = 'Autorize as notificações nas permissões do Android.';
+            return;
+        }
+        if (!navigator.onLine) {
+            el('alertas-permissao').textContent = 'Avisos em segundo plano serão verificados ao reconectar.';
+            return;
+        }
         filaPush = filaPush.then(async () => {
             if (versao !== geracao) return;
             const registro = await window.suiriAndroid.registrarPush(identidade);
             if (versao !== geracao) return;
             if (!registro?.token || !registro.sessao || !registro.instalacao) {
                 pushAtivo.clear();
-                if (el('alertas-permissao').textContent === 'Avisos em segundo plano ativos neste aparelho.') {
-                    el('alertas-permissao').textContent = '';
-                }
+                el('alertas-permissao').textContent = 'O aparelho ainda não registrou o push. O Suíri vai tentar de novo.';
                 return;
             }
             registroPush = registro;
@@ -109,10 +116,16 @@
                 window.suiriAndroid.categoriasPush(registro.sessao, tipos);
                 pushAtivo = new Set(!error && data === true ? tipos : []);
                 el('alertas-permissao').textContent = pushAtivo.size
-                    ? 'Avisos em segundo plano ativos neste aparelho.' : 'Avisos disponíveis enquanto o aplicativo está em uso.';
+                    ? 'Avisos em segundo plano ativos neste aparelho.'
+                    : error ? 'Não foi possível registrar este aparelho no serviço de notificações.'
+                        : tipos.length ? 'O envio em segundo plano ainda está indisponível no servidor.'
+                        : 'Ative pelo menos uma categoria na bandeja do Android.';
             }
         }).catch(() => {
-            if (versao === geracao) pushAtivo.clear();
+            if (versao === geracao) {
+                pushAtivo.clear();
+                el('alertas-permissao').textContent = 'Não foi possível verificar o push. O Suíri vai tentar de novo.';
+            }
         });
     }
 
