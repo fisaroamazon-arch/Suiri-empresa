@@ -1768,11 +1768,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .cartao-geral,.painel-unificado-bloco {border:var(--vidro-borda);border-radius:20px;padding:20px;background:var(--suiri-superficie);box-shadow:0 4px 22px #12352d08;}
 .botoes-topo {position:static;display:flex;justify-content:flex-end;background:transparent;box-shadow:none;border:0;padding:0;margin:0 0 8px;}
 .botoes-topo > button {display:none!important;}.botoes-topo > #btn-tarefa-autonoma:not(.oculto){display:inline-flex!important;width:auto;}
-#suiri-nav {position:fixed;z-index:1000;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:7px;background:var(--suiri-superficie);border:var(--vidro-borda);border-radius:22px;box-shadow:var(--suiri-sombra);width:calc(100% - 22px);max-width:740px;box-sizing:border-box;overflow-x:auto;scrollbar-width:none;padding-bottom:calc(7px + env(safe-area-inset-bottom));}
-body:has(#tela-app.oculto) #suiri-nav{display:none;}
-#suiri-nav button {display:flex;flex:1 1 0;min-width:43px;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:49px;border:0;border-radius:15px;background:transparent;color:var(--texto-suave);font-size:9px;font-weight:600;padding:5px 3px;white-space:nowrap;}
-#suiri-nav button > span:first-child {font:24px/1 system-ui,sans-serif;}
-#suiri-nav button[aria-current] {background:var(--suiri-acento);color:var(--cor-primaria);}
 .cabecalho-app {background:transparent;box-shadow:none;border:0;padding:12px 0 20px;}
 .cabecalho-app h2 {font-size:22px;}.avatar-topo{border-radius:16px;}
 .card-login {border:var(--vidro-borda);border-radius:28px;background:var(--suiri-superficie);padding:32px 24px;box-shadow:var(--suiri-sombra);max-width:420px;margin:40px auto;}

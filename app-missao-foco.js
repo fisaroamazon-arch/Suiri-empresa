@@ -266,7 +266,7 @@
         if (dialogo.open) return;
         document.body.append(toast);
         const destino = origem?.isConnected && !origem.closest('[hidden]') ? origem
-            : !atalho.hidden ? atalho : document.querySelector('#suiri-nav [aria-current]');
+            : !atalho.hidden ? atalho : document.getElementById('suiri-menu-abrir');
         destino?.focus({preventScroll: true});
         origem = undefined;
     });

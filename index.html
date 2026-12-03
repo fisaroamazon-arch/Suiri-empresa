@@ -10,16 +10,16 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     
     <!-- Supabase, Biblioteca de PDF e Leitor de Código de Barras / QR Code -->
-    <script src="vendor/supabase.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="vendor/html2pdf.bundle.min.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="vendor/zxing.min.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="vendor/supabase.js?v=fe797307ab65-48720029c984"></script>
+    <script src="vendor/html2pdf.bundle.min.js?v=fe797307ab65-48720029c984"></script>
+    <script src="vendor/zxing.min.js?v=fe797307ab65-48720029c984"></script>
     
     <!-- Conexão com o CSS -->
-    <link rel="stylesheet" href="style.css?v=9b6dbe7b8ccd-0354ca11ea02">
-    <link rel="stylesheet" href="marca.css?v=9b6dbe7b8ccd-0354ca11ea02">
-    <link rel="stylesheet" href="visual-suiri.css?v=9b6dbe7b8ccd-0354ca11ea02">
-    <link rel="stylesheet" href="relatorios.css?v=9b6dbe7b8ccd-0354ca11ea02">
-    <link rel="stylesheet" href="android/android-web.css?v=9b6dbe7b8ccd-0354ca11ea02">
+    <link rel="stylesheet" href="style.css?v=fe797307ab65-48720029c984">
+    <link rel="stylesheet" href="marca.css?v=fe797307ab65-48720029c984">
+    <link rel="stylesheet" href="visual-suiri.css?v=fe797307ab65-48720029c984">
+    <link rel="stylesheet" href="relatorios.css?v=fe797307ab65-48720029c984">
+    <link rel="stylesheet" href="android/android-web.css?v=fe797307ab65-48720029c984">
 </head>
 <body>
     <dialog id="config-visual" aria-labelledby="config-visual-titulo"><div class="suiri-dialog-cabecalho"><h2 id="config-visual-titulo">Configurações</h2><button type="button" id="fechar-aparencia-login" aria-label="Fechar configurações">×</button></div><label class="opcao-tema" for="tema-interface"><span>Tema</span><select id="tema-interface"><option value="sistema">Automático</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>
@@ -28,8 +28,8 @@
                 <strong>Estilo visual</strong>
                 <select id="visual-login" data-suiri-visual>
                     <option value="leve">Leve (padrão)</option>
-                    <option value="elegante-1">Elegante 1</option>
-                    <option value="elegante-2">Elegante 2</option>
+                    <option value="elegante-1">Elegante 1 · Atlântico</option>
+                    <option value="elegante-2">Elegante 2 · Âmbar</option>
                 </select>
             </label>
             <button type="button" class="btn-secundario" data-suiri-visual-leve>Ativar modo leve</button>
@@ -111,9 +111,25 @@
 
     <!-- TELA PRINCIPAL DO APP -->
     <div id="tela-app" class="container oculto">
-        <div class="faixa-marca suiri-marca-app"><div class="assinatura"><span class="marca-recorte"><img src="marca-suiri.png" alt="Suiri" width="154" height="77"></span><span class="empresa">Empresa</span></div><button type="button" id="suiri-trocar-usuario" class="suiri-trocar-usuario" aria-label="Trocar usuário">
-            <span id="suiri-foto-usuario" aria-hidden="true">?</span><small>Trocar usuário</small>
-        </button></div>
+        <header id="suiri-menu-fixo">
+            <div class="faixa-marca suiri-marca-app">
+                <button type="button" id="suiri-menu-abrir" aria-controls="suiri-menu-lateral" aria-expanded="false"><span class="suiri-menu-icone" aria-hidden="true"></span>Menu</button>
+                <div class="assinatura">
+                    <span class="marca-recorte"><img src="marca-suiri.png" alt="" width="154" height="77"></span>
+                    <div class="suiri-marca-titulos"><span>Suíri Empresa</span><strong id="suiri-tela-nome" aria-live="polite">Missão</strong></div>
+                </div>
+                <button type="button" id="suiri-trocar-usuario" class="suiri-trocar-usuario" aria-label="Trocar usuário">
+                    <span id="suiri-foto-usuario" aria-hidden="true">?</span><small>Trocar usuário</small>
+                </button>
+            </div>
+            <button type="button" id="suiri-missao-rapida" class="btn-secundario" hidden>
+                <span class="suiri-missao-avatar" aria-hidden="true"></span>
+                <span class="suiri-missao-rapida-conteudo">
+                    <strong></strong>
+                    <span class="suiri-missao-rapida-progresso"></span>
+                </span>
+            </button>
+        </header>
 
         
 
@@ -1634,30 +1650,30 @@
     </div>
 
     <!-- CONEXÃO COM OS ARQUIVOS JAVASCRIPT DIVIDIDOS (ARQUITETURA SUIRI 2.0) -->
-    <script src="suiri-config.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="android/android-web.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="app-core.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="app-operacional.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="app-gestao.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="cardapio-original.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="app-empresa.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="app-missao-foco.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="app-categorias.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="app-avatares.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="app-realtime.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="app-interface.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="app-segmentos.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="app-navegacao.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="app-ranking.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="app-notificacoes.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="app-consumo.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="app-relatorios-exportacao.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="app-relatorios-dados.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="app-relatorios.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="visual-suiri.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="suiri-config.js?v=fe797307ab65-48720029c984"></script>
+    <script src="android/android-web.js?v=fe797307ab65-48720029c984"></script>
+    <script src="app-core.js?v=fe797307ab65-48720029c984"></script>
+    <script src="app-operacional.js?v=fe797307ab65-48720029c984"></script>
+    <script src="app-gestao.js?v=fe797307ab65-48720029c984"></script>
+    <script src="cardapio-original.js?v=fe797307ab65-48720029c984"></script>
+    <script src="app-empresa.js?v=fe797307ab65-48720029c984"></script>
+    <script src="app-missao-foco.js?v=fe797307ab65-48720029c984"></script>
+    <script src="app-categorias.js?v=fe797307ab65-48720029c984"></script>
+    <script src="app-avatares.js?v=fe797307ab65-48720029c984"></script>
+    <script src="app-realtime.js?v=fe797307ab65-48720029c984"></script>
+    <script src="app-interface.js?v=fe797307ab65-48720029c984"></script>
+    <script src="app-segmentos.js?v=fe797307ab65-48720029c984"></script>
+    <script src="app-navegacao.js?v=fe797307ab65-48720029c984"></script>
+    <script src="app-ranking.js?v=fe797307ab65-48720029c984"></script>
+    <script src="app-notificacoes.js?v=fe797307ab65-48720029c984"></script>
+    <script src="app-consumo.js?v=fe797307ab65-48720029c984"></script>
+    <script src="app-relatorios-exportacao.js?v=fe797307ab65-48720029c984"></script>
+    <script src="app-relatorios-dados.js?v=fe797307ab65-48720029c984"></script>
+    <script src="app-relatorios.js?v=fe797307ab65-48720029c984"></script>
+    <script src="visual-suiri.js?v=fe797307ab65-48720029c984"></script>
 
-    <script src="app-recompensas.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
-    <script src="app-configuracoes.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="app-recompensas.js?v=fe797307ab65-48720029c984"></script>
+    <script src="app-configuracoes.js?v=fe797307ab65-48720029c984"></script>
 
     <!-- REGISTRO DO SERVICE WORKER (PWA) PROTEGIDO CONTRA ERRO FILE:// -->
     <script>
