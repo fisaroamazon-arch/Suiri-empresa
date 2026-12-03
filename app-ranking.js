@@ -2,6 +2,18 @@
     const painel = document.getElementById('suiri-ranking');
     if (!painel) return;
 
+    const el = id => document.getElementById(id);
+    const dialogo = el('suiri-desempenho');
+    const atalho = el('suiri-menu-ranking');
+    const mesDesempenho = el('suiri-desempenho-mes');
+    const dadosDesempenho = el('suiri-desempenho-dados');
+    const statusDesempenho = el('suiri-desempenho-status');
+    const proximoMes = el('suiri-desempenho-proximo');
+    const formatoMes = new Intl.DateTimeFormat('pt-BR', {year:'numeric', month:'2-digit', timeZone:'America/Sao_Paulo'});
+    const formatoDia = new Intl.DateTimeFormat('pt-BR', {dateStyle:'short', timeZone:'America/Sao_Paulo'});
+    const formatoDataHora = new Intl.DateTimeFormat('pt-BR', {dateStyle:'short', timeStyle:'short', timeZone:'America/Sao_Paulo'});
+    let consultaDesempenho = 0;
+
     const posicao = document.getElementById('suiri-ranking-posicao');
     const resultados = document.getElementById('suiri-ranking-resultados');
     const atualizar = document.getElementById('suiri-ranking-atualizar');
@@ -29,11 +41,13 @@
     }
 
     function mostrarRanking(visivel) {
+        const mudou = habilitado !== visivel;
         habilitado = visivel;
         painel.hidden = !visivel;
+        atalho.lastElementChild.textContent = visivel ? 'Ranking' : 'Meu desempenho';
+        el('suiri-desempenho-titulo').textContent = visivel ? 'Ranking e meu desempenho' : 'Meu desempenho';
         if (!visivel) {
             consulta++;
-            painel.open = false;
             resultados.replaceChildren();
             posicao.textContent = '';
             tituloPainel.textContent = 'Mural dos Campeões';
@@ -42,11 +56,18 @@
             atualizar.disabled = false;
         }
         controle.checked = visivel;
+        if (mudou && visivel && dialogo.open) void carregarRanking();
     }
 
     function limparSessao() {
         sessao = null;
         alteracao++;
+        consultaDesempenho++;
+        dadosDesempenho.hidden = true;
+        el('suiri-desempenho-tarefas').replaceChildren();
+        el('suiri-desempenho-turnos').replaceChildren();
+        statusDesempenho.textContent = '';
+        if (dialogo.open) dialogo.close();
         dependencias = [];
         salvando = false;
         mostrarRanking(false);
@@ -185,7 +206,7 @@
     async function carregarRanking() {
         const uid = usuarioAtual?.id;
         const empresa = empresaAtualId;
-        if (!uid || empresa == null || painel.hidden) return;
+        if (!uid || empresa == null || painel.hidden || !dialogo.open) return;
         const chamada = ++consulta;
         atualizar.disabled = true;
         posicao.textContent = 'Consultando pontuação do mês…';
@@ -203,7 +224,7 @@
             }
             mostrarProgresso(data.xp_acumulado);
             const somenteRanking = data.somente_ranking === true;
-            tituloPainel.textContent = somenteRanking ? 'Mural dos Campeões' : 'Meu progresso e ranking';
+            tituloPainel.textContent = somenteRanking ? 'Mural dos Campeões' : 'Ranking do mês atual';
             const participantes = data.participantes;
             const eu = participantes.find(pessoa => pessoa.voce);
             const comPontos = participantes.filter(pessoa => pessoa.posicao);
@@ -231,7 +252,137 @@
         }
     }
 
-    painel.addEventListener('toggle', () => { if (painel.open) carregarRanking(); });
+    function mesAtual() {
+        const partes = Object.fromEntries(formatoMes.formatToParts().map(({type, value}) => [type, value]));
+        return partes.year + '-' + partes.month;
+    }
+
+    function duracao(segundos) {
+        if (segundos == null) return 'Sem registro';
+        if (segundos > 0 && segundos < 60) return 'Menos de 1 min';
+        const minutos = Math.floor(segundos / 60);
+        const horas = Math.floor(minutos / 60);
+        return horas > 0 ? `${horas} h ${minutos % 60} min` : `${minutos} min`;
+    }
+
+    function preencherLista(lista, linhas, vazio) {
+        lista.replaceChildren(...(linhas.length ? linhas : [[vazio, '']]).map(([titulo, detalhe]) => {
+            const item = document.createElement('li');
+            const nome = document.createElement('strong');
+            nome.textContent = titulo;
+            item.append(nome);
+            if (detalhe) {
+                const resumo = document.createElement('span');
+                resumo.textContent = detalhe;
+                item.append(resumo);
+            }
+            return item;
+        }));
+    }
+
+    function renderizarDesempenho(data) {
+        const tarefas = data.tarefas;
+        const turnos = data.turnos;
+        el('suiri-desempenho-jornada').textContent = duracao(data.segundos_trabalhados);
+        el('suiri-desempenho-atividade').textContent = duracao(data.segundos_em_tarefas);
+        el('suiri-desempenho-conclusoes').textContent = tarefas.length;
+        el('suiri-desempenho-quantidade-turnos').textContent = turnos.length;
+        const nota = ['Jornada calculada pelo ponto de entrada e saída, com desconto dos descansos registrados.',
+            'Tempo em tarefas reúne sua atividade registrada, com sobreposições contadas uma vez.'];
+        if (data.turnos_abertos) nota.push(`Turnos sem saída registrada: ${data.turnos_abertos}.`);
+        if (data.atividade_desde && data.mes <= String(data.atividade_desde).slice(0, 7)) {
+            nota.push('O acompanhamento individual de tempo começou em ' + formatoDia.format(new Date(data.atividade_desde)) + '.');
+        }
+        el('suiri-desempenho-nota').textContent = nota.join(' ');
+        const resumo = [
+            ['responsavel', 'Como responsável'], ['ajudante', 'Como ajudante'], ['finalizou', 'Que você finalizou']
+        ].map(([papel, rotulo]) => [tarefas.filter(tarefa => tarefa.participacao === papel).length, rotulo])
+            .filter(([quantidade]) => quantidade > 0)
+            .map(([quantidade, rotulo]) => rotulo + ' ' + quantidade);
+        const medidas = tarefas.filter(tarefa => tarefa.segundos != null);
+        if (medidas.length) {
+            const media = medidas.reduce((total, tarefa) => total + tarefa.segundos, 0) / medidas.length;
+            resumo.push('Média com tempo registrado ' + duracao(media));
+        }
+        el('suiri-desempenho-participacao').textContent = resumo.join(' · ');
+        const papeis = {responsavel:'Responsável', ajudante:'Ajudante', finalizou:'Finalizou'};
+        preencherLista(el('suiri-desempenho-tarefas'), tarefas.map(tarefa => {
+            const anterior = tarefa.tempo_anterior;
+            const tempoHistorico = anterior && (anterior.suiri_pontos_fim || anterior.hora_fim)
+                ? window.tempoAtivoTarefa?.(anterior) : null;
+            const tempo = tarefa.segundos != null ? duracao(tarefa.segundos)
+                : tempoHistorico != null ? duracao(tempoHistorico / 1000) + ' na execução histórica'
+                : 'Sem tempo individual registrado';
+            return [tarefa.titulo || 'Tarefa', [
+                formatoDia.format(new Date(tarefa.concluida_em)), papeis[tarefa.participacao], tempo
+            ].join(' · ')];
+        }), 'Nenhuma tarefa registrada neste mês.');
+        preencherLista(el('suiri-desempenho-turnos'), turnos.map(turno => [
+            formatoDataHora.format(new Date(turno.entrada)) + ' → ' + formatoDataHora.format(new Date(turno.saida)),
+            duracao(turno.segundos) + ' no mês · ' + duracao(turno.descanso) + ' de descanso'
+                + (turno.status === 'aguardando_aprovacao_diaria' ? ' · Aprovação pendente' : '')
+        ]), 'Nenhum turno encerrado neste mês.');
+    }
+
+    async function carregarDesempenho() {
+        const chave = sessaoAtual();
+        if (!dialogo.open || !chave) return;
+        const mes = mesDesempenho.value;
+        const chamada = ++consultaDesempenho;
+        proximoMes.disabled = !mes || mes >= mesDesempenho.max;
+        dadosDesempenho.hidden = true;
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes) || mes > mesDesempenho.max || !mesDesempenho.checkValidity()) {
+            statusDesempenho.textContent = 'Selecione um mês válido.';
+            return;
+        }
+        statusDesempenho.textContent = 'Carregando seu desempenho…';
+        try {
+            const {data, error} = await cliente.rpc('suiri_meu_desempenho_v1', {p_mes: mes + '-01'});
+            if (!dialogo.open || chave !== sessaoAtual() || chamada !== consultaDesempenho) return;
+            if (error || !Array.isArray(data?.tarefas) || !Array.isArray(data?.turnos)) throw error || new Error('Dados indisponíveis');
+            renderizarDesempenho(data);
+            statusDesempenho.textContent = '';
+            dadosDesempenho.hidden = false;
+        } catch (erro) {
+            if (dialogo.open && chave === sessaoAtual() && chamada === consultaDesempenho) {
+                statusDesempenho.textContent = configuracaoAusente(erro, 'suiri_meu_desempenho_v1')
+                    ? 'O resumo do mês precisa de uma atualização do banco.'
+                    : 'Não foi possível carregar seu desempenho. Confira a conexão e reabra esta janela.';
+            }
+        }
+    }
+
+    function mudarMes(direcao) {
+        const data = new Date((mesDesempenho.value || mesAtual()) + '-01T12:00:00Z');
+        if (!Number.isFinite(data.getTime())) return;
+        data.setUTCMonth(data.getUTCMonth() + direcao);
+        const novo = data.toISOString().slice(0, 7);
+        if (novo > mesDesempenho.max) return;
+        mesDesempenho.value = novo;
+        void carregarDesempenho();
+    }
+
+    window.suiriAbrirRanking = () => {
+        if (dialogo.open || !sessaoAtual() || !perfilAtual) return;
+        mesDesempenho.max = mesAtual();
+        mesDesempenho.value = mesDesempenho.max;
+        dialogo.showModal();
+        void carregarDesempenho();
+        if (!painel.hidden) void carregarRanking();
+    };
+    el('suiri-desempenho-anterior').addEventListener('click', () => mudarMes(-1));
+    proximoMes.addEventListener('click', () => mudarMes(1));
+    mesDesempenho.addEventListener('change', carregarDesempenho);
+    el('suiri-desempenho-fechar').addEventListener('click', () => dialogo.close());
+    dialogo.addEventListener('close', () => {
+        if (dialogo.open) return;
+        consultaDesempenho++;
+        consulta++;
+        if (sessaoAtual() && !el('tela-app').classList.contains('oculto') && !document.querySelector('dialog[open]')) {
+            el('suiri-menu-abrir').focus({preventScroll:true});
+        }
+    });
+    window.addEventListener('online', () => { if (dialogo.open) void carregarDesempenho(); });
     atualizar.addEventListener('click', carregarRanking);
     let uidAtual;
     cliente?.auth?.onAuthStateChange?.((_evento, sessao) => {

@@ -7,6 +7,7 @@
         gestao:'<rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M3 12q9 5 18 0"/>',
         relatorios:'<path d="M4 4v16h17M8 15v-3m5 3V8m5 7v-5"/>',
         admin:'<path d="M12 3l8 3v6c0 5-5 8-8 10-3-2-8-5-8-10V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+        ranking:'<path d="M7 4h10v5a5 5 0 0 1-10 0zm0 2H4v2a3 3 0 0 0 3 3m10-5h3v2a3 3 0 0 1-3 3m-5 3v5m-4 1h8"/>',
         perfil:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
         configuracoes:'<path d="M3 7h5m4 0h9M3 17h11m4 0h3"/><circle cx="10" cy="7" r="2"/><circle cx="16" cy="17" r="2"/>',
         aviso:'<path d="m4 10 14-6v16L4 14zM7 15l1 6h4l-2-5M21 9v6"/>',
@@ -26,9 +27,9 @@
         el.insertAdjacentHTML('afterbegin','<span class="'+classe+'" aria-hidden="true">'+icon(nome)+'</span>');
     }
     function decorateNavigation() {
-        document.querySelectorAll('#suiri-menu-lateral [data-tela-suiri]').forEach(btn=>{
+        document.querySelectorAll('#suiri-menu-lateral :is([data-tela-suiri], [data-suiri-menu-acao])').forEach(btn=>{
             const target=btn.querySelector('span:first-child');
-            if(target){target.classList.add('suiri-nav-icon');target.innerHTML=icon(btn.dataset.telaSuiri);}
+            if(target){target.classList.add('suiri-nav-icon');target.innerHTML=icon(btn.dataset.telaSuiri || btn.dataset.suiriMenuAcao);}
         });
     }
     const drawNav=window.suiriDesenharNav;

@@ -1573,7 +1573,7 @@ window.abrirModalPerfilEmpresa = function() {
     const inTel = document.getElementById('empresa-input-telefone');
     const inEnd = document.getElementById('empresa-input-endereco');
 
-    if (inNome) inNome.value = d.nome_empresa || d.nome_fantasia || 'Suiri';
+    if (inNome) inNome.value = d.nome_fantasia || d.nome_empresa || d.razao_social || '';
     if (inCnpj) inCnpj.value = d.cnpj || '';
     if (inTel) inTel.value = d.telefone || '';
     if (inEnd) inEnd.value = d.endereco || '';
@@ -1583,6 +1583,7 @@ window.abrirModalPerfilEmpresa = function() {
     document.getElementById('empresa-localizacao-status').textContent = '';
 
     document.getElementById('modal-perfil-empresa')?.classList.remove('oculto');
+    window.suiriMarcaEmpresa?.prepararEditor();
 };
 
 window.fecharModalPerfilEmpresa = function() {
@@ -1661,10 +1662,9 @@ window.carregarDadosEmpresa = async function() {
 };
 
 window.aplicarDadosEmpresaNaTela = function() {
-    const nome = dadosEmpresaAtual?.nome_fantasia || dadosEmpresaAtual?.nome_empresa || 'Suiri';
-    const logoTitulo = document.getElementById('login-logo-titulo');
-    if (logoTitulo) logoTitulo.textContent = nome;
-    document.title = `${nome} - Operacional`;
+    const nome = dadosEmpresaAtual?.nome_fantasia || dadosEmpresaAtual?.nome_empresa || dadosEmpresaAtual?.razao_social || 'Sua empresa';
+    window.suiriMarcaEmpresa?.atualizar(nome);
+    document.title = `${nome} - Suíri Empresa`;
 };
 
 // =========================================================================
@@ -2138,6 +2138,7 @@ window.iniciarAppSeguro = async function() {
     const usuarioId = usuarioAtual.id;
     const telaLogin = document.getElementById('tela-login');
     const telaApp = document.getElementById('tela-app');
+    if (window.suiriConvites?.interceptarSessao()) return;
     try {
         if (!navigator.onLine) throw new Error('Conecte-se à internet para abrir sua sessão.');
         const {data:versaoBanco,error:erroVersao}=await cliente.rpc('suiri_versao');
@@ -2479,6 +2480,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     return;
                 }
                 
+                if (window.suiriConvites?.ativo()) {
+                    await window.suiriConvites.cadastrar({email, senha, nome});
+                    return;
+                }
+
                 // Segura os dados na memória e abre o modal de CNPJ antes de criar no banco
                 dadosPreCadastroTemporario = { email, senha, nome, setor };
                 abrirModalValidacaoCNPJ();
@@ -2500,5 +2506,6 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    window.suiriConvites?.iniciar();
     window.verificarSessao();
 });

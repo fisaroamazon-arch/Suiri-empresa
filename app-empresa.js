@@ -217,6 +217,7 @@ window.alternarTelas = function(tela, secaoGestao) {
     }
     if (tela === 'configuracoes') {
         suiriAtualizarAjustes();
+        window.suiriConfiguracoes?.mostrarSecao(secaoGestao);
         window.suiriSegmentos?.abrirAjustes();
         window.suiriNavegacao?.abrirAjustes();
     }
@@ -291,7 +292,10 @@ function suiriTelasNoMenu() {
 }
 function suiriDesenharNav() {
     const nav = suiriEl('suiri-nav'); if (!nav) return;
+    const ranking = suiriEl('suiri-menu-ranking');
     nav.innerHTML = suiriTelasNoMenu().map(([id,,icone,nome]) => `<button type="button" data-tela-suiri="${id}" ${id === suiriTelaAtual ? 'aria-current="page"' : ''}><span aria-hidden="true">${icone}</span><span>${nome}</span></button>`).join('');
+    const perfil = nav.querySelector('[data-tela-suiri="perfil"]');
+    if (perfil && ranking) perfil.after(ranking);
     const ajustes = suiriEl('suiri-menu-ajustes');
     if (suiriTelaAtual === 'configuracoes') ajustes.setAttribute('aria-current', 'page');
     else ajustes.removeAttribute('aria-current');
@@ -657,7 +661,9 @@ function suiriMontarUI() {
         <div class="suiri-menu-conteudo">
             <header><h2 id="suiri-menu-titulo">Suíri Empresa</h2><button type="button" id="suiri-menu-fechar" class="btn-secundario" aria-label="Fechar menu" autofocus>×</button></header>
             <nav id="suiri-nav" aria-label="Navegação principal"></nav>
-            <button type="button" id="suiri-menu-ajustes" data-tela-suiri="configuracoes"><span aria-hidden="true">☷</span><span>Ajustes</span></button>
+            <button type="button" id="suiri-menu-ranking" data-suiri-menu-acao="ranking" aria-haspopup="dialog" aria-controls="suiri-desempenho"><span aria-hidden="true">♜</span><span>Ranking</span></button>
+            <button type="button" id="suiri-menu-ajustes" data-suiri-menu-acao="configuracoes" aria-controls="suiri-menu-configuracoes" aria-expanded="false"><span aria-hidden="true">☷</span><span>Ajustes</span></button>
+            <div id="suiri-menu-configuracoes" aria-label="Seções de Ajustes" hidden></div>
         </div>
     </dialog><datalist id="suiri-produtos"></datalist><datalist id="sugestoes-fornecedores"></datalist>
     <div id="modal-contato-suiri" class="modal-overlay oculto" role="dialog" aria-modal="true" aria-labelledby="contato-titulo"><div class="modal-conteudo"><div class="modal-header"><h3 id="contato-titulo">Cadastro comercial</h3><button type="button" class="btn-secundario" data-fechar-suiri="modal-contato-suiri" aria-label="Fechar">×</button></div><form id="form-contato-suiri" class="suiri-form"><input type="hidden" name="id"><label>Tipo<select name="tipo"><option value="cliente">Cliente</option><option value="fornecedor">Fornecedor</option></select></label><label>Nome / razão social<input name="nome" required maxlength="180" autocomplete="organization"></label><div class="suiri-grid"><label>CPF / CNPJ (opcional)<input name="documento" maxlength="24"></label><label>Telefone<input name="telefone" type="tel" maxlength="30" autocomplete="tel"></label></div><label>E-mail<input name="email" type="email" maxlength="200" autocomplete="email"></label><label>Endereço<input name="endereco" maxlength="500"></label><label>Observações<textarea name="observacoes" maxlength="2000" rows="2"></textarea></label><button class="btn-principal" type="submit">Salvar cadastro</button></form></div></div>
@@ -742,13 +748,33 @@ function suiriMontarUI() {
     });
     const menu = suiriEl('suiri-menu-lateral');
     const abrirMenu = suiriEl('suiri-menu-abrir');
+    const ajustes = suiriEl('suiri-menu-ajustes');
+    const secoes = suiriEl('suiri-menu-configuracoes');
+    const expandirAjustes = aberto => {
+        secoes.hidden = !aberto;
+        ajustes.setAttribute('aria-expanded', String(aberto));
+    };
     let arrastoMenu;
     const mostrarMenu = () => {
         if (menu.open || !usuarioAtual || suiriEl('tela-app').classList.contains('oculto')) return;
+        window.suiriConfiguracoes?.prepararMenu();
+        expandirAjustes(suiriTelaAtual === 'configuracoes');
         menu.showModal();
         abrirMenu.setAttribute('aria-expanded', 'true');
     };
     abrirMenu.addEventListener('click', mostrarMenu);
+    ajustes.addEventListener('click', () => expandirAjustes(secoes.hidden));
+    suiriEl('suiri-menu-ranking').addEventListener('click', () => {
+        menu.close();
+        window.suiriAbrirRanking?.();
+    });
+    window.suiriAbrirMenuAjustes = () => {
+        mostrarMenu();
+        if (menu.open) {
+            expandirAjustes(true);
+            ajustes.focus();
+        }
+    };
     abrirMenu.addEventListener('pointerdown', evento => {
         arrastoMenu = evento.clientX;
         abrirMenu.setPointerCapture?.(evento.pointerId);
@@ -763,7 +789,10 @@ function suiriMontarUI() {
     menu.addEventListener('close', () => {
         if (menu.open) return;
         abrirMenu.setAttribute('aria-expanded', 'false');
-        if (!suiriEl('tela-app').classList.contains('oculto')) abrirMenu.focus({preventScroll:true});
+        if (!suiriEl('tela-app').classList.contains('oculto') && !document.querySelector('dialog[open]')
+            && (document.activeElement === document.body || menu.contains(document.activeElement))) {
+            abrirMenu.focus({preventScroll:true});
+        }
     });
     const observarSessaoDoMenu = new MutationObserver(() => {
         if (menu.open && suiriEl('tela-app').classList.contains('oculto')) menu.close();

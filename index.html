@@ -10,16 +10,16 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     
     <!-- Supabase, Biblioteca de PDF e Leitor de Código de Barras / QR Code -->
-    <script src="vendor/supabase.js?v=fe797307ab65-48720029c984"></script>
-    <script src="vendor/html2pdf.bundle.min.js?v=fe797307ab65-48720029c984"></script>
-    <script src="vendor/zxing.min.js?v=fe797307ab65-48720029c984"></script>
+    <script src="vendor/supabase.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="vendor/html2pdf.bundle.min.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="vendor/zxing.min.js?v=5dadcdba676c-d3226783c0a1"></script>
     
     <!-- Conexão com o CSS -->
-    <link rel="stylesheet" href="style.css?v=fe797307ab65-48720029c984">
-    <link rel="stylesheet" href="marca.css?v=fe797307ab65-48720029c984">
-    <link rel="stylesheet" href="visual-suiri.css?v=fe797307ab65-48720029c984">
-    <link rel="stylesheet" href="relatorios.css?v=fe797307ab65-48720029c984">
-    <link rel="stylesheet" href="android/android-web.css?v=fe797307ab65-48720029c984">
+    <link rel="stylesheet" href="style.css?v=5dadcdba676c-d3226783c0a1">
+    <link rel="stylesheet" href="marca.css?v=5dadcdba676c-d3226783c0a1">
+    <link rel="stylesheet" href="visual-suiri.css?v=5dadcdba676c-d3226783c0a1">
+    <link rel="stylesheet" href="relatorios.css?v=5dadcdba676c-d3226783c0a1">
+    <link rel="stylesheet" href="android/android-web.css?v=5dadcdba676c-d3226783c0a1">
 </head>
 <body>
     <dialog id="config-visual" aria-labelledby="config-visual-titulo"><div class="suiri-dialog-cabecalho"><h2 id="config-visual-titulo">Configurações</h2><button type="button" id="fechar-aparencia-login" aria-label="Fechar configurações">×</button></div><label class="opcao-tema" for="tema-interface"><span>Tema</span><select id="tema-interface"><option value="sistema">Automático</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>
@@ -88,6 +88,17 @@
             <div class="faixa-marca suiri-marca-login"><div class="assinatura"><span class="marca-recorte"><img src="marca-suiri.png" alt="Suiri" width="154" height="77"></span><span class="empresa">Empresa</span></div><button type="button" class="config-marca" id="abrir-aparencia-login" aria-label="Configurações de aparência"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h5m4 0h9M3 17h11m4 0h3"/><circle cx="10" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></svg></button></div>
             <h1 class="logo-estilizada" id="login-logo-titulo">Suiri</h1>
             <p class="subtitulo">Acesso da Equipe</p>
+            <section id="suiri-convite-receber" hidden aria-labelledby="suiri-convite-titulo">
+                <h2 id="suiri-convite-titulo">Convite para a equipe</h2>
+                <p id="suiri-convite-info" role="status"></p>
+                <div id="suiri-convite-conta" hidden>
+                    <p id="suiri-convite-usuario"></p>
+                    <button type="button" class="btn-principal" id="suiri-convite-aceitar">Aceitar convite</button>
+                    <button type="button" class="btn-principal" id="suiri-convite-verificar" hidden>Enviar confirmação por e-mail</button>
+                    <button type="button" class="btn-secundario" id="suiri-convite-trocar">Entrar com outra conta</button>
+                </div>
+                <button type="button" class="btn-secundario" id="suiri-convite-sair">Voltar ao acesso normal</button>
+            </section>
             <form id="form-login">
                 <div class="input-group oculto" id="grupo-nome">
                     <label for="nome-cadastro">Seu nome</label>
@@ -112,11 +123,20 @@
     <!-- TELA PRINCIPAL DO APP -->
     <div id="tela-app" class="container oculto">
         <header id="suiri-menu-fixo">
-            <div class="faixa-marca suiri-marca-app">
+            <div class="suiri-acoes-topo">
                 <button type="button" id="suiri-menu-abrir" aria-controls="suiri-menu-lateral" aria-expanded="false"><span class="suiri-menu-icone" aria-hidden="true"></span>Menu</button>
-                <div class="assinatura">
-                    <span class="marca-recorte"><img src="marca-suiri.png" alt="" width="154" height="77"></span>
-                    <div class="suiri-marca-titulos"><span>Suíri Empresa</span><strong id="suiri-tela-nome" aria-live="polite">Missão</strong></div>
+            </div>
+            <div class="faixa-marca suiri-marca-app">
+                <div id="suiri-marca-empresa">
+                    <span id="suiri-iniciais-empresa" aria-hidden="true"></span>
+                    <img id="suiri-logo-empresa" alt="" width="60" height="60" hidden>
+                    <button type="button" id="suiri-alterar-logo-empresa" aria-label="Alterar logo da empresa" hidden>
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m4 20 4-.8L20 7l-3-3L5 16l-1 4zM15 6l3 3"/></svg>
+                    </button>
+                </div>
+                <div class="suiri-marca-titulos">
+                    <strong id="suiri-nome-empresa" aria-live="polite">Sua empresa</strong>
+                    <span id="suiri-tela-nome">Missão</span>
                 </div>
                 <button type="button" id="suiri-trocar-usuario" class="suiri-trocar-usuario" aria-label="Trocar usuário">
                     <span id="suiri-foto-usuario" aria-hidden="true">?</span><small>Trocar usuário</small>
@@ -472,27 +492,7 @@
                     </div>
                 </div>
 
-                <button type="button" class="btn-secundario perfil-abrir-configuracoes" onclick="window.alternarTelas('configuracoes')">Configurações</button>
-
-                <details id="suiri-ranking" class="suiri-ranking" hidden>
-                    <summary>
-                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zm0 2H4v2a3 3 0 0 0 3 3m10-5h3v2a3 3 0 0 1-3 3m-5 3v5m-4 1h8"/></svg>
-                        <span id="suiri-ranking-titulo">Mural dos Campeões</span>
-                    </summary>
-                    <div id="suiri-progresso-xp" class="suiri-progresso-xp" hidden>
-                        <div class="suiri-progresso-xp-cabecalho">
-                            <h4 id="suiri-nivel-xp"></h4>
-                            <strong id="suiri-total-xp"></strong>
-                        </div>
-                        <p id="suiri-meta-xp"></p>
-                        <progress id="suiri-barra-xp" aria-labelledby="suiri-meta-xp"></progress>
-                        <p id="suiri-conquistas-xp" hidden></p>
-                    </div>
-                    <p id="suiri-ranking-posicao" role="status"></p>
-                    <div id="suiri-ranking-resultados"></div>
-                    <button type="button" id="suiri-ranking-atualizar" class="btn-secundario" hidden>Atualizar ranking</button>
-                </details>
-
+                <button type="button" class="btn-secundario perfil-abrir-configuracoes" onclick="window.suiriAbrirMenuAjustes()">Ajustes</button>
 
                 <div id="perfil-janela-aviso" class="janela-status-aviso aviso-verde" style="margin-bottom: 16px;">
                     <span id="perfil-texto-aviso">Mural de Avisos: Todos lidos!</span>
@@ -1585,6 +1585,15 @@
             <label style="font-size:11px; font-weight:700;">Endereço Completo</label>
             <input type="text" id="empresa-input-endereco" placeholder="Rua, Número, Bairro, Cidade - UF" style="margin-bottom: 14px;">
 
+            <fieldset class="suiri-form suiri-editor-logo">
+                <legend>Logo da empresa</legend>
+                <img id="suiri-logo-empresa-previa" alt="Logo atual da empresa" width="72" height="72" hidden>
+                <label for="suiri-logo-empresa-arquivo">Escolher imagem</label>
+                <input type="file" id="suiri-logo-empresa-arquivo" accept="image/png,image/jpeg,image/webp">
+                <button type="button" id="suiri-remover-logo-empresa" class="btn-secundario" hidden>Remover logo</button>
+                <p id="suiri-logo-empresa-status" role="status"></p>
+            </fieldset>
+
             <fieldset class="suiri-form" style="margin-bottom: 14px;">
                 <legend>Localização do ponto (opcional)</legend>
                 <p>Deixe a localização e o raio em branco para retirar o cadastro.</p>
@@ -1614,6 +1623,58 @@
             <button id="btn-pwa-instalar" class="btn-principal" style="flex: 1; margin-top: 0; padding: 10px;">Instalar</button>
         </div>
     </div>
+
+    <dialog id="suiri-desempenho" aria-labelledby="suiri-desempenho-titulo">
+        <header class="suiri-dialog-cabecalho">
+            <h2 id="suiri-desempenho-titulo">Meu desempenho</h2>
+            <button type="button" id="suiri-desempenho-fechar" aria-label="Fechar desempenho" autofocus>×</button>
+        </header>
+        <section aria-labelledby="suiri-desempenho-resumo">
+            <h3 id="suiri-desempenho-resumo">Resumo do mês</h3>
+            <div class="suiri-desempenho-mes">
+                <label for="suiri-desempenho-mes">Mês de referência</label>
+                <div>
+                    <button type="button" class="btn-secundario" id="suiri-desempenho-anterior" aria-label="Mês anterior">‹</button>
+                    <input type="month" id="suiri-desempenho-mes" required>
+                    <button type="button" class="btn-secundario" id="suiri-desempenho-proximo" aria-label="Próximo mês">›</button>
+                </div>
+            </div>
+            <p id="suiri-desempenho-status" role="status"></p>
+            <div id="suiri-desempenho-dados" hidden>
+                <dl class="suiri-desempenho-totais">
+                    <div><dt>Horas trabalhadas</dt><dd id="suiri-desempenho-jornada"></dd></div>
+                    <div><dt>Tempo em tarefas</dt><dd id="suiri-desempenho-atividade"></dd></div>
+                    <div><dt>Tarefas com participação</dt><dd id="suiri-desempenho-conclusoes"></dd></div>
+                    <div><dt>Turnos encerrados</dt><dd id="suiri-desempenho-quantidade-turnos"></dd></div>
+                </dl>
+                <p id="suiri-desempenho-nota"></p>
+                <details class="suiri-desempenho-detalhes">
+                    <summary>Tarefas realizadas</summary>
+                    <p id="suiri-desempenho-participacao"></p>
+                    <ul id="suiri-desempenho-tarefas"></ul>
+                </details>
+                <details class="suiri-desempenho-detalhes">
+                    <summary>Entradas e saídas</summary>
+                    <ul id="suiri-desempenho-turnos"></ul>
+                </details>
+            </div>
+        </section>
+        <section id="suiri-ranking" class="suiri-ranking" aria-labelledby="suiri-ranking-titulo" hidden>
+            <h3 id="suiri-ranking-titulo">Mural dos Campeões</h3>
+            <div id="suiri-progresso-xp" class="suiri-progresso-xp" hidden>
+                <div class="suiri-progresso-xp-cabecalho">
+                    <h4 id="suiri-nivel-xp"></h4>
+                    <strong id="suiri-total-xp"></strong>
+                </div>
+                <p id="suiri-meta-xp"></p>
+                <progress id="suiri-barra-xp" aria-labelledby="suiri-meta-xp"></progress>
+                <p id="suiri-conquistas-xp" hidden></p>
+            </div>
+            <p id="suiri-ranking-posicao" role="status"></p>
+            <div id="suiri-ranking-resultados"></div>
+            <button type="button" id="suiri-ranking-atualizar" class="btn-secundario" hidden>Atualizar ranking</button>
+        </section>
+    </dialog>
 
     <template id="publicacao-aviso-suiri">
         <button type="button" id="btn-toggle-form-aviso" class="btn-secundario suiri-sem-acesso" onclick="window.toggleFormAviso()" aria-controls="form-novo-aviso" aria-expanded="false">Publicar aviso</button>
@@ -1650,30 +1711,33 @@
     </div>
 
     <!-- CONEXÃO COM OS ARQUIVOS JAVASCRIPT DIVIDIDOS (ARQUITETURA SUIRI 2.0) -->
-    <script src="suiri-config.js?v=fe797307ab65-48720029c984"></script>
-    <script src="android/android-web.js?v=fe797307ab65-48720029c984"></script>
-    <script src="app-core.js?v=fe797307ab65-48720029c984"></script>
-    <script src="app-operacional.js?v=fe797307ab65-48720029c984"></script>
-    <script src="app-gestao.js?v=fe797307ab65-48720029c984"></script>
-    <script src="cardapio-original.js?v=fe797307ab65-48720029c984"></script>
-    <script src="app-empresa.js?v=fe797307ab65-48720029c984"></script>
-    <script src="app-missao-foco.js?v=fe797307ab65-48720029c984"></script>
-    <script src="app-categorias.js?v=fe797307ab65-48720029c984"></script>
-    <script src="app-avatares.js?v=fe797307ab65-48720029c984"></script>
-    <script src="app-realtime.js?v=fe797307ab65-48720029c984"></script>
-    <script src="app-interface.js?v=fe797307ab65-48720029c984"></script>
-    <script src="app-segmentos.js?v=fe797307ab65-48720029c984"></script>
-    <script src="app-navegacao.js?v=fe797307ab65-48720029c984"></script>
-    <script src="app-ranking.js?v=fe797307ab65-48720029c984"></script>
-    <script src="app-notificacoes.js?v=fe797307ab65-48720029c984"></script>
-    <script src="app-consumo.js?v=fe797307ab65-48720029c984"></script>
-    <script src="app-relatorios-exportacao.js?v=fe797307ab65-48720029c984"></script>
-    <script src="app-relatorios-dados.js?v=fe797307ab65-48720029c984"></script>
-    <script src="app-relatorios.js?v=fe797307ab65-48720029c984"></script>
-    <script src="visual-suiri.js?v=fe797307ab65-48720029c984"></script>
+    <script src="suiri-config.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="android/android-web.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="app-core.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="app-operacional.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="app-gestao.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="cardapio-original.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="app-empresa.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="app-missao-foco.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="app-categorias.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="app-avatares.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="app-marca-empresa.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="app-realtime.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="app-interface.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="app-segmentos.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="app-navegacao.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="app-ranking.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="app-notificacoes.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="app-consumo.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="app-relatorios-exportacao.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="app-relatorios-dados.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="app-relatorios.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="visual-suiri.js?v=5dadcdba676c-d3226783c0a1"></script>
 
-    <script src="app-recompensas.js?v=fe797307ab65-48720029c984"></script>
-    <script src="app-configuracoes.js?v=fe797307ab65-48720029c984"></script>
+    <script src="app-recompensas.js?v=5dadcdba676c-d3226783c0a1"></script>
+    <script src="app-configuracoes.js?v=5dadcdba676c-d3226783c0a1"></script>
+
+    <script src="app-convites.js?v=5dadcdba676c-d3226783c0a1"></script>
 
     <!-- REGISTRO DO SERVICE WORKER (PWA) PROTEGIDO CONTRA ERRO FILE:// -->
     <script>

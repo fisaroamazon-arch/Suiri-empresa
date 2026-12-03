@@ -609,8 +609,6 @@ html[data-tema="escuro"] .tag-setor {background:var(--accent-soft)!important;col
 .suiri-mural[open] > :last-child { padding-bottom: 12px; }
 .suiri-mural summary:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .suiri-ranking { margin: 10px 0 18px; border-block: 1px solid var(--line); }
-.suiri-ranking summary { cursor: pointer; padding: 12px 0; min-height: 44px; font-weight: 650; }
-.suiri-ranking summary svg { vertical-align: middle; margin-inline-end: 6px; color: var(--cor-primaria); }
 .suiri-ranking p { color: var(--texto-suave); margin: 0 0 10px; }
 .suiri-ranking h4 { margin: 12px 0 5px; }
 .suiri-recompensa { padding-block: 12px; border-block-start: 1px solid var(--line); }
@@ -988,35 +986,92 @@ html[data-visual="leve"] :is(.btn-principal, .btn-admin-roxo, .btn-socio-verde):
     top: 0;
     padding-bottom: 4px;
 }
-html:has(#tela-app:not(.oculto)) { scroll-padding-top: 86px; scroll-padding-bottom: 24px; }
-html:has(#suiri-missao-rapida:not([hidden])) { scroll-padding-top: 134px; }
+html:has(#tela-app:not(.oculto)) { scroll-padding-top: 136px; scroll-padding-bottom: 24px; }
+html:has(#suiri-missao-rapida:not([hidden])) { scroll-padding-top: 182px; }
+.suiri-acoes-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    margin-bottom: 4px;
+    padding-inline: 4px;
+    border-radius: 12px;
+    background: var(--vidro-bg);
+}
+.suiri-acoes-topo .suiri-alertas-sino {
+    margin-inline: auto 0;
+    color: var(--accent-text);
+}
 #suiri-menu-fixo .suiri-marca-app {
-    min-height: 64px;
+    display: grid;
+    grid-template-columns: clamp(52px, 15%, 84px) minmax(0, 1fr) clamp(52px, 15%, 84px);
+    min-height: 80px;
     margin: 0;
-    padding: 6px 9px;
-    gap: 7px;
+    padding: 8px 9px;
+    gap: 6px;
     background: var(--suiri-topo-degrade, #203957);
     border-radius: 16px;
 }
-#suiri-menu-fixo .assinatura { min-width: 0; flex: 1; gap: 6px; }
-#suiri-menu-fixo .marca-recorte { flex: none; }
-#suiri-menu-fixo .suiri-trocar-usuario { color: #fff; }
-#suiri-menu-fixo .suiri-trocar-usuario:focus-visible { outline-color: #fff; }
-.suiri-marca-titulos { min-width: 0; display: grid; gap: 1px; }
-.suiri-marca-titulos span, .suiri-marca-titulos strong { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-.suiri-marca-titulos span { font-size: 12px; }
-.suiri-marca-titulos strong { font-size: 16px; }
+#suiri-menu-fixo .suiri-marca-app::before { right: 0; }
+#suiri-marca-empresa {
+    position: relative;
+    display: grid;
+    place-items: center;
+    justify-self: center;
+    width: clamp(44px, 12vw, 60px);
+    aspect-ratio: 1;
+    border: 1px solid #ffffff64;
+    border-radius: 14px;
+    background: #ffffff21;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 750;
+}
+#suiri-marca-empresa img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: inherit;
+    background: #ffffffec;
+}
+#suiri-alterar-logo-empresa:not([hidden]) {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    align-items: end;
+    justify-items: end;
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: none;
+    color: #fff;
+}
+#suiri-alterar-logo-empresa svg {
+    width: 18px;
+    height: 18px;
+    padding: 3px;
+    border-radius: 50%;
+    background: #203957;
+    box-sizing: border-box;
+}
+#suiri-alterar-logo-empresa:focus-visible, #suiri-menu-fixo .suiri-trocar-usuario:focus-visible { outline-color: #fff; }
+#suiri-menu-fixo .suiri-trocar-usuario { color: #fff; justify-self: center; }
+.suiri-marca-titulos { min-width: 0; display: grid; gap: 2px; text-align: center; }
+.suiri-marca-titulos strong { font-size: clamp(16px, 4.4vw, 23px); line-height: 1.2; overflow-wrap: anywhere; }
+.suiri-marca-titulos span { font-size: 11px; }
 #suiri-menu-abrir {
     display: inline-flex; flex: none; align-items: center; gap: 6px;
-    min-height: 44px; padding: 6px 9px; border: 1px solid #ffffff65; border-radius: 10px;
-    background: linear-gradient(140deg, #070f3020, #070f3050); color: #fff;
+    min-height: 44px; padding: 6px 9px; border: 0; border-radius: 10px;
+    background: transparent; color: var(--accent-text); font-size: 12px;
     touch-action: pan-y;
 }
 .suiri-menu-icone { width: 14px; height: 10px; border-block: 1.5px solid currentColor; position: relative; }
 .suiri-menu-icone::before { content: ''; position: absolute; inset: 50% 0 auto; border-top: 1.5px solid currentColor; }
-#suiri-menu-abrir:focus-visible { outline-color: #fff; }
+.suiri-editor-logo { margin-bottom: 14px; }
+.suiri-editor-logo img { object-fit: contain; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.suiri-editor-logo input { max-width: 100%; }
+.suiri-editor-logo p:empty { display: none; }
 @media (max-width: 560px) {
-    #suiri-menu-fixo .marca-recorte { display: none; }
     #suiri-menu-fixo #suiri-foto-usuario { width: 35px; height: 35px; }
     #suiri-menu-fixo .suiri-trocar-usuario small { font-size: 10px; }
     #suiri-config-aparencia .suiri-visual-ajustes .suiri-ajuste { flex-wrap: wrap; gap: 8px; }
@@ -1030,17 +1085,40 @@ html:has(#suiri-missao-rapida:not([hidden])) { scroll-padding-top: 134px; }
 .suiri-menu-conteudo header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 2px 12px; }
 .suiri-menu-conteudo header button { min-height: 44px; min-width: 44px; font-size: 19px; }
 #suiri-menu-lateral #suiri-nav { display: grid; gap: 4px; }
-#suiri-menu-lateral [data-tela-suiri] {
+#suiri-menu-lateral :is([data-tela-suiri], [data-suiri-menu-acao], [data-secao-config]) {
     display: flex; flex-direction: row; justify-content: start; align-items: center; gap: 11px;
     min-height: 46px; width: 100%; padding: 8px 12px; border: 0; border-radius: 10px;
     text-align: start; background: transparent; color: var(--cor-texto); font: inherit; font-size: 14px; font-weight: 600;
 }
-#suiri-menu-lateral [data-tela-suiri][aria-current="page"] {
+#suiri-menu-lateral :is([data-tela-suiri], [data-suiri-menu-acao], [data-secao-config])[aria-current="page"] {
     background: var(--nav-selecao); color: var(--accent-text); font-weight: 700;
     box-shadow: inset 3px 0 var(--cor-primaria);
 }
 #suiri-menu-lateral .suiri-nav-icon { flex: none; display: inline-grid; place-items: center; }
 #suiri-menu-lateral svg { width: 20px; height: 20px; }
+#suiri-menu-lateral button[hidden], #suiri-menu-configuracoes[hidden], #suiri-menu-configuracoes details[hidden] {
+    display: none;
+}
+#suiri-menu-configuracoes {
+    margin: 1px 0 5px 14px;
+    padding-inline-start: 9px;
+    border-inline-start: 1px solid var(--line);
+}
+#suiri-menu-configuracoes summary {
+    padding: 10px 8px;
+    min-height: 44px;
+    cursor: pointer;
+    font-weight: 650;
+}
+#suiri-menu-configuracoes details [data-secao-config] { padding-inline-start: 16px; }
+#suiri-menu-ajustes::after {
+    content: ''; width: 7px; height: 7px; margin-inline-start: auto;
+    border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+    transform: rotate(45deg);
+}
+#suiri-menu-ajustes[aria-expanded="true"]::after { transform: rotate(225deg); }
+#conteudo-configuracoes :is(.suiri-config-grupo > summary, .suiri-config-grupo[hidden]) { display: none; }
+#conteudo-configuracoes .suiri-config-grupo { border: 0; }
 #suiri-menu-ajustes { margin-top: 10px; }
 @media (prefers-reduced-motion: no-preference) {
     html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) #suiri-menu-lateral[open] {
@@ -1291,3 +1369,54 @@ html[data-suiri-deslize]::view-transition-new(root) { animation: suiri-tela-entr
     .suiri-missao-foco-acoes { grid-row: 1; grid-column: 3; }
     .suiri-missao-foco-resumo { grid-row: 1; grid-column: 2; }
 }
+
+#suiri-convite-receber:not([hidden]), .suiri-convite-link:not([hidden]) {
+    display: grid;
+    gap: 10px;
+    margin-block: 0 14px;
+}
+#suiri-convite-receber p { color: var(--texto-suave); line-height: 1.45; }
+#suiri-convite-receber .btn-principal { margin-block: 0 8px; }
+.suiri-convite-link:not([hidden]) { margin-top: 12px; }
+.suiri-convite-link label { display: grid; gap: 5px; }
+.suiri-convites-admin ul { list-style: none; padding: 0; }
+.suiri-convites-admin li {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 8px; padding-block: 8px; border-top: 1px solid var(--line); overflow-wrap: anywhere;
+}
+
+#suiri-desempenho {
+    width: min(calc(100% - 24px), 620px);
+    max-height: min(88dvh, 760px);
+    margin: auto;
+    padding: clamp(14px, 4vw, 24px);
+    border: var(--vidro-borda);
+    border-radius: 20px;
+    background: var(--vidro-bg);
+    color: var(--cor-texto);
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+#suiri-desempenho .suiri-dialog-cabecalho { align-items: flex-start; }
+#suiri-desempenho .suiri-dialog-cabecalho button { min-width: 44px; min-height: 44px; }
+.suiri-desempenho-mes { display: grid; gap: 5px; margin: 10px 0; }
+.suiri-desempenho-mes > div { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 6px; }
+.suiri-desempenho-mes :is(button, input) { height: 44px; min-width: 0; margin: 0; }
+.suiri-desempenho-mes button { padding: 0; font-size: 20px; }
+.suiri-desempenho-totais {
+    margin: 8px 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 14px;
+}
+.suiri-desempenho-totais > div { padding: 10px 0; border-block-end: 1px solid var(--line); }
+.suiri-desempenho-totais dt { color: var(--texto-suave); font-size: .85rem; }
+.suiri-desempenho-totais dd { margin: 2px 0 0; color: var(--accent-text); font-weight: 750; font-size: 1.1rem; }
+#suiri-desempenho-nota, #suiri-desempenho-participacao { color: var(--texto-suave); font-size: .83rem; }
+.suiri-desempenho-detalhes { border-block-end: 1px solid var(--line); }
+.suiri-desempenho-detalhes summary { min-height: 44px; padding: 10px 0; font-weight: 650; cursor: pointer; }
+.suiri-desempenho-detalhes ul { margin: 0 0 10px; padding: 0; list-style: none; }
+.suiri-desempenho-detalhes li { display: grid; gap: 3px; padding: 8px 0; overflow-wrap: anywhere; }
+.suiri-desempenho-detalhes li + li { border-block-start: 1px solid var(--line); }
+.suiri-desempenho-detalhes li span { color: var(--texto-suave); font-size: .82rem; }
+#suiri-desempenho .suiri-ranking { padding-top: 12px; }
