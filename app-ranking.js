@@ -28,7 +28,7 @@
     const metaXp = document.getElementById('suiri-meta-xp');
     const barraXp = document.getElementById('suiri-barra-xp');
     const conquistasXp = document.getElementById('suiri-conquistas-xp');
-    const niveisXp = [0, 25, 75, 150];
+    const marcosXp = [2, 3, 4, 5, 10, 25, 50, 100, 150, 200];
     const ajustes = document.getElementById('suiri-ranking-ajustes');
     const controle = document.getElementById('suiri-ranking-habilitado');
     const estado = document.getElementById('suiri-ranking-config-status');
@@ -162,27 +162,28 @@
 
     window.addEventListener('online', window.suiriAtualizarRanking);
 
-    function mostrarProgresso(xp) {
-        if (!Number.isFinite(xp) || xp < 0) return;
+    function limiteXp(nivel) {
+        return 25 * (nivel - 1) * nivel / 2;
+    }
 
-        const alcancados = niveisXp.filter(limite => xp >= limite);
-        const nivel = alcancados.length;
-        const proximo = niveisXp[nivel];
-        const conquistas = alcancados.slice(1).map(limite => `${limite} XP`);
-        if (xp > 0) conquistas.unshift('Primeiro XP');
+    function mostrarProgresso(xpDeCarreira) {
+        if (!Number.isFinite(xpDeCarreira) || xpDeCarreira < 0) return;
+
+        const nivel = Math.floor((1 + Math.sqrt(1 + 8 * xpDeCarreira / 25)) / 2);
+        const inicio = limiteXp(nivel);
+        const proximo = limiteXp(nivel + 1);
+        const faltam = Math.round((proximo - xpDeCarreira) * 100) / 100;
+        const conquistas = marcosXp.filter(marco => marco <= nivel).slice(-3)
+            .map(marco => marco <= 4 ? `${limiteXp(marco)} XP` : `Nível ${marco}`);
+        if (xpDeCarreira > 0 && nivel <= 4) conquistas.unshift('Primeiro XP');
 
         nivelXp.textContent = `Nível ${nivel}`;
-        totalXp.textContent = `${formatarPontos.format(xp)} XP no total`;
-        barraXp.hidden = proximo === undefined;
-        if (proximo !== undefined) {
-            metaXp.textContent = `Nível ${nivel + 1} com mais ${formatarPontos.format(proximo - xp)} XP.`;
-            barraXp.max = proximo - niveisXp[nivel - 1];
-            barraXp.value = xp - niveisXp[nivel - 1];
-        } else {
-            metaXp.textContent = 'Você chegou ao nível máximo.';
-        }
+        totalXp.textContent = `${formatarPontos.format(xpDeCarreira)} XP de carreira`;
+        metaXp.textContent = `Nível ${nivel + 1} com mais ${formatarPontos.format(faltam)} XP.`;
+        barraXp.max = proximo - inicio;
+        barraXp.value = xpDeCarreira - inicio;
         conquistasXp.hidden = conquistas.length === 0;
-        conquistasXp.textContent = conquistas.length ? `Conquistas: ${conquistas.join(' · ')}` : '';
+        conquistasXp.textContent = conquistas.length ? `Marcos: ${conquistas.join(' · ')}` : '';
         progresso.hidden = false;
     }
 

@@ -1646,61 +1646,76 @@ window.aplicarDadosEmpresaNaTela = function() {
 // =========================================================================
 let consultaFinanceiroPerfil = 0;
 let sessaoFinanceiroPerfil;
+const campoMesFinanceiroPerfil = document.getElementById('perfil-financeiro-mes');
+campoMesFinanceiroPerfil?.addEventListener('change', () => void window.renderizarPainelPerfilCompleto());
+
+window.suiriLimparFinanceiroPerfil = function() {
+    for (const id of ['perfil-financeiro-periodo','perfil-financeiro-resultado','corpo-sanfona-financeiro']) {
+        document.getElementById(id).hidden = true;
+    }
+    document.getElementById('perfil-financeiro-resultado').replaceChildren();
+    document.getElementById('lista-perfil-financeiro').replaceChildren();
+};
+
 window.renderizarPainelPerfilCompleto = async function() {
-    const tela = document.getElementById('conteudo-perfil');
+    const el = id => document.getElementById(id);
+    const tela = el('conteudo-perfil');
     const usuario = usuarioAtual?.id;
     const empresa = empresaAtualId;
-    if (tela?.classList.contains('oculto') || !usuario || !empresa || !perfilAtual) return;
+    if (!campoMesFinanceiroPerfil || tela?.classList.contains('oculto') || !usuario || !empresa || !perfilAtual) return;
 
-    const el = id => document.getElementById(id);
+    const dados = window.suiriRelatoriosDados;
+    const visual = window.suiriRelatoriosVisual;
+    if (!dados || !visual) return;
     const consulta = ++consultaFinanceiroPerfil;
-    const proprio = (tabela, campos) => cliente.from(tabela).select(campos).eq('perfil_id', usuario);
-    const freelance = perfilAtual.tipo_contrato === 'freelance';
+    const escopo = JSON.stringify([usuario,empresa]);
+    const hoje = window.dataLocal();
+    const mesAtual = hoje.slice(0, 7);
+    campoMesFinanceiroPerfil.max = mesAtual;
+    if (escopo !== sessaoFinanceiroPerfil || !campoMesFinanceiroPerfil.value || campoMesFinanceiroPerfil.value > mesAtual) {
+        campoMesFinanceiroPerfil.value = mesAtual;
+    }
+    sessaoFinanceiroPerfil = escopo;
+
+    const periodo = el('perfil-financeiro-periodo');
     const status = el('perfil-financeiro-status');
-    const valores = ['vales', 'compras', 'descontos', 'remuneracao', 'liquido'];
-    const moeda = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'});
-    const sessao = usuario + ':' + empresa;
-    if (sessao !== sessaoFinanceiroPerfil) {
-        sessaoFinanceiroPerfil = sessao;
-        valores.forEach(chave => { el('perfil-resumo-' + chave).textContent = '—'; });
-        el('perfil-tag-contrato').textContent = '';
-        el('lista-perfil-financeiro').replaceChildren();
+    const resultado = el('perfil-financeiro-resultado');
+    const detalhe = el('corpo-sanfona-financeiro');
+    const extrato = el('lista-perfil-financeiro');
+    const mes = campoMesFinanceiroPerfil.value;
+    if (resultado.dataset.periodo !== mes || resultado.dataset.escopo !== escopo) {
+        window.suiriLimparFinanceiroPerfil();
         status.textContent = 'Carregando seus dados financeiros…';
     }
+    resultado.dataset.periodo = mes;
+    resultado.dataset.escopo = escopo;
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes) || !campoMesFinanceiroPerfil.validity.valid) {
+        window.suiriLimparFinanceiroPerfil();
+        status.textContent = 'Selecione um mês válido.';
+        return;
+    }
+
+    const inicio = mes + '-01';
+    const fim = mes === mesAtual ? hoje : dados.isoDia(dados.dia(dados.isoMes(dados.mes(inicio) + 1)) - 1);
+    const f = {tipo:'financeiro', inicio, fim, pessoa:usuario, setor:'todos', categoria:'todos'};
     const aindaAtual = () => consulta === consultaFinanceiroPerfil
         && usuario === usuarioAtual?.id && empresa === empresaAtualId && !tela.classList.contains('oculto');
 
     try {
-        const [vales, compras, pontos] = await Promise.all([
-            window.todosRegistrosSuiri(proprio('vales', '*')
-                .order('data_vale', {ascending:false}).order('id')),
-            window.todosRegistrosSuiri(proprio('itens_comprados', 'id,descricao_item,valor_final,data_compra')
-                .order('data_compra', {ascending:false}).order('id')),
-            freelance ? window.todosRegistrosSuiri(proprio('livro_ponto', 'id,horario_saida,status_turno')
-                .gte('data_registro', window.dataLocal().slice(0, 7) + '-01')
-                .or('status_turno.eq.presente,status_turno.eq.diaria_aprovada').order('id')) : {data:[]}
-        ]);
+        const registros = await dados.consultar(f, null);
         if (!aindaAtual()) return;
-        if (vales.error || compras.error || pontos.error) throw vales.error || compras.error || pontos.error;
-        const totalVales = vales.data.filter(v => !v.pago).reduce((acc,v) => acc + (Number(v.valor) || 0), 0);
-        const totalCompras = compras.data.reduce((acc,c) => acc + (Number(c.valor_final) || 0), 0);
-        const descontos = totalVales + totalCompras;
-        const dias = pontos.data.filter(p => p.horario_saida || p.status_turno === 'diaria_aprovada').length;
-        const ganhos = freelance ? dias * (Number(perfilAtual.valor_diaria) || 0) : Number(perfilAtual.salario_base) || 0;
-        el('perfil-tag-contrato').textContent = freelance ? 'Freelancer' : 'Fixo';
-        el('perfil-label-remuneracao').textContent = freelance ? 'Diárias acumuladas no mês' : 'Salário base';
-        const resumo = [totalVales, totalCompras, descontos, ganhos, Math.max(0, ganhos - descontos)];
-        valores.forEach((chave, i) => {
-            el('perfil-resumo-' + chave).textContent = moeda.format(resumo[i])
-                + (chave === 'remuneracao' && freelance ? ` (${dias} d)` : '');
-        });
+        const relatorio = dados.financeiro(f, registros, true, perfilAtual);
+        periodo.textContent = dados.data(inicio) + ' a ' + dados.data(fim);
+        resultado.innerHTML = visual.indicadores(relatorio.metricas)
+            + '<p class="relatorios-nota">' + esc(relatorio.nota) + '</p>'
+            + '<div class="relatorios-graficos">' + relatorio.graficos.map(visual.grafico).join('') + '</div>';
+        renderizarExtratoPerfil(extrato, relatorio.valesPeriodo, relatorio.consumoPeriodo);
+        periodo.hidden = resultado.hidden = detalhe.hidden = false;
         status.textContent = '';
-        renderizarExtratoPerfil(el('lista-perfil-financeiro'), vales.data, compras.data);
     } catch {
         if (!aindaAtual()) return;
-        valores.forEach(chave => { el('perfil-resumo-' + chave).textContent = '—'; });
+        window.suiriLimparFinanceiroPerfil();
         status.textContent = 'Não foi possível carregar os dados financeiros. Confira a conexão e atualize o app.';
-        el('lista-perfil-financeiro').replaceChildren();
     }
 };
 
@@ -1725,7 +1740,8 @@ function renderizarExtratoPerfil(contFin, vales, compras) {
             descricao: c.descricao_item || 'Consumo Próprio',
             valor: Number(c.valor_final) || 0,
             data: c.data_compra || '',
-            pago: false
+            precoOriginal: c.valor_unitario,
+            desconto: c.porcentagem_desconto
         });
     });
 
@@ -1736,6 +1752,7 @@ function renderizarExtratoPerfil(contFin, vales, compras) {
         return;
     }
 
+    const dados = window.suiriRelatoriosDados;
     let html = '';
     listaUnificada.forEach(item => {
         const ehVale = item.tipo === 'vale';
@@ -1743,14 +1760,18 @@ function renderizarExtratoPerfil(contFin, vales, compras) {
             ? `<span style="color:var(--cor-erro); font-weight:700;">[VALE]</span>` 
             : `<span style="color:var(--cor-primaria); font-weight:700;">[CONSUMO]</span>`;
 
-        const dataFormatada = item.data ? item.data.split('-').reverse().join('/') : '-';
+        const dataFormatada = dados.data(item.data);
+        const detalhe = ehVale
+            ? (item.pago ? '<span class="suiri-vale-quitado">Quitado</span>' : 'Em aberto')
+            : item.precoOriginal == null ? '' : esc(`Sem desconto: ${dados.formato(Number(item.precoOriginal),'brl')}`)
+                + (item.desconto == null ? '' : ' · ' + esc(dados.formato(Number(item.desconto),'percentual')) + ' de desconto');
         const corValor = ehVale ? 'var(--cor-erro)' : 'var(--cor-primaria)';
 
         html += `
             <div class="perfil-item-financeiro-linha">
                 <div style="flex:1;">
                     <div>${tag} <strong>${esc(item.descricao)}</strong></div>
-                    <div style="font-size:10px; color:var(--texto-suave);">Data: ${dataFormatada} ${ehVale ? (item.pago ? '• <span style="color:var(--cor-sucesso); font-weight:700;">Quitado</span>' : '• Em aberto') : ''}</div>
+                    <div style="font-size:10px; color:var(--texto-suave);">${esc(dataFormatada)}${detalhe ? ' · ' + detalhe : ''}</div>
                 </div>
                 <div style="text-align:right;">
                     <strong style="color:${corValor}; font-size:12px; display:block; margin-bottom:2px;">R$ ${item.valor.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2})}</strong>
@@ -2275,6 +2296,7 @@ window.recarregarSessaoSuiri = function() {
         window.pararInterfaceSuiri?.();
         window.suiriMissaoFoco?.limpar();
         window.suiriLimparRelatorios?.();
+        window.suiriLimparFinanceiroPerfil?.();
         window.fecharLeitorCameraGestao?.();
     } finally {
         window.location.reload();
@@ -2341,6 +2363,7 @@ if (cliente && cliente.auth) {
             usuarioAtual = null; perfilAtual = null; empresaAtualId = null;
             window.suiriMissaoFoco?.limpar();
             window.suiriLimparRelatorios?.();
+            window.suiriLimparFinanceiroPerfil?.();
             window.fecharLeitorCameraGestao?.();
             window.inicializarCardapioConsumo?.();
             window.atualizarConsumoSuiri?.();

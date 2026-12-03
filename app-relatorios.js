@@ -88,6 +88,13 @@
         return (diferenca > 0 ? '+' : '−') + valor + ' vs. anterior';
     }
 
+    function desenharIndicadores(metricas) {
+        return `<dl class="relatorios-indicadores">${metricas.map(m=>`<div>
+                    <dt>${esc(m.rotulo)}</dt><dd>${esc(dados.formato(m.valor,m.tipo))}</dd>
+                    ${m.anterior != null ? '<dd class="relatorios-comparacao">' + esc(comparacao(m)) + '</dd>' : ''}
+                </div>`).join('')}</dl>`;
+    }
+
     function desenharGrafico(g) {
         const maximo = g.grupos.reduce((limite,grupo) => grupo.valores.reduce((maior,v)=>Math.max(maior,Math.abs(v)),limite),0);
         const legenda = g.series.length > 1
@@ -133,10 +140,7 @@
         corpo.innerHTML = relatorio.secoes.map((s,i)=>`
             <section class="relatorios-secao">
                 <h4>${esc(s.titulo)}</h4>
-                <dl class="relatorios-indicadores">${s.metricas.map(m=>`<div>
-                    <dt>${esc(m.rotulo)}</dt><dd>${esc(dados.formato(m.valor,m.tipo))}</dd>
-                    ${m.anterior != null ? '<dd class="relatorios-comparacao">' + esc(comparacao(m)) + '</dd>' : ''}
-                </div>`).join('')}</dl>
+                ${desenharIndicadores(s.metricas)}
                 ${s.nota ? '<p class="relatorios-nota">' + esc(s.nota) + '</p>' : ''}
                 <div class="relatorios-graficos">${s.graficos.map(desenharGrafico).join('')}</div>
                 <div class="relatorios-detalhes">${s.tabelas.map((t,j)=>desenharTabela(t,i,j,acoesCaixa(s))).join('')}</div>
@@ -353,6 +357,7 @@
             painel.querySelector('.relatorios-tabela-scroll').focus();
         }
     });
+    window.suiriRelatoriosVisual = {indicadores:desenharIndicadores, grafico:desenharGrafico};
     window.suiriPrepararRelatorios = preparar;
     window.suiriLimparRelatorios = limpar;
 })();

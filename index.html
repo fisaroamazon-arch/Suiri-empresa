@@ -10,16 +10,16 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     
     <!-- Supabase, Biblioteca de PDF e Leitor de Código de Barras / QR Code -->
-    <script src="vendor/supabase.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="vendor/html2pdf.bundle.min.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="vendor/zxing.min.js?v=e6ce56cf03ec-05437c3e949f"></script>
+    <script src="vendor/supabase.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="vendor/html2pdf.bundle.min.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="vendor/zxing.min.js?v=643b406ac4b8-17bc3e3e4569"></script>
     
     <!-- Conexão com o CSS -->
-    <link rel="stylesheet" href="style.css?v=e6ce56cf03ec-05437c3e949f">
-    <link rel="stylesheet" href="marca.css?v=e6ce56cf03ec-05437c3e949f">
-    <link rel="stylesheet" href="visual-suiri.css?v=e6ce56cf03ec-05437c3e949f">
-    <link rel="stylesheet" href="relatorios.css?v=e6ce56cf03ec-05437c3e949f">
-    <link rel="stylesheet" href="android/android-web.css?v=e6ce56cf03ec-05437c3e949f">
+    <link rel="stylesheet" href="style.css?v=643b406ac4b8-17bc3e3e4569">
+    <link rel="stylesheet" href="marca.css?v=643b406ac4b8-17bc3e3e4569">
+    <link rel="stylesheet" href="visual-suiri.css?v=643b406ac4b8-17bc3e3e4569">
+    <link rel="stylesheet" href="relatorios.css?v=643b406ac4b8-17bc3e3e4569">
+    <link rel="stylesheet" href="android/android-web.css?v=643b406ac4b8-17bc3e3e4569">
 </head>
 <body>
     <dialog id="config-visual" aria-labelledby="config-visual-titulo"><div class="suiri-dialog-cabecalho"><h2 id="config-visual-titulo">Configurações</h2><button type="button" id="fechar-aparencia-login" aria-label="Fechar configurações">×</button></div><label class="opcao-tema" for="tema-interface"><span>Tema</span><select id="tema-interface"><option value="sistema">Automático</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>
@@ -490,7 +490,7 @@
                     </div>
                 </div>
 
-                <details class="suiri-detalhes suiri-editar-perfil" open>
+                <details class="suiri-detalhes suiri-editar-perfil">
                     <summary>Editar perfil</summary>
                     <div class="suiri-campos-perfil">
                         <div class="suiri-form">
@@ -508,43 +508,20 @@
                     </div>
                 </details>
 
-                <p id="perfil-financeiro-status" role="status"></p>
-                <!-- BALANÇO FINANCEIRO DO COLABORADOR -->
-                <div style="background: var(--input-bg); padding: 12px; border-radius: 10px; border: var(--vidro-borda); margin-bottom: 14px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                        <span style="font-size: 12px; font-weight: 700; color: var(--cor-texto);">💵 Resumo financeiro</span>
-                        <span id="perfil-tag-contrato" class="tag-setor" style="font-size: 10px;">Fixo</span>
+                <section class="suiri-financas-perfil" aria-labelledby="perfil-financeiro-titulo">
+                    <div class="suiri-financas-cabecalho">
+                        <h4 id="perfil-financeiro-titulo">Vales, consumo e acerto</h4>
+                        <label for="perfil-financeiro-mes">Mês do relatório</label>
+                        <input type="month" id="perfil-financeiro-mes" required>
                     </div>
-                    
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
-                        <div style="background: var(--vidro-bg); padding: 8px; border-radius: 8px; text-align: center; border: var(--vidro-borda);">
-                            <span id="perfil-label-remuneracao" style="font-size: 10px; color: var(--texto-suave); display: block;">Salário Base</span>
-                            <strong id="perfil-resumo-remuneracao" style="font-size: 13px; color: var(--cor-texto);">R$ 0,00</strong>
-                        </div>
-                        <div style="background: var(--vidro-bg); padding: 8px; border-radius: 8px; text-align: center; border: var(--vidro-borda);">
-                            <span style="font-size: 10px; color: var(--texto-suave); display: block;">Total Descontos</span>
-                            <strong id="perfil-resumo-descontos" style="font-size: 13px; color: var(--cor-erro);">R$ 0,00</strong>
-                        </div>
-                    </div>
-
-                    <div style="background: rgba(15, 76, 92, 0.08); padding: 10px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--cor-primaria);">
-                        <div>
-                            <span style="font-size: 11px; font-weight: 700; color: var(--cor-primaria); display: block;">Líquido a Receber</span>
-                            <span style="font-size: 10px; color: var(--texto-suave);">(Salário/Diárias − Descontos)</span>
-                        </div>
-                        <strong id="perfil-resumo-liquido" style="font-size: 16px; color: var(--cor-sucesso);">R$ 0,00</strong>
-                    </div>
-
-                    <div class="flex-linha-mobile" style="margin-top: 8px; font-size: 10px; color: var(--texto-suave); justify-content: space-between;">
-                        <span>Vales: <strong id="perfil-resumo-vales" style="color:var(--cor-erro);">R$ 0,00</strong></span>
-                        <span>Consumo (-30%): <strong id="perfil-resumo-compras" style="color:var(--cor-primaria);">R$ 0,00</strong></span>
-                    </div>
-                </div>
-
-                <details class="suiri-detalhes" id="corpo-sanfona-financeiro">
-                    <summary id="titulo-sanfona-financeiro">Vales e consumos</summary>
-                    <div id="lista-perfil-financeiro" role="region" aria-label="Extrato de vales e consumos"></div>
-                </details>
+                    <p id="perfil-financeiro-status" role="status"></p>
+                    <p id="perfil-financeiro-periodo" class="relatorios-nota" hidden></p>
+                    <div id="perfil-financeiro-resultado" hidden></div>
+                    <details class="suiri-detalhes" id="corpo-sanfona-financeiro" hidden>
+                        <summary id="titulo-sanfona-financeiro">Extrato do período</summary>
+                        <div id="lista-perfil-financeiro" role="region" aria-label="Extrato de vales e consumos"></div>
+                    </details>
+                </section>
             </section>
         </main>
 
@@ -1671,33 +1648,33 @@
     </div>
 
     <!-- CONEXÃO COM OS ARQUIVOS JAVASCRIPT DIVIDIDOS (ARQUITETURA SUIRI 2.0) -->
-    <script src="suiri-config.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="android/android-web.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="app-core.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="app-operacional.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="app-gestao.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="cardapio-original.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="app-empresa.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="app-missao-foco.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="app-categorias.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="app-avatares.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="app-marca-empresa.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="app-realtime.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="app-interface.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="app-segmentos.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="app-navegacao.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="app-ranking.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="app-notificacoes.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="app-consumo.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="app-relatorios-exportacao.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="app-relatorios-dados.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="app-relatorios.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="visual-suiri.js?v=e6ce56cf03ec-05437c3e949f"></script>
+    <script src="suiri-config.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="android/android-web.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="app-core.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="app-operacional.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="app-gestao.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="cardapio-original.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="app-empresa.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="app-missao-foco.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="app-categorias.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="app-avatares.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="app-marca-empresa.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="app-realtime.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="app-interface.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="app-segmentos.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="app-navegacao.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="app-ranking.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="app-notificacoes.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="app-consumo.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="app-relatorios-exportacao.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="app-relatorios-dados.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="app-relatorios.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="visual-suiri.js?v=643b406ac4b8-17bc3e3e4569"></script>
 
-    <script src="app-recompensas.js?v=e6ce56cf03ec-05437c3e949f"></script>
-    <script src="app-configuracoes.js?v=e6ce56cf03ec-05437c3e949f"></script>
+    <script src="app-recompensas.js?v=643b406ac4b8-17bc3e3e4569"></script>
+    <script src="app-configuracoes.js?v=643b406ac4b8-17bc3e3e4569"></script>
 
-    <script src="app-convites.js?v=e6ce56cf03ec-05437c3e949f"></script>
+    <script src="app-convites.js?v=643b406ac4b8-17bc3e3e4569"></script>
 
     <!-- REGISTRO DO SERVICE WORKER (PWA) PROTEGIDO CONTRA ERRO FILE:// -->
     <script>

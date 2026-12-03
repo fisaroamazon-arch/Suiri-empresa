@@ -312,7 +312,7 @@
         };
     }
 
-    function financeiro(f, {vales,consumos,ponto,pessoasSetor}, historico) {
+    function financeiro(f, {vales,consumos,ponto,pessoasSetor}, historico, perfilPessoal) {
         const valesPeriodo = vales.filter(v=>noPeriodo(v.data_vale,f));
         const consumoPeriodo = consumos.filter(c=>noPeriodo(c.data_compra,f));
         const resumoConsumo = resumirConsumo(consumoPeriodo);
@@ -323,10 +323,13 @@
         const metricas = [metrica('Vales em aberto',pendentes,'brl'),metrica('Vales quitados',quitados,'brl'),
             metrica('Consumo registrado',consumo,'brl'),metrica('Descontos do acerto',descontos,'brl')];
         let acerto;
-        const perfil = f.pessoa === 'todos' || (pessoasSetor && !pessoasSetor.has(f.pessoa)) ? null : mapaPerfis[f.pessoa];
+        const perfil = perfilPessoal || (f.pessoa === 'todos' || (pessoasSetor && !pessoasSetor.has(f.pessoa))
+            ? null : mapaPerfis[f.pessoa]);
         if (perfil) {
             const diaria = perfil.tipo_contrato === 'freelance';
-            const dias = new Set(ponto.filter(p=>p.horario_saida || p.status_turno === 'diaria_aprovada').map(p=>p.data_registro)).size;
+            const dias = new Set(ponto.filter(p => p.status_turno === 'diaria_aprovada'
+                || (p.horario_saida && (!perfilPessoal || p.status_turno === 'presente')))
+                .map(p => p.data_registro)).size;
             const bruto = diaria ? dinheiro(dias * numero(perfil.valor_diaria)) : dinheiro(perfil.salario_base);
             const liquido = Math.max(0,dinheiro(bruto - descontos));
             acerto = {bruto,pendentes,consumo,liquido,telefone:perfil.telefone_whatsapp};
@@ -346,9 +349,12 @@
                     somarBRL(consumos.filter(c=>c.data_compra?.startsWith(mês)),c=>c.valor_final)
                 ]};
             });
-            graficos.push(grafico('Histórico de 6 meses',['Vales','Consumo'],grupos,'brl','Termina no dia '+data(f.fim)+'. Mantém os filtros de colaborador e setor.'));
+            graficos.push(grafico('Histórico de 6 meses',['Vales','Consumo'],grupos,'brl','Termina no dia '+data(f.fim)+'.' + (perfilPessoal ? '' : ' Mantém os filtros de colaborador e setor.')));
         }
-        return {metricas,graficos,acerto,consumo:resumoConsumo,nota:'Inclui os valores registrados de consumo e de vales. O acerto individual é uma estimativa com base no cadastro e nos descontos do período.',
+        const nota = perfilPessoal
+            ? 'O relatório inclui os lançamentos do mês e a situação atual de cada vale. O líquido é uma estimativa com os dados atuais do seu contrato e os descontos do período.'
+            : 'Inclui os valores registrados de consumo e de vales. O acerto individual é uma estimativa com base no cadastro e nos descontos do período.';
+        return {metricas,graficos,acerto,consumo:resumoConsumo,valesPeriodo,consumoPeriodo,nota,
             tabelas:[
                 tabela('Vales',[['Data','data'],['Colaborador'],['Observação'],['Situação'],['Valor','brl']],
                     valesPeriodo.map(v=>[v.data_vale,nome(v.perfil_id),v.observacao,v.pago?'Quitado':'Em aberto',dinheiro(v.valor)])),
@@ -439,5 +445,5 @@
         });
     }
 
-    window.suiriRelatoriosDados = {rotulos,escopoGlobal,podeVer,pessoasDoSetor,consultar,montarRelatorio,periodoAnterior,dia,isoDia,mes,isoMes,data,formato};
+    window.suiriRelatoriosDados = {rotulos,escopoGlobal,podeVer,pessoasDoSetor,consultar,montarRelatorio,financeiro,periodoAnterior,dia,isoDia,mes,isoMes,data,formato};
 })();

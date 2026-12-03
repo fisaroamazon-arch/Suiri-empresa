@@ -566,7 +566,7 @@ console.log('Ajustes do ranking mostram a dependência de Tarefas: PASS');
 await db.exec(fs.readFileSync('banco/18_PROGRESSO_DAS_TAREFAS.sql', 'utf8'));
 nav('perfil');
 win.suiriAbrirRanking();
-await esperar(() => el('suiri-total-xp').textContent === '0 XP no total' && !el('suiri-progresso-xp').hidden);
+await esperar(() => el('suiri-total-xp').textContent === '0 XP de carreira' && !el('suiri-progresso-xp').hidden);
 assert.equal(el('suiri-nivel-xp').textContent, 'Nível 1');
 assert.equal(el('suiri-conquistas-xp').hidden, true);
 const registrarXpTeste = pontos => db.query(`
@@ -575,7 +575,7 @@ const registrarXpTeste = pontos => db.query(`
 `, [empresaMissao, adminMissao, pontos]);
 await registrarXpTeste(3025);
 click('#suiri-ranking-atualizar');
-await esperar(() => el('suiri-total-xp').textContent === '30,25 XP no total');
+await esperar(() => el('suiri-total-xp').textContent === '30,25 XP de carreira');
 assert.equal(el('suiri-nivel-xp').textContent, 'Nível 2');
 assert.equal(el('suiri-barra-xp').value, 5.25);
 assert.equal(el('suiri-barra-xp').max, 50);
@@ -584,15 +584,25 @@ assert.match(el('suiri-ranking-posicao').textContent, /ainda não marcou pontos/
 await registrarXpTeste(11975);
 click('#suiri-ranking-atualizar');
 await esperar(() => el('suiri-nivel-xp').textContent === 'Nível 4');
-assert.equal(el('suiri-barra-xp').hidden, true);
+assert.equal(el('suiri-barra-xp').hidden, false);
+assert.equal(el('suiri-barra-xp').max, 100);
 assert.match(el('suiri-conquistas-xp').textContent, /150 XP/);
+await registrarXpTeste((123750 - 150) * 100);
+click('#suiri-ranking-atualizar');
+await esperar(() => el('suiri-nivel-xp').textContent === 'Nível 100');
+assert.equal(el('suiri-barra-xp').max, 2500);
+await registrarXpTeste((497500 - 123750) * 100);
+click('#suiri-ranking-atualizar');
+await esperar(() => el('suiri-nivel-xp').textContent === 'Nível 200');
+assert.equal(el('suiri-barra-xp').value, 0);
+assert.equal(el('suiri-barra-xp').max, 5000);
 await abrir(users[emailsTeste.other]);
 nav('perfil');
 await esperar(() => !el('suiri-ranking').hidden);
 assert.equal(el('suiri-progresso-xp').hidden, true);
 win.suiriAbrirRanking();
 await esperar(() => !el('suiri-progresso-xp').hidden);
-assert.equal(el('suiri-total-xp').textContent, '0 XP no total');
+assert.equal(el('suiri-total-xp').textContent, '0 XP de carreira');
 await abrir(users[emailsTeste.admin]);
 console.log('Janela de desempenho: ranking legado, XP acumulado, níveis, conquistas e isolamento passaram.');
 
@@ -960,7 +970,7 @@ await win.carregarStatusPonto();
 await win.carregarTarefas();
 assert.ok(!el('cartao-registro-ponto').classList.contains('oculto'));
 assert.equal(win.verificarPontoParaOperar(), false);
-console.log('Livre ponto: dispensa permite pegar, ajudar e iniciar tarefa autônoma. A regra volta ao reativar o ponto.');
+console.log('Livro ponto: dispensa permite pegar, ajudar e iniciar tarefa autônoma. A regra volta ao reativar o ponto.');
 
 await como(db, users[emailsTeste.admin].id,
     'update empresas set ponto_raio_m = 75 where id = $1', [empresaGPS]);
@@ -1195,7 +1205,7 @@ revisao.querySelector('[value=aprovar]').click();
 await esperar(()=>el('badge-consumo-pendencias').classList.contains('oculto'));
 click('#modal-consumo-pendencias [data-fechar-suiri]');nav('perfil');
 await esperar(()=>el('lista-perfil-financeiro').textContent.includes('Nenhum vale'));
-assert.match(el('perfil-resumo-compras').textContent,/0,00/);
+assert.match(el('perfil-financeiro-resultado').textContent,/Consumo registrado\s*R\$\s*0,00/);
 assert.doesNotMatch(el('lista-perfil-financeiro').textContent,/Coca-Cola/);
 await abrir(users[emailsTeste.staff]);
 await esperar(()=>el('meu-consumo-historico').textContent.includes('Aprovado'));
@@ -1207,6 +1217,20 @@ await submit('form-meu-consumo');
 await esperar(()=>el('input-meu-consumo-desc').value==='');
 const consumos=(await db.query("select valor_final from itens_comprados where descricao_item ilike '%coca-cola%' order by valor_final")).rows;
 assert.deepEqual(consumos.map(x=>Number(x.valor_final)),[4.9,14.7]);
+nav('perfil');
+await esperar(() => !el('perfil-financeiro-resultado').hidden);
+assert.match(el('perfil-financeiro-resultado').textContent,/Consumo registrado\s*R\$\s*19,60/);
+assert.match(el('perfil-financeiro-resultado').textContent,/Histórico de 6 meses/);
+assert.match(el('lista-perfil-financeiro').textContent,/Coca-Cola/);
+const seletorMesPessoal = el('perfil-financeiro-mes');
+const mesPessoalAtual = seletorMesPessoal.value;
+seletorMesPessoal.value = win.suiriRelatoriosDados.isoMes(win.suiriRelatoriosDados.mes(mesPessoalAtual+'-01')-1).slice(0,7);
+seletorMesPessoal.dispatchEvent(new win.Event('change'));
+await esperar(() => !el('perfil-financeiro-resultado').hidden);
+assert.match(el('perfil-financeiro-resultado').textContent,/Consumo registrado\s*R\$\s*0,00/);
+assert.doesNotMatch(el('lista-perfil-financeiro').textContent,/Coca-Cola/);
+nav('operacao');
+
 console.log('staff consumption, discount, management notification, review, official price and direct repeat purchase: PASS');
 
 Object.defineProperty(win.navigator,'onLine',{value:false,configurable:true});

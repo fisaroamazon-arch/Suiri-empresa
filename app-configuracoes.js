@@ -69,7 +69,7 @@
     const controlePonto = document.createElement('label');
     controlePonto.className = 'suiri-ajuste';
     controlePonto.setAttribute('data-suiri-admin', '');
-    controlePonto.innerHTML = `<div><strong>Livre ponto</strong><p>Ao desativar, este perfil fica dispensado de registrar entrada e saída.</p></div>
+    controlePonto.innerHTML = `<div><strong>Livro ponto</strong><p>Ao desativar, este perfil fica dispensado de registrar entrada e saída.</p></div>
         <input type="checkbox" id="suiri-config-livre-ponto">`;
     const pontoConfig = controlePonto.querySelector('input');
     dadosColab.append(controlePonto, el('suiri-cargos-editor'), editorSetor, editorNome, editorContrato);
@@ -168,7 +168,7 @@
     function atualizarPontoRelatorio(id) {
         const pessoa = mapaPerfis[id];
         el('inspecao-livre-ponto').textContent = pessoa?.suiri_livre_ponto === false
-            ? 'Livre ponto desativado · dispensado de registrar ponto' : 'Livre ponto ativo';
+            ? 'Livro ponto desativado · dispensado de registrar ponto' : 'Livro ponto ativo';
     }
 
     pontoConfig.addEventListener('change', async () => {
@@ -187,9 +187,9 @@
                 perfilAtual.suiri_livre_ponto = data.suiri_livre_ponto;
                 void window.carregarStatusPonto();
             }
-            window.mostrarToast('Livre ponto atualizado.');
+            window.mostrarToast('Livro ponto atualizado.');
         } catch {
-            if (empresaAtualId === empresa && usuarioAtual?.id === uid) window.mostrarToast('Não foi possível atualizar o Livre ponto.', 'erro');
+            if (empresaAtualId === empresa && usuarioAtual?.id === uid) window.mostrarToast('Não foi possível atualizar o Livro ponto.', 'erro');
         } finally {
             if (empresaAtualId === empresa && usuarioAtual?.id === uid) {
                 atualizarPontoRelatorio(el('select-inspecionar-colab').value);
