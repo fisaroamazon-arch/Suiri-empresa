@@ -1272,6 +1272,37 @@ await esperar(()=>saidas===1);await esperar(()=>!el('confirmar-exclusao-suiri').
 assert.equal((await db.query('select * from auth.users where id=$1',[users['novo@example.com'].id])).rows.length,0);
 assert.equal((await db.query('select * from perfis where id=$1',[users['novo@example.com'].id])).rows.length,0);
 console.log('deletion: correct phrase deletes local Auth/profile then signs out: PASS');
+// A concessão feita no formulário também vale para um funcionário sem cargo gerencial.
+await db.exec(fs.readFileSync('banco/33_PERMISSOES_INDIVIDUAIS.sql', 'utf8'));
+await abrir(users['admin@example.com']);
+abrirAjuste('equipe');
+const destinatarioPermissoes = users['staff@example.com'].id;
+el('suiri-config-colaborador').value = destinatarioPermissoes;
+el('suiri-config-colaborador').dispatchEvent(new win.Event('change'));
+for (const cargo of ['check-is-admin','check-is-socio','check-is-gerente']) el(cargo).checked = false;
+win.toggleBoxPermissoes();
+for (const campo of win.document.querySelectorAll('.perm-socio-check')) campo.checked = campo.value === 'inspecao';
+await win.salvarConfiguracaoCargo();
+await esperar(() => !win.inicializacaoSuiri);
+assert.deepEqual((await db.query('select suiri_permissoes_individuais from perfis where id=$1', [destinatarioPermissoes])).rows[0].suiri_permissoes_individuais,['inspecao']);
+await abrir(users['staff@example.com']);
+assert.deepEqual(ordemNav().sort(),['operacao','painel','perfil']);
+nav('painel');
+await esperar(() => el('grade-colaboradores-painel').children.length > 0);
+assert.equal(el('grade-colaboradores-painel').querySelector('[onclick*="MensagemDireta"]'), null);
+nav('gestao');
+nav('relatorios');
+nav('admin');
+assert.ok(!el('conteudo-painel-ao-vivo').classList.contains('oculto'));
+for (const tela of ['conteudo-gestao-compras-contas','conteudo-relatorios','conteudo-admin']) {
+    assert.ok(el(tela).classList.contains('oculto'));
+}
+await como(db, users['admin@example.com'].id, "update perfis set suiri_permissoes_individuais='[]' where id=$1", [destinatarioPermissoes]);
+await win.suiriConferirAcessos();
+assert.deepEqual(ordemNav().sort(),['operacao','perfil']);
+assert.ok(el('conteudo-painel-ao-vivo').classList.contains('oculto'));
+console.log('Permissões na ficha: funcionário, Painel ao vivo isolado e retirada do acesso na sessão aberta: PASS');
+
 await abrir(users['admin@example.com']);nav('configuracoes');saidas=0;win.fazerLogoff=async()=>{saidas++;};
 click('[data-suiri-acao="excluir-empresa"]');input('exclusao-confirmacao','19131243000197');await submit('form-exclusao-suiri');
 await esperar(()=>saidas===1);await esperar(()=>!el('confirmar-exclusao-suiri').open);

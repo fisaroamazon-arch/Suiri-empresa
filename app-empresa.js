@@ -11,11 +11,17 @@ window.validarCNPJ = function(valor) {
     };
     return Number(c[12]) === digito(c.slice(0,12)) && Number(c[13]) === digito(c.slice(0,13));
 };
-window.permissoesSuiri = () => perfilAtual?.is_admin ? ['*'] :
-    [...(perfilAtual?.is_socio && Array.isArray(perfilAtual.permissoes_socio) ? perfilAtual.permissoes_socio : []), ...(perfilAtual?.is_gerente && Array.isArray(perfilAtual.permissoes_gerente) ? perfilAtual.permissoes_gerente : [])];
-window.podeSuiri = chave => !!perfilAtual && (perfilAtual.is_admin || window.permissoesSuiri().includes(chave) || (chave === 'fechar_caixa' && !!perfilAtual.pode_fechar_caixa));
-const suiriComercial = () => window.podeSuiri('contas') || window.podeSuiri('financeiro') || window.podeSuiri('gestao');
-const suiriCatalogo = () => window.podeSuiri('compras') || window.podeSuiri('gestao');
+window.permissoesSuiri = (pessoa = perfilAtual) => {
+    if (Array.isArray(pessoa?.suiri_permissoes_individuais)) return pessoa.suiri_permissoes_individuais;
+    return [
+        ...(pessoa?.is_socio && Array.isArray(pessoa.permissoes_socio) ? pessoa.permissoes_socio : []),
+        ...(pessoa?.is_gerente && Array.isArray(pessoa.permissoes_gerente) ? pessoa.permissoes_gerente : []),
+        ...(pessoa?.pode_fechar_caixa ? ['fechar_caixa'] : [])
+    ];
+};
+window.podeSuiri = chave => !!perfilAtual && (perfilAtual.is_admin || window.permissoesSuiri().includes(chave));
+const suiriComercial = () => window.podeSuiri('gestao');
+const suiriCatalogo = () => window.podeSuiri('compras');
 const suiriMoeda = centavos => (Number(centavos || 0) / 100).toLocaleString('pt-BR', {style:'currency',currency:'BRL'});
 window.centavosSuiri = function(valor) {
     let s = String(valor ?? '').trim().replace(/^R\$\s*/i,'').replace(/\s/g,'');
@@ -182,7 +188,7 @@ const suiriTelas = [
 let suiriTelaAtual = 'operacao';
 function suiriTelasPermitidas() {
     return suiriTelas.filter(([id]) => ['operacao','perfil','configuracoes'].includes(id) ||
-        (id === 'admin' ? window.podeSuiri('relatorios') : id === 'painel' ? window.podeSuiri('inspecao') :
+        (id === 'admin' ? ['ponto','financeiro'].some(window.podeSuiri) : id === 'painel' ? window.podeSuiri('inspecao') :
         id === 'relatorios' ? window.podeSuiri('relatorios') : ['gestao','compras','contas','financeiro','fechar_caixa'].some(window.podeSuiri)));
 }
 const suiriAbrirPerfilAntigo = window.abrirPainelPerfil;
@@ -305,10 +311,10 @@ let suiriBlocoGestao = '';
 function suiriMostrarBlocoGestao(escolha = suiriBlocoGestao) {
     const secoes = [
         ['comercial','comercial-suiri',suiriComercial()],
-        ['pagar','suiri-bloco-pagar',window.podeSuiri('contas') || window.podeSuiri('gestao')],
-        ['compras','suiri-bloco-compras',window.podeSuiri('compras') || window.podeSuiri('gestao')],
+        ['pagar','suiri-bloco-pagar',window.podeSuiri('contas')],
+        ['compras','suiri-bloco-compras',window.podeSuiri('compras')],
         ['vales','cartao-financeiro-gerencial',window.podeSuiri('financeiro')],
-        ['caixa','suiri-bloco-caixa',window.podeSuiri('fechar_caixa') || window.podeSuiri('relatorios')]
+        ['caixa','suiri-bloco-caixa',window.podeSuiri('fechar_caixa')]
     ];
     const disponiveis = secoes.filter(([, , permitido]) => permitido);
     suiriBlocoGestao = disponiveis.some(([chave]) => chave === escolha) ? escolha : disponiveis[0]?.[0];
@@ -327,9 +333,12 @@ function suiriAplicarPermissoes() {
     marcar('#comercial-suiri',suiriComercial());
     marcar('[data-suiri-admin]',!!perfilAtual?.is_admin);
     marcar('[data-suiri-catalogo]',suiriCatalogo());
-    suiriEl('suiri-bloco-compras')?.classList.toggle('suiri-sem-acesso',!window.podeSuiri('compras') && !window.podeSuiri('gestao'));
-    suiriEl('suiri-bloco-pagar')?.classList.toggle('suiri-sem-acesso',!window.podeSuiri('contas') && !window.podeSuiri('gestao'));
-    suiriEl('suiri-bloco-caixa')?.classList.toggle('suiri-sem-acesso',!window.podeSuiri('fechar_caixa') && !window.podeSuiri('relatorios') && !perfilAtual?.pode_fechar_caixa);
+    document.querySelectorAll('[data-suiri-permissao]').forEach(el => {
+        el.classList.toggle('suiri-sem-acesso', !window.podeSuiri(el.dataset.suiriPermissao));
+    });
+    suiriEl('suiri-bloco-compras')?.classList.toggle('suiri-sem-acesso',!window.podeSuiri('compras'));
+    suiriEl('suiri-bloco-pagar')?.classList.toggle('suiri-sem-acesso',!window.podeSuiri('contas'));
+    suiriEl('suiri-bloco-caixa')?.classList.toggle('suiri-sem-acesso',!window.podeSuiri('fechar_caixa'));
     // Replace broad staff role visibility with explicit capability checks.
     const checks = {'cartao-financeiro-gerencial':'financeiro','form-delegar':'tarefas','form-novo-aviso':'avisos','btn-toggle-form-aviso':'avisos','btn-toggle-form-delegar':'tarefas'};
     for (const [id,perm] of Object.entries(checks)) suiriEl(id)?.classList.toggle('suiri-sem-acesso',!window.podeSuiri(perm));
@@ -344,6 +353,27 @@ window.iniciarAppSeguro = async function() {
     suiriAtualizarAjustes();
     window.suiriAtualizarRanking?.();
     if (localStorage.getItem('suiri_offline_queue')) suiriEl('fila-antiga-aviso')?.classList.remove('oculto');
+};
+
+window.suiriConferirAcessos = async function() {
+    const uid = usuarioAtual?.id;
+    const empresa = empresaAtualId;
+    if (!uid || !empresa || !perfilAtual || window.inicializacaoSuiri) return;
+    const {data, error} = await cliente.rpc('suiri_acesso_empresa_v1');
+    if (error || uid !== usuarioAtual?.id || empresa !== empresaAtualId) return;
+    const campos = ['is_admin', 'is_socio', 'is_gerente', 'permissoes_socio', 'permissoes_gerente',
+        'suiri_permissoes_individuais', 'pode_fechar_caixa'];
+    if (!data || campos.some(campo => JSON.stringify(data[campo]) !== JSON.stringify(perfilAtual[campo]))) {
+        if (!data || (perfilAtual.is_admin && !data.is_admin)
+            || window.permissoesSuiri().some(chave => !window.permissoesSuiri(data).includes(chave))) {
+            document.querySelectorAll('dialog[open]').forEach(dialogo => dialogo.close());
+            document.querySelectorAll('.modal-overlay:not(.oculto)').forEach(modal => modal.classList.add('oculto'));
+        }
+        await window.iniciarApp();
+        if (uid !== usuarioAtual?.id || empresa !== empresaAtualId) return;
+        if (suiriTelaAtual === 'gestao') suiriMostrarBlocoGestao();
+        if (suiriTelaAtual === 'configuracoes') window.suiriConfiguracoes?.mostrarSecao();
+    }
 };
 
 // Existing dangerous actions now have server-checked counterparts and clear entry points.

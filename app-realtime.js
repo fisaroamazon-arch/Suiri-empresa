@@ -28,7 +28,7 @@
 
     function conferirOperacao(contexto) {
         agendar(contexto, 'tarefas', 'historico', 'ponto', 'mural', 'painel',
-            'alerta:mural', 'alerta:inicio', 'alerta:fim', 'alerta:ponto');
+            'alerta:mural', 'alerta:inicio', 'alerta:fim', 'alerta:ponto', 'acessos');
     }
 
     async function sincronizar(contexto) {
@@ -50,6 +50,7 @@
             visivel(contexto) && window.atualizarNotificacoesSuiri?.(alertas)));
 
         try {
+            if (areas.has('acessos') && visivel(contexto)) await window.suiriConferirAcessos?.();
             await Promise.allSettled(chamadas);
             if (areas.has('painel') && visivel(contexto) && suiriTelaAtual === 'painel') {
                 await window.carregarPainelAoVivo?.();

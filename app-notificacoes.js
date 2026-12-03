@@ -365,10 +365,10 @@
         });
         fonte('pedidos', () => recentes(tabela('pedidos_compra', 'id,mensagem,status,criado_em,criado_por,data_comprado'), 'criado_em'), pedidos => {
             for (const pedido of pedidos || []) {
-                if (pedido.criado_por !== uid && !permissao('compras', 'gestao')) continue;
+                if (pedido.criado_por !== uid && !permissao('compras')) continue;
                 adicionar('pedidos', 'pedido', pedido.id + ':' + (pedido.status || 'pendente'), pedido.data_comprado || pedido.criado_em,
                     pedido.status === 'comprado' ? 'Reposição comprada' : 'Pedido de reposição', pedido.mensagem,
-                    permissao('compras', 'gestao') ? ir('gestao') : ir('operacao'));
+                    permissao('compras') ? ir('gestao') : ir('operacao'));
             }
         });
         for (const gestao of gestaoConsumo ? [false, true] : [false]) {
@@ -383,7 +383,7 @@
                 }
             });
         }
-        if (permissao('contas', 'gestao')) {
+        if (permissao('contas')) {
             const contas = () => tabela('contas_pagar', 'id,fornecedor_descricao,data_vencimento,data_pagamento,status,valor');
             const pendentes = () => contas().eq('status', 'pendente');
             const dadosConta = linha => detalhes(linha.fornecedor_descricao, moeda(linha.valor), `Vencimento em ${dataCurta(linha.data_vencimento)}`);

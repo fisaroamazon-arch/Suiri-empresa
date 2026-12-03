@@ -318,6 +318,7 @@ document.getElementById('btn-ponto-descanso')?.addEventListener('click', async e
 
 // ------------------ GESTÃO DE PRESENÇA NA INSPEÇÃO ------------------
 window.lancarGestaoPresencaInspecao = async function() {
+    if (!window.podeSuiri('ponto')) return;
     const colabId = document.getElementById('select-inspecionar-colab')?.value;
     const statusPresenca = document.getElementById('select-status-presenca-inspecao')?.value;
     
@@ -355,6 +356,7 @@ window.lancarGestaoPresencaInspecao = async function() {
 };
 
 window.retornoAntecipadoAtestadoInspecao = async function() {
+    if (!window.podeSuiri('ponto')) return;
     const colabId = document.getElementById('select-inspecionar-colab')?.value;
     if (!colabId) return window.mostrarToast("Selecione um funcionário.", "erro");
 
@@ -377,6 +379,7 @@ window.retornoAntecipadoAtestadoInspecao = async function() {
 
 // ------------------ HOMOLOGAÇÃO DE DIÁRIA FREELANCER ------------------
 window.aprovarDiariaFreelancer = async function(pontoId, avisoId) {
+    if (!window.podeSuiri('ponto')) return;
     const { error: erroPonto } = await cliente.from('livro_ponto').update({
         status_turno: 'diaria_aprovada'
     }).eq('id', pontoId);
@@ -396,6 +399,7 @@ window.aprovarDiariaFreelancer = async function(pontoId, avisoId) {
 };
 
 window.reprovarDiariaFreelancer = async function(pontoId, avisoId) {
+    if (!window.podeSuiri('ponto')) return;
     if (!confirm("Rejeitar o pagamento desta diária?")) return;
 
     if (pontoId) {
@@ -1056,6 +1060,7 @@ window.aplicarEstadoSanfonasTarefas = function() {
 let categoriaReordenarAtual = null;
 
 window.abrirModalReordenar = function(categoria, event) {
+    if (!window.podeSuiri('tarefas')) return;
     if (event) {
         event.stopPropagation();
         event.preventDefault();
@@ -1164,6 +1169,7 @@ function obterElementoAposArrasto(container, y) {
 }
 
 window.salvarReordenacao = async function() {
+    if (!window.podeSuiri('tarefas')) return;
     const container = document.getElementById('lista-drag-tarefas');
     if (!container) return;
 
@@ -1180,7 +1186,11 @@ window.salvarReordenacao = async function() {
         }
     });
 
-    await Promise.all(updates);
+    const resultados = await Promise.all(updates);
+    if (resultados.some(resultado => resultado.error)) {
+        window.mostrarToast('Não foi possível salvar toda a ordem. Atualize a lista e tente novamente.', 'erro');
+        return window.carregarTarefas();
+    }
     if (window.somConcluirTarefa) window.somConcluirTarefa();
     window.mostrarToast("Ordem das tarefas atualizada!");
     window.fecharModalReordenar();
@@ -1696,7 +1706,7 @@ window.setInterval(() => {
 
 let consultaPainelAoVivo = 0;
 window.carregarPainelAoVivo = async function() {
-    if (!usuarioAtual || !empresaAtualId) return;
+    if (!usuarioAtual || !empresaAtualId || !window.podeSuiri('inspecao')) return;
     const consulta = ++consultaPainelAoVivo;
     const uid = usuarioAtual.id;
     const empresa = empresaAtualId;
@@ -1728,7 +1738,8 @@ window.carregarPainelAoVivo = async function() {
     const [{data: pontosHoje, error}, arquivo, diretorio] = await Promise.all([
         queryPontos, window.todosRegistrosSuiri(consultarExecucoes), cliente.rpc('suiri_equipe_basica')
     ]);
-    if (consulta !== consultaPainelAoVivo || uid !== usuarioAtual?.id || empresa !== empresaAtualId || error) return;
+    if (consulta !== consultaPainelAoVivo || uid !== usuarioAtual?.id || empresa !== empresaAtualId
+        || error || !window.podeSuiri('inspecao')) return;
     const funcionariosParaCards = (diretorio.data || Object.values(mapaPerfis)).filter(f => !f.is_admin && !f.is_socio)
         .map(f => ({...mapaPerfis[f.id], ...f}));
     const visiveis = new Set(funcionariosParaCards.map(f => f.id));
@@ -1759,6 +1770,8 @@ window.carregarPainelAoVivo = async function() {
 
         const avatarUrl = window.obterAvatarColaborador(f.id);
         const nomeExibicao = window.obterNomeColaborador(f.id, f.nome || 'Equipe');
+        const botaoMensagem = window.podeSuiri('avisos')
+            ? `<button class="btn-secundario" style="padding:4px 8px; font-size:11px; white-space:nowrap;" onclick="window.abrirModalMensagemDireta('${f.id}', ${window.atributoJS(nomeExibicao)})">✉️ Mensagem</button>` : '';
         
         const avatarHTML = avatarUrl
             ? `<img src="${esc(avatarUrl)}" class="avatar-painel-colab" loading="lazy" alt="${esc(nomeExibicao)}">`
@@ -1821,7 +1834,7 @@ window.carregarPainelAoVivo = async function() {
                             <div style="font-size:12px; line-height:1.3;">${textoAcao}</div>
                         </div>
                     </div>
-                    <button class="btn-secundario" style="padding:4px 8px; font-size:11px; white-space:nowrap;" onclick="window.abrirModalMensagemDireta('${f.id}', ${window.atributoJS(nomeExibicao)})">✉️ Mensagem</button>
+                    ${botaoMensagem}
                 </div>
                 ${progresso ? `<div class="suiri-missao-ao-vivo">${progresso}</div>` : ''}
             `;
@@ -1841,7 +1854,7 @@ window.carregarPainelAoVivo = async function() {
                             <div style="font-size:12px; color:var(--cor-sucesso); font-weight:700;">Expediente Concluído hoje.</div>
                         </div>
                     </div>
-                    <button class="btn-secundario" style="padding:4px 8px; font-size:11px; white-space:nowrap;" onclick="window.abrirModalMensagemDireta('${f.id}', ${window.atributoJS(nomeExibicao)})">✉️ Mensagem</button>
+                    ${botaoMensagem}
                 </div>
             `;
             cardsEmServico.push(card);
@@ -1890,7 +1903,7 @@ window.carregarPainelAoVivo = async function() {
                         <div style="font-size:11px; color:var(--texto-suave);">${textoDetalhe}</div>
                     </div>
                 </div>
-                <button class="btn-secundario" style="padding:4px 8px; font-size:11px; white-space:nowrap;" onclick="window.abrirModalMensagemDireta('${f.id}', ${window.atributoJS(nomeExibicao)})">✉️ Mensagem</button>
+                ${botaoMensagem}
             </div>
         `;
         cardsAusentes.push(card);
@@ -2065,6 +2078,7 @@ window.filtrarHistoricoDiarioPorColab = function(colabId) {
 
 // ------------------ MODAL DE MENSAGEM DIRETA ------------------
 window.abrirModalMensagemDireta = function(destId, destNome) {
+    if (!window.podeSuiri('avisos')) return;
     document.getElementById('msg-direta-destinatario-id').value = destId;
     document.getElementById('msg-direta-destinatario-nome').textContent = destNome;
     document.getElementById('input-texto-msg-direta').value = '';
@@ -2076,6 +2090,7 @@ window.fecharModalMensagemDireta = function() {
 };
 
 window.confirmarEnvioMensagemDireta = async function() {
+    if (!window.podeSuiri('avisos')) return;
     const destId = document.getElementById('msg-direta-destinatario-id')?.value;
     const destNome = document.getElementById('msg-direta-destinatario-nome')?.textContent || 'Colaborador';
     const texto = document.getElementById('input-texto-msg-direta')?.value.trim();
@@ -2105,6 +2120,7 @@ window.confirmarEnvioMensagemDireta = async function() {
 };
 
 window.enviarMensagemDiretaWhatsApp = function() {
+    if (!window.podeSuiri('avisos')) return;
     const destId = document.getElementById('msg-direta-destinatario-id')?.value;
     const texto = document.getElementById('input-texto-msg-direta')?.value.trim();
     if (!destId || !texto) return window.mostrarToast("Digite o texto da mensagem.", "erro");
@@ -2152,6 +2168,7 @@ window.criarAviso = async function() {
 };
 
 window.apagarAviso = async function(id) {
+    if (!window.podeSuiri('avisos')) return;
     if(confirm("Retirar aviso do ar?")) { 
         await cliente.from('avisos').delete().eq('id', id); 
         window.mostrarToast("Aviso removido.");
@@ -2231,7 +2248,7 @@ window.carregarAvisos = async function() {
     if (mural.hidden && cacheAvisos.length) mural.open = true;
     mural.hidden = cacheAvisos.length === 0;
     document.getElementById('mural-contador').textContent = cacheAvisos.length || '';
-    const temPermissaoGerencial = perfilAtual?.is_admin || perfilAtual?.is_socio || perfilAtual?.is_gerente;
+    const podeAprovarDiaria = window.podeSuiri('ponto');
     cacheAvisos.forEach(aviso => {
 
         const card = document.createElement('div');
@@ -2278,7 +2295,7 @@ window.carregarAvisos = async function() {
         }
 
         let blocoDiariaFreelanceHTML = '';
-        if (aviso.ponto_freelance_id && temPermissaoGerencial) {
+        if (aviso.ponto_freelance_id && podeAprovarDiaria) {
             blocoDiariaFreelanceHTML = `
                 <div style="display:flex; gap:6px; margin: 8px 0;">
                     <button class="btn-acao btn-concluir" style="flex:1; padding:6px; font-size:11px;" onclick="window.aprovarDiariaFreelancer('${aviso.ponto_freelance_id}', '${aviso.id}')">✓ Aprovar Diária</button>

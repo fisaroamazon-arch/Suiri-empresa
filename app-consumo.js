@@ -22,7 +22,9 @@
     let veioDoCatalogo = false;
 
     const chave = texto => texto.trim().replace(/\s+/g, ' ').toLowerCase();
-    const podeRevisar = () => !!(perfilAtual?.is_admin || perfilAtual?.is_gerente || perfilAtual?.is_socio);
+    const podeRevisar = () => Object.hasOwn(perfilAtual || {}, 'suiri_permissoes_individuais')
+        ? ['financeiro','compras'].some(window.podeSuiri)
+        : !!(perfilAtual?.is_admin || perfilAtual?.is_gerente || perfilAtual?.is_socio);
     const sessao = () => usuarioAtual && empresaAtualId && !suiriEl('tela-app').classList.contains('oculto')
         ? usuarioAtual.id + ':' + empresaAtualId : null;
     const moeda = valor => suiriMoeda(Math.round(Number(valor) * 100));

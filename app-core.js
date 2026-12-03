@@ -595,14 +595,9 @@ window.fecharPainelPerfil = function() {
     const isSocio = !!perfilAtual?.is_socio;
     const isGerente = !!perfilAtual?.is_gerente;
 
-    const permissoes = isAdmin 
-        ? ['tarefas', 'avisos', 'compras', 'relatorios', 'ponto', 'financeiro', 'inspecao', 'setores', 'contas', 'fechar_caixa', 'gestao'] 
-        : (isSocio ? (perfilAtual?.permissoes_socio || []) 
-        : (isGerente ? (perfilAtual?.permissoes_gerente || []) : []));
-
-    const podeVerGestao = isAdmin || permissoes.includes('gestao') || permissoes.includes('compras') || permissoes.includes('contas') || permissoes.includes('financeiro') || permissoes.includes('fechar_caixa') || !!perfilAtual?.pode_fechar_caixa;
-    const podeVerRelatorios = isAdmin || permissoes.includes('relatorios');
-    const podeVerPainel = isAdmin || isSocio || permissoes.includes('inspecao');
+    const podeVerGestao = ['gestao','compras','contas','financeiro','fechar_caixa'].some(window.podeSuiri);
+    const podeVerRelatorios = window.podeSuiri('relatorios');
+    const podeVerPainel = window.podeSuiri('inspecao');
 
     if (podeVerGestao) document.getElementById('btn-tela-gestao')?.classList.remove('oculto');
     else document.getElementById('btn-tela-gestao')?.classList.add('oculto');
@@ -616,9 +611,7 @@ window.fecharPainelPerfil = function() {
     const ehStaffSimples = !isAdmin && !isSocio && !isGerente && !podeVerGestao && !podeVerRelatorios;
     document.getElementById('btn-tarefa-autonoma')?.classList.toggle('oculto', !ehStaffSimples);
     
-    if (isAdmin || isSocio) {
-        document.getElementById('btn-tela-admin')?.classList.remove('oculto');
-    }
+    document.getElementById('btn-tela-admin')?.classList.toggle('oculto', !['ponto','financeiro'].some(window.podeSuiri));
 
     window.atualizarVisualCadeadosHome('operacao');
 };
@@ -657,14 +650,9 @@ window.alternarTelas = function(tela) {
     const isSocio = !!perfilAtual?.is_socio;
     const isGerente = !!perfilAtual?.is_gerente;
 
-    const permissoes = isAdmin 
-        ? ['tarefas', 'avisos', 'compras', 'relatorios', 'ponto', 'financeiro', 'inspecao', 'setores', 'contas', 'fechar_caixa', 'gestao'] 
-        : (isSocio ? (perfilAtual?.permissoes_socio || []) 
-        : (isGerente ? (perfilAtual?.permissoes_gerente || []) : []));
-
-    const podeVerGestao = isAdmin || permissoes.includes('gestao') || permissoes.includes('compras') || permissoes.includes('contas') || permissoes.includes('financeiro') || permissoes.includes('fechar_caixa') || !!perfilAtual?.pode_fechar_caixa;
-    const podeVerRelatorios = isAdmin || permissoes.includes('relatorios');
-    const podeVerPainel = isAdmin || isSocio || permissoes.includes('inspecao');
+    const podeVerGestao = ['gestao','compras','contas','financeiro','fechar_caixa'].some(window.podeSuiri);
+    const podeVerRelatorios = window.podeSuiri('relatorios');
+    const podeVerPainel = window.podeSuiri('inspecao');
 
     if (tela === 'gestao') {
         if (!podeVerGestao) {
@@ -735,9 +723,7 @@ window.alternarTelas = function(tela) {
         const ehStaffSimples = !isAdmin && !isSocio && !isGerente && !podeVerGestao && !podeVerRelatorios;
         btnAutonoma?.classList.toggle('oculto', !ehStaffSimples);
         
-        if (isAdmin || isSocio) {
-            btnAdmin?.classList.remove('oculto');
-        }
+        btnAdmin?.classList.toggle('oculto', !['ponto','financeiro'].some(window.podeSuiri));
     }
 
     window.atualizarVisualCadeadosHome(tela);
@@ -831,34 +817,20 @@ window.carregarDetalhesCargos = function(id) {
         checkGerente.checked = !!perfil.is_gerente;
     }
 
-    window.toggleBoxPermissoes(true);
-
-    const permissoes = Array.isArray(perfil.permissoes_socio) && perfil.permissoes_socio.length > 0 
-        ? perfil.permissoes_socio 
-        : (Array.isArray(perfil.permissoes_gerente) ? perfil.permissoes_gerente : []);
-
+    const permissoes = window.permissoesSuiri(perfil);
     document.querySelectorAll('.perm-socio-check').forEach(chk => {
-        if (chk.value === 'fechar_caixa') {
-            chk.checked = !!perfil.pode_fechar_caixa || permissoes.includes('fechar_caixa');
-        } else {
-            chk.checked = permissoes.includes(chk.value);
-        }
+        chk.checked = permissoes.includes(chk.value);
     });
-
-    const checkFecharCaixa = document.getElementById('check-perm-fechar-caixa');
-    if (checkFecharCaixa) {
-        checkFecharCaixa.checked = !!perfil.pode_fechar_caixa || permissoes.includes('fechar_caixa');
-    }
-
+    window.toggleBoxPermissoes();
     box?.classList.remove('oculto');
 };
 
-window.toggleBoxPermissoes = function(ativo) {
-    const boxLista = document.getElementById('admin-permissoes-socio-lista');
-    if (boxLista) {
-        if (ativo) boxLista.classList.remove('oculto');
-        else boxLista.classList.add('oculto');
-    }
+window.toggleBoxPermissoes = function() {
+    const acessoTotal = document.getElementById('check-is-admin').checked;
+    const lista = document.getElementById('admin-permissoes-socio-lista');
+    lista.querySelectorAll('.perm-socio-check').forEach(campo => { campo.disabled = acessoTotal; });
+    document.getElementById('suiri-acesso-cargo').textContent = acessoTotal
+        ? 'Administradores têm acesso completo.' : 'Marque as áreas que esta pessoa pode acessar.';
 };
 
 window.salvarConfiguracaoCargo = async function() {
@@ -879,20 +851,26 @@ window.salvarConfiguracaoCargo = async function() {
     });
 
     const payload = {
-        is_gerente: isGerente,
+        is_admin: isAdmin, is_socio: isSocio, is_gerente: isGerente,
         pode_fechar_caixa: podeFecharCaixa,
-        permissoes_gerente: isGerente ? permissoes : []
+        permissoes_gerente: isGerente ? permissoes : [],
+        permissoes_socio: isSocio ? permissoes : [],
+        suiri_permissoes_individuais: permissoes
     };
     const cargo = document.getElementById('suiri-cargo-personalizado');
     if (cargo && !cargo.disabled) payload.suiri_cargo_personalizado = cargo.value || null;
-
-    if (perfilAtual?.is_admin) {
-        payload.is_admin = isAdmin;
-        payload.is_socio = isSocio;
-        payload.permissoes_socio = isSocio ? permissoes : [];
+    const empresa = empresaAtualId;
+    const usuario = usuarioAtual?.id;
+    if (!Object.hasOwn(perfilAtual, 'suiri_permissoes_individuais')) {
+        // Instalações anteriores ainda podem editar o cargo, mas não simulam uma concessão individual.
+        if (!isAdmin && !isSocio && !isGerente && permissoes.length) {
+            return window.mostrarToast('Atualize o banco para conceder permissões individuais.', 'erro');
+        }
+        delete payload.suiri_permissoes_individuais;
     }
-
-    const { error } = await cliente.from('perfis').update(payload).eq('id', id);
+    const { error } = await cliente.from('perfis').update(payload).eq('empresa_id', empresa).eq('id', id)
+        .select('id').single();
+    if (empresa !== empresaAtualId || usuario !== usuarioAtual?.id) return;
 
     if (error) {
         window.mostrarToast("Erro ao atualizar cargo: " + error.message, "erro");
@@ -918,6 +896,7 @@ window.revogarTodosCargosModal = async function() {
         pode_fechar_caixa: false,
         permissoes_gerente: []
     };
+    if (Object.hasOwn(perfilAtual, 'suiri_permissoes_individuais')) payload.suiri_permissoes_individuais = [];
     if (Object.hasOwn(mapaPerfis[id] || {}, 'suiri_cargo_personalizado')) payload.suiri_cargo_personalizado = null;
 
     if (perfilAtual?.is_admin) {
@@ -926,7 +905,8 @@ window.revogarTodosCargosModal = async function() {
         payload.permissoes_socio = [];
     }
 
-    const { error } = await cliente.from('perfis').update(payload).eq('id', id);
+    const { error } = await cliente.from('perfis').update(payload).eq('empresa_id', empresaAtualId)
+        .eq('id', id).select('id').single();
     if (error) {
         window.mostrarToast("Erro ao revogar: " + error.message, "erro");
     } else {
@@ -939,16 +919,21 @@ window.revogarTodosCargosModal = async function() {
 };
 
 window.transferirSetorColaborador = async function() {
-    if (!perfilAtual?.is_admin) return window.mostrarToast('Apenas administradores podem editar cargos e setores.', 'erro');
+    if (!window.podeSuiri('setores')) return window.mostrarToast('Sem permissão para transferir funcionários.', 'erro');
     const id = document.getElementById('suiri-config-colaborador')?.value;
     const novoSetor = document.getElementById('admin-select-novo-setor')?.value;
+    if (!id || !novoSetor) return window.mostrarToast('Selecione o funcionário e o setor.', 'erro');
 
-    if (!id || !novoSetor) return window.mostrarToast("Selecione o colaborador e o novo setor.", "erro");
+    const empresa = empresaAtualId;
+    const usuario = usuarioAtual?.id;
+    const atualizado = Object.hasOwn(perfilAtual, 'suiri_permissoes_individuais');
+    const {data, error} = atualizado
+        ? await cliente.rpc('suiri_transferir_setor_v1', {p_perfil:id, p_setor:novoSetor})
+        : await cliente.from('perfis').update({setor:novoSetor}).eq('empresa_id', empresa).eq('id', id).select('id').single();
+    if (empresa !== empresaAtualId || usuario !== usuarioAtual?.id) return;
 
-    const { error } = await cliente.from('perfis').update({ setor: novoSetor }).eq('id', id);
-
-    if (error) {
-        window.mostrarToast("Erro ao mudar setor: " + error.message, "erro");
+    if (error || !data) {
+        window.mostrarToast(error?.message || "Funcionário indisponível para transferir.", "erro");
     } else {
         window.mostrarToast("Setor transferido com sucesso!");
         if (mapaPerfis[id]) mapaPerfis[id].setor = novoSetor;
@@ -993,8 +978,15 @@ window.inspecionarColaborador = async function(colabId) {
     const containerBotoesQuitar = document.getElementById('inspecao-botoes-quitar');
     const listaConsumoFechamento = document.getElementById('inspecao-lista-consumo-fechamento');
     card?.classList.add('oculto');
-    if (!colabId) return;
+    if (!colabId || !['financeiro','ponto'].some(window.podeSuiri)) return;
     window.suiriConfiguracoes?.atualizarPontoRelatorio(colabId);
+    if (!window.podeSuiri('financeiro')) {
+        const hoje = window.dataLocal();
+        document.getElementById('input-ajuste-ponto-data').value = hoje;
+        await window.carregarPontoDataInspecao(hoje);
+        if (consultaAtual()) card?.classList.remove('oculto');
+        return;
+    }
 
     const { data: valesPendentes } = await cliente.from('vales')
         .select('*')
@@ -1135,7 +1127,7 @@ window.salvarDadosContratoInspecao = async function() {
     const colabId = document.getElementById('suiri-config-colaborador')?.value;
     if (!colabId) return window.mostrarToast("Selecione um funcionário.", "erro");
 
-    const temPermissao = perfilAtual?.is_admin || perfilAtual?.is_socio || perfilAtual?.is_gerente;
+    const temPermissao = window.podeSuiri('financeiro');
     if (!temPermissao) return window.mostrarToast("Você não possui permissão para gerir contratos.", "erro");
 
     const tipoContrato = document.getElementById('select-inspecao-tipo-contrato')?.value || 'fixo';
@@ -1173,8 +1165,8 @@ window.salvarDadosContratoInspecao = async function() {
 
 // Alteração de Nome e WhatsApp pela Administração
 window.salvarNovoNomeEWhatsappInspecao = async function() {
-    if (!perfilAtual?.is_admin && !perfilAtual?.is_socio) {
-        return window.mostrarToast("Apenas administradores e sócios podem modificar o nome e contato.", "erro");
+    if (!perfilAtual?.is_admin) {
+        return window.mostrarToast("Apenas administradores podem modificar o nome e contato.", "erro");
     }
 
     const colabId = document.getElementById('suiri-config-colaborador')?.value;
@@ -1217,7 +1209,7 @@ window.salvarNovoNomeEWhatsappInspecao = async function() {
 // Carrega os horários de ponto da data selecionada
 window.carregarPontoDataInspecao = async function(dataEscolhida) {
     const colabId = document.getElementById('select-inspecionar-colab')?.value;
-    if (!colabId || !dataEscolhida) return;
+    if (!colabId || !dataEscolhida || !window.podeSuiri('ponto')) return;
 
     const inEntrada = document.getElementById('input-ajuste-ponto-entrada');
     const inSaida = document.getElementById('input-ajuste-ponto-saida');
@@ -1254,14 +1246,7 @@ window.salvarAjustePontoInspecao = async function() {
     const colabId = document.getElementById('select-inspecionar-colab')?.value;
     if (!colabId) return window.mostrarToast("Selecione um funcionário.", "erro");
 
-    const isAdmin = !!perfilAtual?.is_admin;
-    const isSocio = !!perfilAtual?.is_socio;
-    const isGerente = !!perfilAtual?.is_gerente;
-    const permissoes = isAdmin ? ['ponto'] 
-        : (isSocio ? (perfilAtual?.permissoes_socio || []) 
-        : (isGerente ? (perfilAtual?.permissoes_gerente || []) : []));
-
-    if (!isAdmin && !permissoes.includes('ponto')) {
+    if (!window.podeSuiri('ponto')) {
         return window.mostrarToast("Você não possui permissão para ajustar o ponto.", "erro");
     }
 
@@ -2094,6 +2079,9 @@ window.iniciarAppSeguro = async function() {
             permissoes_socio: acesso.permissoes_socio, permissoes_gerente: acesso.permissoes_gerente,
             pode_fechar_caixa: acesso.pode_fechar_caixa
         };
+        if (acesso && Object.hasOwn(acesso, 'suiri_permissoes_individuais')) {
+            perfilAtual.suiri_permissoes_individuais = acesso.suiri_permissoes_individuais;
+        }
         empresaAtualId = perfilAtual.empresa_id;
     } catch(e) {
         if (usuarioAtual?.id !== usuarioId) return;
@@ -2160,20 +2148,15 @@ window.iniciarAppSeguro = async function() {
     const isSocio = !!perfilAtual?.is_socio;
     const isGerente = !!perfilAtual?.is_gerente;
 
-    const permissoes = isAdmin 
-        ? ['tarefas', 'avisos', 'compras', 'relatorios', 'ponto', 'financeiro', 'inspecao', 'setores', 'contas', 'fechar_caixa', 'gestao'] 
-        : (isSocio ? (perfilAtual?.permissoes_socio || []) 
-        : (isGerente ? (perfilAtual?.permissoes_gerente || []) : []));
-
-    const podeFecharCaixa = isAdmin || !!perfilAtual?.pode_fechar_caixa || permissoes.includes('fechar_caixa');
+    const podeFecharCaixa = window.podeSuiri('fechar_caixa');
     const btnNovoCaixa = document.getElementById('btn-toggle-form-caixa');
     if (btnNovoCaixa) {
         btnNovoCaixa.classList.toggle('oculto', !podeFecharCaixa);
     }
 
-    const podeVerGestao = isAdmin || permissoes.includes('gestao') || permissoes.includes('compras') || permissoes.includes('contas') || permissoes.includes('financeiro') || permissoes.includes('fechar_caixa') || !!perfilAtual?.pode_fechar_caixa;
-    const podeVerRelatorios = isAdmin || permissoes.includes('relatorios');
-    const podeVerPainel = isAdmin || isSocio || permissoes.includes('inspecao');
+    const podeVerGestao = ['gestao','compras','contas','financeiro','fechar_caixa'].some(window.podeSuiri);
+    const podeVerRelatorios = window.podeSuiri('relatorios');
+    const podeVerPainel = window.podeSuiri('inspecao');
 
     const btnPainelTopo = document.getElementById('btn-tela-painel');
     const btnRelatoriosTopo = document.getElementById('btn-tela-relatorios');
@@ -2193,12 +2176,12 @@ window.iniciarAppSeguro = async function() {
 
     const btnAdminTopo = document.getElementById('btn-tela-admin');
     if (btnAdminTopo) {
-        if (isAdmin || isSocio) btnAdminTopo.classList.remove('oculto');
+        if (window.podeSuiri('ponto') || window.podeSuiri('financeiro')) btnAdminTopo.classList.remove('oculto');
         else btnAdminTopo.classList.add('oculto');
     }
 
     document.querySelectorAll('.btn-admin-only').forEach(el => {
-        if (isAdmin || isSocio || isGerente) el.classList.remove('oculto'); 
+        if (isAdmin) el.classList.remove('oculto');
         else el.classList.add('oculto');
     });
 

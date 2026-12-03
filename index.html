@@ -615,18 +615,20 @@
                         <select id="suiri-cargo-personalizado"><option value="">Usar o nome do cargo padrão</option></select>
                         <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
                             <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer;">
-                                <input type="checkbox" id="check-is-admin"> <strong data-nome-cargo="administrador">Administrador</strong>
+                                <input type="checkbox" id="check-is-admin" onchange="window.toggleBoxPermissoes()"> <strong data-nome-cargo="administrador">Administrador</strong>
                             </label>
                             <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer;">
-                                <input type="checkbox" id="check-is-socio" onchange="window.toggleBoxPermissoes(this.checked || document.getElementById('check-is-gerente').checked)"> <strong data-nome-cargo="socio">Sócio</strong>
+                                <input type="checkbox" id="check-is-socio"> <strong data-nome-cargo="socio">Sócio</strong>
                             </label>
                             <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer;">
-                                <input type="checkbox" id="check-is-gerente" onchange="window.toggleBoxPermissoes(this.checked || document.getElementById('check-is-socio').checked)"> <strong data-nome-cargo="gerente">Gerente</strong>
+                                <input type="checkbox" id="check-is-gerente"> <strong data-nome-cargo="gerente">Gerente</strong>
                             </label>
                         </div>
 
                         <!-- MATRIZ DE PERMISSÕES MODULARES EM CARDS MODERNOS COM ALINHAMENTO PERFEITO -->
-                        <div id="admin-permissoes-socio-lista" class="oculto" style="border-top: var(--vidro-borda); padding-top: 12px;">
+                        <div id="admin-permissoes-socio-lista" style="border-top: var(--vidro-borda); padding-top: 12px;">
+
+                            <p id="suiri-acesso-cargo" class="status-texto"></p>
 
                             <!-- GRUPO 1: OPERAÇÃO & EQUIPA -->
                             <div class="grupo-permissoes-titulo">📋 Operação & Chão de Loja</div>
@@ -641,7 +643,7 @@
                                 <label class="card-permissao-item">
                                     <div class="card-permissao-info">
                                         <span class="icone-perm">📢</span>
-                                        <span>Publicar / Fixar Avisos no Mural</span>
+                                        <span>Publicar e gerenciar avisos no mural</span>
                                     </div>
                                     <input type="checkbox" class="perm-socio-check" value="avisos">
                                 </label>
@@ -655,7 +657,7 @@
                                 <label class="card-permissao-item">
                                     <div class="card-permissao-info">
                                         <span class="icone-perm">🔍</span>
-                                        <span>Inspecionar Desempenho da Equipe</span>
+                                        <span>Consultar Painel ao vivo</span>
                                     </div>
                                     <input type="checkbox" class="perm-socio-check" value="inspecao">
                                 </label>
@@ -674,7 +676,7 @@
                                 <label class="card-permissao-item">
                                     <div class="card-permissao-info">
                                         <span class="icone-perm">🛍️</span>
-                                        <span>Acesso ao Quadro de Gestão (Menu)</span>
+                                        <span>Gestão de vendas e recebimentos</span>
                                     </div>
                                     <input type="checkbox" class="perm-socio-check" value="gestao" id="check-perm-gestao">
                                 </label>
@@ -744,10 +746,10 @@
                 </div>
 
                     </details>
-                    <div id="inspecao-dados-financeiros" style="font-size: 12px; margin-bottom: 12px;"></div>
+                    <div id="inspecao-dados-financeiros" data-suiri-permissao="financeiro" style="font-size: 12px; margin-bottom: 12px;"></div>
 
                     <!-- CONSUMO & VALES DESDE O ÚLTIMO FECHAMENTO -->
-                    <div style="background: var(--input-bg); padding: 12px; border-radius: 10px; border: var(--vidro-borda); margin-bottom: 12px;">
+                    <div data-suiri-permissao="financeiro" style="background: var(--input-bg); padding: 12px; border-radius: 10px; border: var(--vidro-borda); margin-bottom: 12px;">
                         <span style="font-size: 12px; font-weight: 800; color: var(--cor-primaria); display: block; margin-bottom: 6px;">🧾 Consumo & Vales (Desde o Último Fechamento)</span>
                         <div id="inspecao-lista-consumo-fechamento" style="display: flex; flex-direction: column; gap: 6px;">
                             <p class="status-texto" style="font-size: 11px; text-align: center;">Nenhum consumo ou vale em aberto registrado para este colaborador.</p>
@@ -815,7 +817,7 @@
                     </div>
 
                     <!-- GESTÃO DE FALTA / FOLGA / ATESTADO -->
-                    <div style="background: var(--input-bg); padding: 10px; border-radius: 8px; border: var(--vidro-borda); margin-bottom: 10px;">
+                    <div data-suiri-permissao="ponto" style="background: var(--input-bg); padding: 10px; border-radius: 8px; border: var(--vidro-borda); margin-bottom: 10px;">
                         <span style="font-size: 11px; font-weight: 700; display: block; margin-bottom: 6px;">📅 Registo de Assiduidade (A partir de Hoje)</span>
                         <div style="display: flex; gap: 6px; margin-bottom: 6px;">
                             <select id="select-status-presenca-inspecao" style="font-size: 11px; padding: 6px;" onchange="window.alternarCamposPresencaInspecao(this.value)">
@@ -837,7 +839,7 @@
                     </div>
 
                     <!-- AJUSTAR PONTO -->
-                    <div id="bloco-ajuste-ponto-inspecao" style="background: var(--input-bg); padding: 10px; border-radius: 8px; border: var(--vidro-borda); margin-bottom: 10px;">
+                    <div id="bloco-ajuste-ponto-inspecao" data-suiri-permissao="ponto" style="background: var(--input-bg); padding: 10px; border-radius: 8px; border: var(--vidro-borda); margin-bottom: 10px;">
                         <span style="font-size: 11px; font-weight: 700; color: var(--cor-admin); display: block; margin-bottom: 6px;">🛠️ Ajustar / Corrigir Ponto</span>
 
                         <div style="display: flex; gap: 6px; margin-bottom: 6px;">
@@ -871,11 +873,11 @@
                     </div>
 
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px;">
-                        <button class="btn-secundario" onclick="window.resetarSenhaColaboradorModal()" style="font-size: 11px; padding: 6px;">🔑 Recuperar acesso</button>
-                        <button class="btn-secundario" onclick="window.removerFotoColaboradorModal()" style="font-size: 11px; padding: 6px;">🖼️ Remover Foto</button>
+                        <button class="btn-secundario" data-suiri-admin onclick="window.resetarSenhaColaboradorModal()" style="font-size: 11px; padding: 6px;">🔑 Recuperar acesso</button>
+                        <button class="btn-secundario" data-suiri-admin onclick="window.removerFotoColaboradorModal()" style="font-size: 11px; padding: 6px;">🖼️ Remover Foto</button>
                     </div>
-                    <div id="inspecao-botoes-quitar" style="margin-top: 8px;"></div>
-                    <button class="btn-erro" onclick="window.excluirColaboradorModal(document.getElementById('select-inspecionar-colab').value)" style="padding: 8px; font-size: 11px; margin-top: 8px;">🗑️ Excluir Funcionário</button>
+                    <div id="inspecao-botoes-quitar" data-suiri-permissao="financeiro" style="margin-top: 8px;"></div>
+                    <button class="btn-erro" data-suiri-admin onclick="window.excluirColaboradorModal(document.getElementById('select-inspecionar-colab').value)" style="padding: 8px; font-size: 11px; margin-top: 8px;">🗑️ Excluir Funcionário</button>
                 </div>
             </section>
 
@@ -1027,7 +1029,7 @@
                             <h4><button type="button" class="missao-categoria-toggle" aria-expanded="false" aria-controls="lista-tarefas-abertura" onclick="toggleCategoriaTarefas('lista-tarefas-abertura', this)">
                                 <span>Abertura</span><span id="contador-abertura" class="missao-contador">0</span>
                             </button></h4>
-                            <button type="button" class="missao-reordenar btn-admin-only" onclick="abrirModalReordenar('abertura')" aria-label="Reordenar tarefas de rotina de abertura" title="Reordenar tarefas">
+                            <button type="button" class="missao-reordenar" data-suiri-permissao="tarefas" onclick="abrirModalReordenar('abertura')" aria-label="Reordenar tarefas de rotina de abertura" title="Reordenar tarefas">
                                 <span aria-hidden="true">↕</span>
                             </button>
                         </div>
@@ -1038,7 +1040,7 @@
                             <h4><button type="button" class="missao-categoria-toggle" aria-expanded="false" aria-controls="lista-tarefas-bonus" onclick="toggleCategoriaTarefas('lista-tarefas-bonus', this)">
                                 <span>Manutenção do turno</span><span id="contador-bonus" class="missao-contador">0</span>
                             </button></h4>
-                            <button type="button" class="missao-reordenar btn-admin-only" onclick="abrirModalReordenar('bonus')" aria-label="Reordenar tarefas de manutenção do turno" title="Reordenar tarefas">
+                            <button type="button" class="missao-reordenar" data-suiri-permissao="tarefas" onclick="abrirModalReordenar('bonus')" aria-label="Reordenar tarefas de manutenção do turno" title="Reordenar tarefas">
                                 <span aria-hidden="true">↕</span>
                             </button>
                         </div>
@@ -1049,7 +1051,7 @@
                             <h4><button type="button" class="missao-categoria-toggle" aria-expanded="false" aria-controls="lista-tarefas-fechamento" onclick="toggleCategoriaTarefas('lista-tarefas-fechamento', this)">
                                 <span>Fechamento</span><span id="contador-fechamento" class="missao-contador">0</span>
                             </button></h4>
-                            <button type="button" class="missao-reordenar btn-admin-only" onclick="abrirModalReordenar('fechamento')" aria-label="Reordenar tarefas de rotina de fechamento" title="Reordenar tarefas">
+                            <button type="button" class="missao-reordenar" data-suiri-permissao="tarefas" onclick="abrirModalReordenar('fechamento')" aria-label="Reordenar tarefas de rotina de fechamento" title="Reordenar tarefas">
                                 <span aria-hidden="true">↕</span>
                             </button>
                         </div>
