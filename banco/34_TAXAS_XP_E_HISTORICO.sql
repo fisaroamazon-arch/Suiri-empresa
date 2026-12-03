@@ -11,7 +11,8 @@ alter table public.empresas alter column suiri_historico_fim set default time '2
 update public.empresas set suiri_historico_fim = time '20:00'
 where suiri_historico_inicio = time '06:00' and suiri_historico_fim = time '23:30';
 
-create or replace function suiri_private.total_pontos_jornada(p_inicio timestamptz, p_fim timestamptz, p_perfil uuid default null)
+create or replace function suiri_private.total_pontos_jornada(
+    p_inicio timestamptz, p_fim timestamptz, p_perfil uuid, p_sem_execucao uuid)
 returns table (perfil_id uuid, total bigint)
 language sql stable set search_path = ''
 as $$
@@ -42,6 +43,7 @@ as $$
         select i.perfil_id, range_agg(tstzrange(greatest(i.inicio,l.inicio), least(i.fim,l.fim),'[)')) as faixa
         from suiri_private.atividade_pontos i join limites l on i.empresa_id=l.empresa
         where (p_perfil is null or i.perfil_id=p_perfil)
+            and i.execucao is distinct from p_sem_execucao
             and i.inicio<l.fim and (i.fim is null or i.fim>l.inicio)
             and greatest(i.inicio,l.inicio)<least(i.fim,l.fim) group by i.perfil_id
     ), tempos as (
@@ -82,6 +84,16 @@ as $$
     )
     select p.perfil_id, sum(p.pontos_centavos)::bigint from pontos p
     group by p.perfil_id having sum(p.pontos_centavos)>0
+$$;
+
+revoke all on function suiri_private.total_pontos_jornada(timestamptz,timestamptz,uuid,uuid)
+    from public, anon, authenticated;
+
+create or replace function suiri_private.total_pontos_jornada(p_inicio timestamptz, p_fim timestamptz, p_perfil uuid default null)
+returns table (perfil_id uuid, total bigint)
+language sql stable set search_path = ''
+as $$
+    select * from suiri_private.total_pontos_jornada(p_inicio, p_fim, p_perfil, null)
 $$;
 
 notify pgrst, 'reload schema';

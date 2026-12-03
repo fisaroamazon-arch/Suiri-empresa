@@ -151,10 +151,15 @@ window.processarFilaOffline = async function() {
             if (inserts[item.tipo]) query = cliente.from(inserts[item.tipo]).insert([p]);
             else if (item.tipo === 'consumo_rpc') query = cliente.rpc('suiri_lancar_consumo',p);
             else if (item.tipo === 'ponto_update') query = window.enviarSaidaPonto(p);
+            else if (item.tipo === 'tarefa_concluir') query = window.enviarConclusaoTarefaSuiri(p);
             else if (item.tipo === 'tarefa_update') query = cliente.from('tarefas').update(p.dados).eq('id',p.id);
             else if (item.tipo === 'aviso_leitura') query = cliente.rpc('suiri_ler_aviso',{p_id:String(p.id)});
             else { window.mostrarToast('Há uma ação offline desconhecida. Ela foi preservada para revisão.', 'erro'); break; }
             const r = await query;
+            if (item.tipo === 'tarefa_concluir' && !r.error && suiriChaveFila() === chave) {
+                if (r.data) window.celebrarConclusaoSuiri(p.execucao);
+                else window.mostrarToast('Uma tarefa da fila offline já mudou. Confira o estado atual.', 'info');
+            }
             if (r.error) {
                 let repetida = false;
                 if (r.error.code === '23505' && p.suiri_operacao_id && inserts[item.tipo]) {
@@ -708,7 +713,7 @@ function suiriMontarUI() {
             </label>
             <button type="button" class="btn-secundario" data-suiri-visual-leve>Ativar modo leve</button>
         </div>
-        <label class="suiri-ajuste"><div><strong>Abrir menu com um gesto</strong><p>Na área do app, deslize para a direita fora de campos e botões.</p></div><input type="checkbox" id="suiri-gestos"></label><div class="suiri-ajuste"><div><strong id="ajustes-empresa-nome">Sua empresa</strong><p id="ajustes-empresa-cnpj"></p></div><button type="button" class="btn-secundario" data-suiri-admin onclick="window.abrirModalPerfilEmpresa()">Editar empresa</button></div><section id="suiri-ranking-ajustes" data-suiri-admin hidden><label class="suiri-ajuste"><strong>Progresso e ranking da equipe</strong><input id="suiri-ranking-habilitado" type="checkbox" aria-describedby="suiri-ranking-config-status" disabled></label><p id="suiri-ranking-config-status" class="status-texto" role="status"></p></section><button type="button" class="btn-secundario" onclick="fazerLogoff()">Sair da conta</button><div class="suiri-zona-exclusao"><h3>Exclusões definitivas</h3><p>Leia a confirmação com atenção. O último administrador precisa transferir a administração antes de excluir somente sua conta.</p><button type="button" class="btn-erro" data-suiri-acao="excluir-conta">Excluir minha conta</button><div data-suiri-admin><p>Excluir a empresa remove os dados do aplicativo e as contas de todos os membros vinculados.</p><button type="button" class="btn-erro" data-suiri-acao="excluir-empresa">Excluir empresa e todos os acessos</button></div></div><p id="fila-antiga-aviso" class="oculto">Há dados de uma fila offline antiga neste aparelho. Eles foram preservados e não serão enviados automaticamente, pois não registravam o dono da conta.</p></section></main>`);
+        <label class="suiri-ajuste"><div><strong>Abrir menu com um gesto</strong><p>Deslize para a direita para abrir o menu e para a esquerda para fechar.</p></div><input type="checkbox" id="suiri-gestos"></label><div class="suiri-ajuste"><div><strong id="ajustes-empresa-nome">Sua empresa</strong><p id="ajustes-empresa-cnpj"></p></div><button type="button" class="btn-secundario" data-suiri-admin onclick="window.abrirModalPerfilEmpresa()">Editar empresa</button></div><section id="suiri-ranking-ajustes" data-suiri-admin hidden><label class="suiri-ajuste"><strong>Progresso e ranking da equipe</strong><input id="suiri-ranking-habilitado" type="checkbox" aria-describedby="suiri-ranking-config-status" disabled></label><p id="suiri-ranking-config-status" class="status-texto" role="status"></p></section><button type="button" class="btn-secundario" onclick="fazerLogoff()">Sair da conta</button><div class="suiri-zona-exclusao"><h3>Exclusões definitivas</h3><p>Leia a confirmação com atenção. O último administrador precisa transferir a administração antes de excluir somente sua conta.</p><button type="button" class="btn-erro" data-suiri-acao="excluir-conta">Excluir minha conta</button><div data-suiri-admin><p>Excluir a empresa remove os dados do aplicativo e as contas de todos os membros vinculados.</p><button type="button" class="btn-erro" data-suiri-acao="excluir-empresa">Excluir empresa e todos os acessos</button></div></div><p id="fila-antiga-aviso" class="oculto">Há dados de uma fila offline antiga neste aparelho. Eles foram preservados e não serão enviados automaticamente, pois não registravam o dono da conta.</p></section></main>`);
     suiriEl('conteudo-gestao-compras-contas').insertAdjacentHTML('afterbegin',`<section id="comercial-suiri" class="painel-unificado-bloco"><div class="comercial-cabecalho"><div><h2>Vendas e recebimentos</h2></div><button type="button" class="btn-principal" data-suiri-acao="nova-venda">+ Nova venda</button></div><div class="suiri-kpis"><div><span>A receber</span><strong id="suiri-total-receber">—</strong></div><div><span>Em atraso</span><strong id="suiri-total-atrasado">—</strong></div><div><span>Clientes ativos</span><strong id="suiri-total-clientes">—</strong></div></div><div class="suiri-tabs" role="tablist" aria-label="Gestão comercial"><button type="button" role="tab" data-comercial-tab="receber" aria-selected="true">↗ Contas a receber</button><button type="button" role="tab" data-comercial-tab="contatos" aria-selected="false">♧ Clientes e fornecedores</button></div><p id="comercial-status" role="status"></p><div data-comercial-painel="receber"><div class="suiri-filtros"><label class="sr-only" for="comercial-busca">Buscar vendas</label><input id="comercial-busca" placeholder="Buscar cliente ou produto…"><select id="comercial-situacao" aria-label="Situação"><option value="aberto">Em aberto</option><option value="atrasada">Em atraso</option><option value="paga">Recebidas</option><option value="cancelada">Canceladas</option><option value="todas">Todas</option></select><select id="filtro-comercial-pessoa" aria-label="Cliente"></select></div><details class="suiri-detalhes"><summary>Período e exportação</summary><div class="suiri-filtros"><label>Vendas de<input type="date" id="comercial-inicio"></label><label>Até<input type="date" id="comercial-fim"></label><button type="button" class="btn-secundario" data-suiri-acao="csv">↓ Planilha CSV</button><button type="button" class="btn-secundario" data-suiri-acao="pdf-comercial">▥ Relatório PDF</button></div></details><div id="suiri-vendas-lista"></div></div><div data-comercial-painel="contatos" class="oculto"><div class="suiri-filtros"><select id="contato-filtro" aria-label="Tipo de cadastro"><option value="cliente">Clientes</option><option value="fornecedor">Fornecedores</option></select><input id="contato-busca" placeholder="Buscar nome, documento ou telefone…" aria-label="Buscar contato"><button type="button" class="btn-principal" data-suiri-acao="novo-contato">+ Cadastrar</button></div><div id="suiri-contatos-lista"></div></div></section><div class="suiri-atalhos" aria-label="Seções de Gestão"><button type="button" data-atalho-suiri="comercial">Vendas e recebimentos</button><button type="button" data-atalho-suiri="pagar">Contas a pagar</button><button type="button" data-atalho-suiri="compras">Compras</button><button type="button" data-atalho-suiri="vales" hidden>Vales</button><button type="button" data-atalho-suiri="caixa">Caixa</button></div>`);
     suiriEl('form-lancar-vale')?.addEventListener('submit', event => {
         event.preventDefault();
@@ -797,7 +802,7 @@ function suiriMontarUI() {
         window.suiriAbrirRanking?.();
     });
     abrirMenu.addEventListener('pointerdown', evento => {
-        if (evento.button !== 0 || !suiriGestoMenuAtivo()) return;
+        if (evento.pointerType === 'touch' || evento.button !== 0 || !suiriGestoMenuAtivo()) return;
         arrastoMenu = {id: evento.pointerId, x: evento.clientX, y: evento.clientY};
         abrirMenu.setPointerCapture?.(evento.pointerId);
     });
@@ -806,7 +811,7 @@ function suiriMontarUI() {
         const dx = evento.clientX - arrastoMenu.x;
         const dy = evento.clientY - arrastoMenu.y;
         arrastoMenu = undefined;
-        if (dx >= 32 && dx >= Math.abs(dy) * 1.8) mostrarMenu();
+        if (dx >= 25 && dx >= Math.abs(dy) * 1.25) mostrarMenu();
     });
     abrirMenu.addEventListener('lostpointercapture', () => { arrastoMenu = undefined; });
     suiriEl('suiri-menu-fechar').addEventListener('click', () => menu.close());
@@ -824,44 +829,52 @@ function suiriMontarUI() {
     });
     observarSessaoDoMenu.observe(telaApp, {attributes:true, attributeFilter:['class']});
 
-    let deslize;
-    const ignora = 'input, textarea, select, button, a, summary, label, canvas, video, dialog, [contenteditable], [draggable="true"], .modal-overlay, .autocomplete-container, .suiri-tabs';
-    telaApp.addEventListener('touchstart', evento => {
-        deslize = undefined;
-        if (evento.touches.length !== 1 || !perfilAtual || !suiriGestoMenuAtivo()
-            || haJanelaAberta() || evento.target.closest(ignora)) return;
-
-        // Relatórios e listas com rolagem horizontal continuam usando o próprio gesto.
-        for (let elemento = evento.target; elemento && elemento !== telaApp; elemento = elemento.parentElement) {
-            const rolagem = getComputedStyle(elemento).overflowX;
-            if (['auto', 'scroll'].includes(rolagem) && elemento.scrollWidth > elemento.clientWidth + 4) return;
-        }
-
-        const toque = evento.touches[0];
-        deslize = {id: toque.identifier, x: toque.clientX, y: toque.clientY, inicio: evento.timeStamp};
-    }, {passive:true});
-    telaApp.addEventListener('touchmove', evento => {
-        if (!deslize) return;
-        const toque = evento.touches[0];
-        if (evento.touches.length !== 1 || toque.identifier !== deslize.id) {
+    function ouvirDeslize(superficie, direcao, disponivel, concluir) {
+        let deslize;
+        const edicao = 'input, textarea, select, canvas, video, [contenteditable], [draggable="true"], .modal-overlay, .autocomplete-container';
+        superficie.addEventListener('touchstart', evento => {
             deslize = undefined;
-            return;
-        }
-        const dx = toque.clientX - deslize.x;
-        const dy = Math.abs(toque.clientY - deslize.y);
-        if (dx < -18 || (dy > 18 && dy > Math.abs(dx))) deslize = undefined;
-    }, {passive:true});
-    telaApp.addEventListener('touchend', evento => {
-        const origem = deslize;
-        deslize = undefined;
-        if (!origem || evento.timeStamp - origem.inicio > 850 || !suiriGestoMenuAtivo()) return;
-        const toque = Array.from(evento.changedTouches).find(item => item.identifier === origem.id);
-        if (!toque) return;
-        const dx = toque.clientX - origem.x;
-        const dy = toque.clientY - origem.y;
-        if (dx >= 85 && dx >= Math.abs(dy) * 1.8) mostrarMenu();
-    }, {passive:true});
-    telaApp.addEventListener('touchcancel', () => { deslize = undefined; }, {passive:true});
+            if (evento.touches.length !== 1 || !perfilAtual || !suiriGestoMenuAtivo()
+                || !disponivel() || evento.target.closest(edicao)) return;
+            for (let elemento = evento.target; elemento && elemento !== superficie; elemento = elemento.parentElement) {
+                const rolagem = getComputedStyle(elemento).overflowX;
+                if (['auto', 'scroll'].includes(rolagem) && elemento.scrollWidth > elemento.clientWidth + 4) return;
+            }
+            const toque = evento.touches[0];
+            deslize = {id: toque.identifier, x: toque.clientX, y: toque.clientY, inicio: evento.timeStamp};
+        }, {passive:true});
+        superficie.addEventListener('touchmove', evento => {
+            if (!deslize) return;
+            const toque = evento.touches[0];
+            if (evento.touches.length !== 1 || toque.identifier !== deslize.id) {
+                deslize = undefined;
+                return;
+            }
+            const horizontal = direcao * (toque.clientX - deslize.x);
+            const vertical = Math.abs(toque.clientY - deslize.y);
+            if (horizontal < -20 || (vertical >= 22 && vertical > Math.abs(horizontal) * 1.25)) {
+                deslize = undefined;
+            } else if (horizontal >= 16 && horizontal >= vertical * 1.25 && evento.cancelable) {
+                evento.preventDefault();
+            }
+        }, {passive:false});
+        superficie.addEventListener('touchend', evento => {
+            const origem = deslize;
+            deslize = undefined;
+            if (!origem || evento.timeStamp - origem.inicio > 1200 || !suiriGestoMenuAtivo() || !disponivel()) return;
+            const toque = Array.from(evento.changedTouches).find(item => item.identifier === origem.id);
+            if (!toque) return;
+            const horizontal = direcao * (toque.clientX - origem.x);
+            const vertical = Math.abs(toque.clientY - origem.y);
+            if (horizontal < 46 || horizontal < vertical * 1.25) return;
+            // Um deslize começado em um botão não deve disparar também o toque.
+            if (evento.cancelable) evento.preventDefault();
+            concluir();
+        }, {passive:false});
+        superficie.addEventListener('touchcancel', () => { deslize = undefined; }, {passive:true});
+    }
+    ouvirDeslize(telaApp, 1, () => !haJanelaAberta(), mostrarMenu);
+    ouvirDeslize(menu, -1, () => haJanelaAberta() === menu, () => menu.close());
 }
 suiriMontarUI();
 

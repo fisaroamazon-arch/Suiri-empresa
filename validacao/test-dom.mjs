@@ -421,6 +421,17 @@ await win.carregarPainelAoVivo();
 assert.match(el('lista-historico-diario').textContent, /Rotina QA do Ao vivo/);
 await db.query('delete from suiri_historico_tarefas where tarefa_id=$1', [rotinaAoVivo.id]);
 await db.query('delete from tarefas where id=$1', [rotinaAoVivo.id]);
+const {rows: [missaoCelebracao]} = await como(db, adminMissao, `
+    insert into tarefas (empresa_id,titulo,criado_por,assumido_por,status,hora_inicio)
+    values ($1,'Conclusão para celebrar',$2,$2,'em_andamento',now()) returning id
+`, [empresaMissao, adminMissao]);
+await win.carregarTarefas();
+const conclusaoCelebracao = win.concluirTarefa(missaoCelebracao.id);
+click('[data-operacao-confirmar]');
+await conclusaoCelebracao;
+assert.match(sel('.toast-celebracao').textContent, /Parabéns|Mais uma tarefa feita|Mandou bem/);
+await db.query('delete from suiri_historico_tarefas where tarefa_id=$1', [missaoCelebracao.id]);
+await db.query('delete from tarefas where id=$1', [missaoCelebracao.id]);
 await win.carregarTarefas();
 console.log('Ao vivo e Missão: Pegar expande, subtarefas iniciam, finalizam e reabrem, e a tarefa exige confirmação: PASS');
 
@@ -987,12 +998,19 @@ await como(db, users[emailsTeste.admin].id,
     'update empresas set ponto_raio_m = 75 where id = $1', [empresaGPS]);
 await responderOperacao('#btn-ponto-entrada', /entrar no turno/, false);
 assert.equal((await db.query('select id from livro_ponto where perfil_id = $1', [funcionarioGPS])).rows.length, 0);
+assert.equal(el('suiri-mensagem-entrada').open, false);
 await responderOperacao('#btn-ponto-entrada', /entrar no turno/);
 await esperar(() => el('toast-container').textContent.includes('fora da área'));
 assert.equal((await db.query('select id from livro_ponto where perfil_id = $1', [funcionarioGPS])).rows.length, 0);
+assert.equal(el('suiri-mensagem-entrada').open, false);
 localPonto = coordenadasQA;
 await responderOperacao('#btn-ponto-entrada', /entrar no turno/);
 await esperar(() => !el('btn-ponto-saida').classList.contains('oculto'));
+assert.equal(el('suiri-mensagem-entrada').open, true);
+assert.equal(el('suiri-mensagem-entrada-titulo').textContent, 'Entrada registrada');
+assert.ok(sel('#suiri-mensagem-entrada blockquote').textContent.length > 20);
+click('[data-mensagem-entrada-fechar]');
+assert.equal(el('suiri-mensagem-entrada').open, false);
 localPonto = {...coordenadasQA, latitude: coordenadasQA.latitude + 0.01};
 el('toast-container').replaceChildren();
 await responderOperacao('#btn-ponto-saida', /sair do turno/);
@@ -1085,15 +1103,16 @@ await abrir(users[emailsTeste.staff]);
 const bad=await win.executarOuOffline('vale_insert',{valor:1},async()=>({error:{code:'42501',message:'Sem permissão'}}));assert.ok(bad.error);assert.equal(win.obterFilaOffline().length,0);console.log('server rejection is not offline success: PASS');
 const menuGesto = el('suiri-menu-lateral');
 function toque(target, tipo, pontos) {
-    const evento = new win.Event(tipo, {bubbles:true});
+    const evento = new win.Event(tipo, {bubbles:true,cancelable:true});
     const campo = tipo === 'touchend' ? 'changedTouches' : 'touches';
     Object.defineProperty(evento, campo, {value:pontos.map(([clientX,clientY,identifier=1]) => ({clientX,clientY,identifier}))});
     target.dispatchEvent(evento);
+    return evento;
 }
 function gesto(target, inicio, fim, movimentos = []) {
     toque(target, 'touchstart', [inicio]);
     for (const ponto of movimentos) toque(target, 'touchmove', [ponto]);
-    toque(target, 'touchend', [fim]);
+    return toque(target, 'touchend', [fim]);
 }
 const tarefasGesto = el('secao-tarefas');
 gesto(tarefasGesto, [235,400], [65,405]);
@@ -1102,11 +1121,15 @@ assert.ok(!el('conteudo-operacional').classList.contains('oculto'));
 gesto(tarefasGesto, [65,400], [235,405]);
 assert.equal(menuGesto.open,true);
 assert.ok(!el('conteudo-operacional').classList.contains('oculto'));
-menuGesto.close();
+assert.equal(gesto(el('suiri-menu-ajustes'), [160,300], [101,324]).defaultPrevented,true);
+assert.equal(menuGesto.open,false);
 
 gesto(tarefasGesto, [65,400], [235,560], [[69,450]]);
-gesto(tarefasGesto, [65,400], [110,402]);
-gesto(el('btn-tarefa-autonoma'), [65,400], [235,405]);
+assert.equal(gesto(tarefasGesto, [65,400], [95,402]).defaultPrevented,false);
+assert.equal(menuGesto.open,false);
+assert.equal(gesto(el('btn-tarefa-autonoma'), [65,400], [124,424]).defaultPrevented,true);
+assert.equal(menuGesto.open,true);
+menuGesto.close();
 toque(tarefasGesto, 'touchstart', [[65,400],[75,410,2]]);
 toque(tarefasGesto, 'touchend', [[235,405]]);
 assert.equal(menuGesto.open,false);
@@ -1259,6 +1282,9 @@ const offlineUser=users[emailsTeste.novo].id;
 await esperar(()=>!el('btn-ponto-entrada').classList.contains('oculto'));
 Object.defineProperty(win.navigator,'onLine',{value:false,configurable:true});
 await responderOperacao('#btn-ponto-entrada', /entrar no turno/);await esperar(()=>win.obterFilaOffline().length===1 && !el('btn-ponto-saida').classList.contains('oculto'));
+assert.equal(el('suiri-mensagem-entrada-titulo').textContent, 'Entrada salva no aparelho');
+assert.match(sel('[data-mensagem-entrada-status]').textContent, /Aguardando sincronização/);
+click('[data-mensagem-entrada-fechar]');
 await responderOperacao('#btn-ponto-saida', /sair do turno/);await esperar(()=>win.obterFilaOffline().length===2 && el('status-ponto').textContent.includes('Aguardando sincronização'));
 Object.defineProperty(win.navigator,'onLine',{value:true,configurable:true});await win.processarFilaOffline();assert.equal(win.obterFilaOffline().length,0);
 const pontosOffline=(await db.query('select * from livro_ponto where perfil_id=$1',[offlineUser])).rows;assert.equal(pontosOffline.length,1);assert.ok(pontosOffline[0].horario_saida);console.log('offline clock in/out then replay: one complete record PASS');

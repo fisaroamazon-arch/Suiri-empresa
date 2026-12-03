@@ -64,6 +64,15 @@ for (const tipo of ['uuid','bigint']) {
         await db.query('update suiri_private.vigencia_pontos_jornada set taxa_atual_desde=$1',[inicio]);
         assert.deepEqual(await totais(a),{[a.id]:24000,[b.id]:25200});
         assert.deepEqual(await totais(c),{});
+        await aplicar('36_XP_DA_TAREFA');
+        const execucao = (await db.query(`
+            select execucao from suiri_private.atividade_pontos
+            where perfil_id=$1 and inicio=$2`,[a.id,hora('08:30')])).rows[0].execucao;
+        const xpDaTarefa = async pessoa => (await como(db,pessoa.id,
+            'select public.suiri_xp_da_tarefa_v1($1) as xp',[execucao])).rows[0].xp;
+        assert.equal(Number(await xpDaTarefa(a)),6);
+        assert.equal(await xpDaTarefa(b),null);
+        assert.equal(await xpDaTarefa(c),null);
         const horarios = await db.query('select suiri_historico_fim from empresas order by suiri_historico_fim');
         assert.deepEqual(horarios.rows.map(linha => linha.suiri_historico_fim),['20:00:00','22:00:00']);
 

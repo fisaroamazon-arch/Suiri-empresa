@@ -225,6 +225,41 @@ window.carregarStatusPonto = async function() {
     }
 };
 
+const mensagensDoTurno = [
+    'Comece pelo que mais importa. Um bom primeiro passo ajuda a organizar o restante do turno.',
+    'Se a equipe estiver corrida, pergunte onde sua ajuda faz mais diferença.',
+    'Combine as prioridades no início. Uma conversa breve evita retrabalho mais tarde.',
+    'Terminar com cuidado também é uma forma de respeitar o tempo da equipe.',
+    'Avise cedo quando algo impedir uma tarefa. Isso dá tempo para a equipe se reorganizar.',
+    'Divida uma tarefa grande em passos pequenos. Fica mais fácil começar e pedir ajuda.',
+    'Deixe o próximo turno bem informado. Diga o que foi feito e o que ainda precisa de atenção.',
+    'Um espaço organizado ajuda todo mundo a encontrar o que precisa.',
+    'Se surgir uma dúvida, vale confirmar antes de improvisar.',
+    'Quando receber ajuda, diga o que funcionou. Esse retorno facilita o próximo turno.',
+    'Cada pessoa vê uma parte do trabalho. Escutar quem está ao lado ajuda a enxergar o todo.',
+    'Na correria, confira o essencial antes de passar à próxima tarefa.'
+];
+
+function mostrarMensagemDeEntrada(dataLocal, offline) {
+    const dia = Date.parse(dataLocal + 'T00:00:00Z') / 86400000;
+    const mensagem = mensagensDoTurno[dia % mensagensDoTurno.length] || mensagensDoTurno[0];
+    const titulo = offline ? 'Entrada salva no aparelho' : 'Entrada registrada';
+    const dialogo = document.getElementById('suiri-mensagem-entrada');
+    if (typeof dialogo.showModal !== 'function') {
+        window.mostrarToast(titulo + '. ' + (offline ? 'Aguardando sincronização. ' : '') + mensagem);
+        return;
+    }
+    dialogo.querySelector('h2').textContent = titulo;
+    const status = dialogo.querySelector('[data-mensagem-entrada-status]');
+    status.hidden = !offline;
+    status.textContent = offline ? 'Aguardando sincronização.' : '';
+    dialogo.querySelector('blockquote').textContent = mensagem;
+    if (!dialogo.open) dialogo.showModal();
+}
+
+const mensagemEntrada = document.getElementById('suiri-mensagem-entrada');
+mensagemEntrada.querySelector('[data-mensagem-entrada-fechar]').addEventListener('click', () => mensagemEntrada.close());
+
 async function registrarPonto(evento, saida) {
     const botao = evento.currentTarget;
     const uid = usuarioAtual?.id;
@@ -260,7 +295,7 @@ async function registrarPonto(evento, saida) {
             if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
             if (res?.error) throw new Error('Não foi possível registrar a entrada: ' + res.error.message);
             window.somIniciarTarefa();
-            window.mostrarToast(res.offline ? 'Entrada salva no aparelho. Aguardando sincronização.' : 'Entrada registrada.');
+            mostrarMensagemDeEntrada(payload.data_registro, res.offline);
         } else {
             const ehFreelance = perfilAtual?.tipo_contrato === 'freelance';
             const payload = {
@@ -781,6 +816,32 @@ window.entrarComoAjudante = async function(id) {
     }
 };
 
+const celebracoesTarefa = ['Parabéns! Tarefa concluída.', 'Boa! Mais uma tarefa feita.', 'Mandou bem! Tarefa finalizada.'];
+const formatoXpTarefa = new Intl.NumberFormat('pt-BR', {maximumFractionDigits: 2});
+
+window.enviarConclusaoTarefaSuiri = function({id, dados, execucao}) {
+    let consulta = cliente.from('tarefas').update(dados).eq('id', id).eq('status', 'em_andamento');
+    if (execucao) consulta = consulta.eq('suiri_execucao_pontos', execucao);
+    return consulta.select('id').maybeSingle();
+};
+
+window.celebrarConclusaoSuiri = function(execucao) {
+    const uid = usuarioAtual?.id;
+    const empresa = empresaAtualId;
+    if (!uid || !empresa) return;
+    window.somConcluirTarefa?.();
+    const frase = celebracoesTarefa[Math.floor(Math.random() * celebracoesTarefa.length)];
+    const celebracao = window.mostrarToast(frase, 'celebracao');
+    if (!execucao) return;
+    Promise.resolve(cliente.rpc('suiri_xp_da_tarefa_v1', {p_execucao: execucao})).then(({data, error}) => {
+        const xp = Number(data);
+        if (usuarioAtual?.id === uid && empresaAtualId === empresa && celebracao?.isConnected
+            && !error && Number.isFinite(xp) && xp > 0) {
+            celebracao.firstElementChild.textContent = `${frase} Você ganhou +${formatoXpTarefa.format(xp)} XP extra.`;
+        }
+    }).catch(() => {});
+};
+
 window.concluirTarefa = async function(id) {
     const uid = usuarioAtual?.id;
     const empresa = empresaAtualId;
@@ -835,8 +896,23 @@ window.concluirTarefa = async function(id) {
         return;
     }
 
-    await atualizarStatusTarefa(id,{status:'concluida',hora_fim:new Date().toISOString(),ultimo_reinicio:window.dataLocal()},'Excelente! Tarefa finalizada.','concluir');
-
+    const payload = {
+        id,
+        execucao: tarefa.suiri_execucao_pontos,
+        dados: {status: 'concluida', hora_fim: new Date().toISOString(), ultimo_reinicio: window.dataLocal()}
+    };
+    const resultado = await window.executarOuOffline('tarefa_concluir', payload,
+        () => window.enviarConclusaoTarefaSuiri(payload));
+    if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
+    if (resultado.error) return window.mostrarToast('Não foi possível concluir: ' + resultado.error.message, 'erro');
+    if (resultado.offline) {
+        window.mostrarToast('Conclusão salva no aparelho. Aguardando sincronização.');
+    } else if (!resultado.data) {
+        window.mostrarToast('A tarefa mudou. Confira o estado atualizado.', 'info');
+    } else {
+        window.celebrarConclusaoSuiri(payload.execucao);
+    }
+    await window.carregarTarefas();
 };
 
 // ------------------ HOMOLOGAÇÃO DE TAREFA AUTÓNOMA ------------------
