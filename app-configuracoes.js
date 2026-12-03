@@ -10,7 +10,7 @@
         suiri_entrada_prevista: '09:30',
         suiri_falta_a_partir: '14:30'
     };
-    const podeEditarEquipe = () => !!(perfilAtual?.is_admin || perfilAtual?.is_socio || perfilAtual?.is_gerente);
+    const podeEditarEquipe = () => ['setores', 'financeiro'].some(window.podeSuiri);
     const empresaDaSessao = () => empresaAtualId != null && String(dadosEmpresaAtual?.id) === String(empresaAtualId)
         ? dadosEmpresaAtual : null;
 
@@ -63,14 +63,16 @@
     const dadosColab = editorEquipe.querySelector('#suiri-config-dados-colaborador');
     const editorNome = el('bloco-modificar-nome-inspecao');
     const editorContrato = el('bloco-contrato-salario-inspecao');
+    const editorSetor = el('funcionario-setor');
+    editorSetor.setAttribute('data-suiri-permissao', 'setores');
+    editorContrato.setAttribute('data-suiri-permissao', 'financeiro');
     const controlePonto = document.createElement('label');
     controlePonto.className = 'suiri-ajuste';
     controlePonto.setAttribute('data-suiri-admin', '');
     controlePonto.innerHTML = `<div><strong>Livre ponto</strong><p>Ao desativar, este perfil fica dispensado de registrar entrada e saída.</p></div>
         <input type="checkbox" id="suiri-config-livre-ponto">`;
     const pontoConfig = controlePonto.querySelector('input');
-    const pontoRelatorio = el('inspecao-controle-livre-ponto');
-    dadosColab.append(controlePonto, el('suiri-cargos-editor'), editorNome, editorContrato);
+    dadosColab.append(controlePonto, el('suiri-cargos-editor'), editorSetor, editorNome, editorContrato);
 
     const padraoCargos = {administrador: 'Administrador', socio: 'Sócio', gerente: 'Gerente', funcionario: 'Funcionário'};
     let cargosEmpresa;
@@ -165,44 +167,38 @@
 
     function atualizarPontoRelatorio(id) {
         const pessoa = mapaPerfis[id];
-        pontoRelatorio.checked = pessoa?.suiri_livre_ponto !== false;
-        pontoRelatorio.disabled = !perfilAtual?.is_admin || typeof pessoa?.suiri_livre_ponto !== 'boolean';
         el('inspecao-livre-ponto').textContent = pessoa?.suiri_livre_ponto === false
             ? 'Livre ponto desativado · dispensado de registrar ponto' : 'Livre ponto ativo';
     }
 
-    function vincularPonto(campo, seletor) {
-        campo.addEventListener('change', async () => {
-            const id = el(seletor).value;
-            const uid = usuarioAtual?.id;
-            const empresa = empresaAtualId;
-            if (!id || !perfilAtual?.is_admin || !mapaPerfis[id]) return;
-            campo.disabled = true;
-            try {
-                const {data, error} = await cliente.from('perfis').update({suiri_livre_ponto: campo.checked})
-                    .eq('empresa_id', empresa).eq('id', id).select('suiri_livre_ponto').single();
-                if (empresaAtualId !== empresa || usuarioAtual?.id !== uid) return;
-                if (error || !data) throw error;
-                mapaPerfis[id].suiri_livre_ponto = data.suiri_livre_ponto;
-                if (id === uid) {
-                    perfilAtual.suiri_livre_ponto = data.suiri_livre_ponto;
-                    void window.carregarStatusPonto();
-                }
-                window.mostrarToast('Livre ponto atualizado.');
-            } catch {
-                if (empresaAtualId === empresa && usuarioAtual?.id === uid) window.mostrarToast('Não foi possível atualizar o Livre ponto.', 'erro');
-            } finally {
-                if (empresaAtualId === empresa && usuarioAtual?.id === uid) {
-                    atualizarPontoRelatorio(el('select-inspecionar-colab').value);
-                    const selecionado = mapaPerfis[el('suiri-config-colaborador').value];
-                    pontoConfig.checked = selecionado?.suiri_livre_ponto !== false;
-                    pontoConfig.disabled = !perfilAtual?.is_admin || typeof selecionado?.suiri_livre_ponto !== 'boolean';
-                }
+    pontoConfig.addEventListener('change', async () => {
+        const id = el('suiri-config-colaborador').value;
+        const uid = usuarioAtual?.id;
+        const empresa = empresaAtualId;
+        if (!id || !perfilAtual?.is_admin || !mapaPerfis[id]) return;
+        pontoConfig.disabled = true;
+        try {
+            const {data, error} = await cliente.from('perfis').update({suiri_livre_ponto: pontoConfig.checked})
+                .eq('empresa_id', empresa).eq('id', id).select('suiri_livre_ponto').single();
+            if (empresaAtualId !== empresa || usuarioAtual?.id !== uid) return;
+            if (error || !data) throw error;
+            mapaPerfis[id].suiri_livre_ponto = data.suiri_livre_ponto;
+            if (id === uid) {
+                perfilAtual.suiri_livre_ponto = data.suiri_livre_ponto;
+                void window.carregarStatusPonto();
             }
-        });
-    }
-    vincularPonto(pontoConfig, 'suiri-config-colaborador');
-    vincularPonto(pontoRelatorio, 'select-inspecionar-colab');
+            window.mostrarToast('Livre ponto atualizado.');
+        } catch {
+            if (empresaAtualId === empresa && usuarioAtual?.id === uid) window.mostrarToast('Não foi possível atualizar o Livre ponto.', 'erro');
+        } finally {
+            if (empresaAtualId === empresa && usuarioAtual?.id === uid) {
+                atualizarPontoRelatorio(el('select-inspecionar-colab').value);
+                const selecionado = mapaPerfis[el('suiri-config-colaborador').value];
+                pontoConfig.checked = selecionado?.suiri_livre_ponto !== false;
+                pontoConfig.disabled = !perfilAtual?.is_admin || typeof selecionado?.suiri_livre_ponto !== 'boolean';
+            }
+        }
+    });
 
     const catalogo = document.createElement('button');
     catalogo.type = 'button';
@@ -232,8 +228,7 @@
     const empresaEquipe = ['empresa', 'funcionamento', 'equipe', 'convites', 'categorias', 'ferramentas', 'gamificacao', 'navegacao'];
     const podeAbrirSecao = chave => principais.includes(chave)
         || (chave === 'equipe' && podeEditarEquipe())
-        || (chave === 'empresa' && (podeEditarEquipe() || window.podeSuiri('setores')))
-        || (chave === 'categorias' && ['compras', 'gestao'].some(window.podeSuiri))
+        || (chave === 'categorias' && ['compras', 'gestao', 'contas'].some(window.podeSuiri))
         || (empresaEquipe.includes(chave) && !!perfilAtual?.is_admin);
 
     const subMenu = document.createElement('details');
@@ -286,9 +281,9 @@
         if (perfilAtual.is_admin) {
             window.carregarDetalhesCargos(id);
             cargoPerfil.value = pessoa.suiri_cargo_personalizado || '';
-            el('admin-select-novo-setor').value = pessoa.setor || '';
         }
-        editorNome.classList.toggle('oculto', !(perfilAtual.is_admin || perfilAtual.is_socio));
+        el('admin-select-novo-setor').value = pessoa.setor || '';
+        editorNome.classList.toggle('oculto', !perfilAtual.is_admin);
         el('input-novo-nome-inspecao').value = pessoa.nome || '';
         el('input-novo-whatsapp-inspecao').value = pessoa.telefone_whatsapp || '';
         const tipo = pessoa.tipo_contrato || 'fixo';
@@ -356,19 +351,11 @@
         }
     });
 
-    document.addEventListener('click', evento => {
-        const atalho = evento.target.closest('[data-secao-config]');
-        if (!atalho) return;
-        const chave = atalho.dataset.secaoConfig;
+    menu.addEventListener('click', evento => {
+        const chave = evento.target.closest('[data-secao-config]')?.dataset.secaoConfig;
         if (!grupos.has(chave) || !podeAbrirSecao(chave)) return;
-        const veioDoMenu = menu.contains(atalho);
-        if (veioDoMenu) el('suiri-menu-lateral').close();
+        el('suiri-menu-lateral').close();
         window.alternarTelas('configuracoes', chave);
-        if (chave === 'equipe' && !veioDoMenu) {
-            const id = el('select-inspecionar-colab').value;
-            el('suiri-config-colaborador').value = id;
-            selecionarColaborador(id);
-        }
         titulo.tabIndex = -1;
         titulo.focus({preventScroll: true});
     });

@@ -8,11 +8,14 @@
     const mesDesempenho = el('suiri-desempenho-mes');
     const dadosDesempenho = el('suiri-desempenho-dados');
     const statusDesempenho = el('suiri-desempenho-status');
+    const filtroTarefas = el('suiri-desempenho-filtro');
     const proximoMes = el('suiri-desempenho-proximo');
     const formatoMes = new Intl.DateTimeFormat('pt-BR', {year:'numeric', month:'2-digit', timeZone:'America/Sao_Paulo'});
     const formatoDia = new Intl.DateTimeFormat('pt-BR', {dateStyle:'short', timeZone:'America/Sao_Paulo'});
     const formatoDataHora = new Intl.DateTimeFormat('pt-BR', {dateStyle:'short', timeStyle:'short', timeZone:'America/Sao_Paulo'});
     let consultaDesempenho = 0;
+    let dadosDoMes = null;
+    let periodoTarefas = 'hoje';
 
     const posicao = document.getElementById('suiri-ranking-posicao');
     const resultados = document.getElementById('suiri-ranking-resultados');
@@ -63,6 +66,7 @@
         sessao = null;
         alteracao++;
         consultaDesempenho++;
+        dadosDoMes = null;
         dadosDesempenho.hidden = true;
         el('suiri-desempenho-tarefas').replaceChildren();
         el('suiri-desempenho-turnos').replaceChildren();
@@ -280,20 +284,17 @@
         }));
     }
 
-    function renderizarDesempenho(data) {
-        const tarefas = data.tarefas;
-        const turnos = data.turnos;
-        el('suiri-desempenho-jornada').textContent = duracao(data.segundos_trabalhados);
-        el('suiri-desempenho-atividade').textContent = duracao(data.segundos_em_tarefas);
-        el('suiri-desempenho-conclusoes').textContent = tarefas.length;
-        el('suiri-desempenho-quantidade-turnos').textContent = turnos.length;
-        const nota = ['Jornada calculada pelo ponto de entrada e saída, com desconto dos descansos registrados.',
-            'Tempo em tarefas reúne sua atividade registrada, com sobreposições contadas uma vez.'];
-        if (data.turnos_abertos) nota.push(`Turnos sem saída registrada: ${data.turnos_abertos}.`);
-        if (data.atividade_desde && data.mes <= String(data.atividade_desde).slice(0, 7)) {
-            nota.push('O acompanhamento individual de tempo começou em ' + formatoDia.format(new Date(data.atividade_desde)) + '.');
+    function renderizarTarefasRealizadas() {
+        if (!dadosDoMes) return;
+        const hoje = formatoDia.format(new Date());
+        const somenteHoje = periodoTarefas === 'hoje';
+        const tarefas = somenteHoje
+            ? dadosDoMes.tarefas.filter(tarefa => formatoDia.format(new Date(tarefa.concluida_em)) === hoje)
+            : dadosDoMes.tarefas;
+        filtroTarefas.hidden = dadosDoMes.mes !== mesAtual();
+        for (const botao of filtroTarefas.querySelectorAll('[data-periodo-tarefas]')) {
+            botao.setAttribute('aria-pressed', String(botao.dataset.periodoTarefas === periodoTarefas));
         }
-        el('suiri-desempenho-nota').textContent = nota.join(' ');
         const resumo = [
             ['responsavel', 'Como responsável'], ['ajudante', 'Como ajudante'], ['finalizou', 'Que você finalizou']
         ].map(([papel, rotulo]) => [tarefas.filter(tarefa => tarefa.participacao === papel).length, rotulo])
@@ -316,8 +317,34 @@
             return [tarefa.titulo || 'Tarefa', [
                 formatoDia.format(new Date(tarefa.concluida_em)), papeis[tarefa.participacao], tempo
             ].join(' · ')];
-        }), 'Nenhuma tarefa registrada neste mês.');
-        preencherLista(el('suiri-desempenho-turnos'), turnos.map(turno => [
+        }), somenteHoje ? 'Nenhuma tarefa concluída hoje.' : 'Nenhuma tarefa registrada neste mês.');
+    }
+
+    function renderizarDesempenho(data) {
+        const atual = data.mes === mesAtual();
+        const inicio = new Date(data.mes + '-01T12:00:00Z');
+        const fim = atual ? new Date() : new Date(Date.UTC(inicio.getUTCFullYear(), inicio.getUTCMonth() + 1, 0, 12));
+        el('suiri-desempenho-periodo').textContent = 'De ' + formatoDia.format(inicio) + ' a ' + formatoDia.format(fim);
+        el('suiri-desempenho-jornada').textContent = duracao(data.segundos_trabalhados);
+        el('suiri-desempenho-descanso').textContent = duracao(data.segundos_descanso);
+        el('suiri-desempenho-atividade').textContent = duracao(data.segundos_em_tarefas);
+        el('suiri-desempenho-conclusoes').textContent = data.tarefas.length;
+        el('suiri-desempenho-quantidade-turnos').textContent = data.turnos.length;
+        const nota = ['Horas trabalhadas calculadas pelo ponto, descontando os descansos registrados.'];
+        if (data.turno_em_andamento) {
+            nota.push(atual ? 'Inclui o turno em andamento até a última consulta.'
+                : 'Inclui a parte do turno em andamento que pertence a este mês.');
+        }
+        const turnosSemSaida = data.turnos_abertos - Number(!!data.turno_em_andamento);
+        if (turnosSemSaida > 0) nota.push(`Turnos anteriores sem saída registrada: ${turnosSemSaida}.`);
+        if (data.atividade_desde && data.mes <= String(data.atividade_desde).slice(0, 7)) {
+            nota.push('O acompanhamento individual de tempo começou em ' + formatoDia.format(new Date(data.atividade_desde)) + '.');
+        }
+        el('suiri-desempenho-nota').textContent = nota.join(' ');
+        if (dadosDoMes?.mes !== data.mes) periodoTarefas = atual ? 'hoje' : 'mes';
+        dadosDoMes = data;
+        renderizarTarefasRealizadas();
+        preencherLista(el('suiri-desempenho-turnos'), data.turnos.map(turno => [
             formatoDataHora.format(new Date(turno.entrada)) + ' → ' + formatoDataHora.format(new Date(turno.saida)),
             duracao(turno.segundos) + ' no mês · ' + duracao(turno.descanso) + ' de descanso'
                 + (turno.status === 'aguardando_aprovacao_diaria' ? ' · Aprovação pendente' : '')
@@ -370,6 +397,12 @@
         void carregarDesempenho();
         if (!painel.hidden) void carregarRanking();
     };
+    filtroTarefas.addEventListener('click', evento => {
+        const botao = evento.target.closest('[data-periodo-tarefas]');
+        if (!botao || dadosDesempenho.hidden) return;
+        periodoTarefas = botao.dataset.periodoTarefas;
+        renderizarTarefasRealizadas();
+    });
     el('suiri-desempenho-anterior').addEventListener('click', () => mudarMes(-1));
     proximoMes.addEventListener('click', () => mudarMes(1));
     mesDesempenho.addEventListener('change', carregarDesempenho);
@@ -377,6 +410,7 @@
     dialogo.addEventListener('close', () => {
         if (dialogo.open) return;
         consultaDesempenho++;
+        dadosDoMes = null;
         consulta++;
         if (sessaoAtual() && !el('tela-app').classList.contains('oculto') && !document.querySelector('dialog[open]')) {
             el('suiri-menu-abrir').focus({preventScroll:true});

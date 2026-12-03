@@ -59,7 +59,7 @@
         for (const editor of document.querySelectorAll('[data-gerir-categorias]')) {
             const tipo = editor.dataset.gerirCategorias;
             const ehFornecedor = tipo === 'fornecedor';
-            editor.hidden = !disponivel || (ehFornecedor && !suiriComercial());
+            editor.hidden = !disponivel || (ehFornecedor ? !['gestao','contas'].some(window.podeSuiri) : !window.podeSuiri('compras'));
             editor.open = editor.open && !editor.hidden;
             preencher(editor.querySelector('[data-editar-categoria]'), ehFornecedor ? opcoes(tipo) : compras,
                 {chave:'', nome:'Criar categoria'});
@@ -120,7 +120,7 @@
                 nome.focus();
                 return;
             }
-            if (!disponivel || !empresaAtualId || (tipo === 'fornecedor' && !suiriComercial())) return;
+            if (!disponivel || !empresaAtualId || (tipo === 'fornecedor' ? !['gestao','contas'].some(window.podeSuiri) : !window.podeSuiri('compras'))) return;
             const empresa = empresaAtualId;
             const usuario = usuarioAtual?.id;
             const chave = seletor.value || novoNome;

@@ -15,7 +15,8 @@ for (const tipo of ['uuid', 'bigint']) {
         for (const nome of ['06_PONTUACAO_TAREFAS','09_CONFIGURACAO_MODULOS','10_RANKING_POR_EMPRESA',
             '11_VINCULOS_E_ACESSO_POR_EMPRESA','12_DEPENDENCIAS_MODULOS','15_EXECUCAO_E_EDICAO_DE_TAREFAS',
             '18_PROGRESSO_DAS_TAREFAS','19_CONFIGURACAO_RECOMPENSAS','20_MOMENTOS_DE_DESCANSO',
-            '25_PONTUACAO_POR_JORNADA','30_DESEMPENHO_INDIVIDUAL','30_DESEMPENHO_INDIVIDUAL']) {
+            '25_PONTUACAO_POR_JORNADA','30_DESEMPENHO_INDIVIDUAL',
+            '32_JORNADA_E_DESCANSO_INDIVIDUAL','32_JORNADA_E_DESCANSO_INDIVIDUAL']) {
             await banco.exec(ler('banco/' + nome + '.sql'));
         }
 
@@ -39,7 +40,7 @@ for (const tipo of ['uuid', 'bigint']) {
         await ponto(eu,'2020-02-02',fev('02','08:00'),fev('02','12:00'),[
             {inicio:fev('02','09:00'),fim:fev('02','09:30')},{inicio:fev('02','09:20'),fim:fev('02','10:00')}
         ],'aguardando_aprovacao_diaria');
-        await ponto(eu,'2020-02-03',fev('03','08:00'),null,[{inicio:fev('03','09:00'),fim:fev('03','09:20')}]);
+        await ponto(eu,'2020-02-03',fev('03','08:00'),null,[{inicio:fev('03','09:00'),fim:fev('03','09:20')},{inicio:fev('03','12:00'),fim:null}]);
         await ponto(admin,'2020-02-03',fev('03','08:00'),fev('03','18:00'),[]);
         await ponto(externo,'2020-02-03',fev('03','08:00'),fev('03','14:00'),[]);
         await banco.exec('alter table livro_ponto enable trigger suiri_zz_proteger_descansos');
@@ -77,6 +78,8 @@ for (const tipo of ['uuid', 'bigint']) {
         const dados = await desempenho(eu,'2020-02-01');
         assert.equal(dados.mes,'2020-02');
         assert.equal(dados.segundos_trabalhados, 16200);
+        assert.equal(dados.segundos_descanso, 6600);
+        assert.equal(dados.turno_em_andamento, false);
         assert.equal(dados.segundos_em_tarefas, 12300);
         assert.equal(dados.turnos_abertos,1);
         assert.equal(dados.turnos.length,2);
@@ -91,7 +94,55 @@ for (const tipo of ['uuid', 'bigint']) {
         assert.equal(janeiro.segundos_em_tarefas,3600);
         assert.equal(janeiro.tarefas[0].tempo_anterior.hora_inicio,'2020-01-06T09:00:00-03:00');
         assert.equal((await desempenho(eu,'2019-12-01')).segundos_em_tarefas,null);
-        assert.equal((await desempenho(externo,'2020-02-01')).segundos_trabalhados,21600);
+        const dadosExternos = await desempenho(externo,'2020-02-01');
+        assert.equal(dadosExternos.segundos_trabalhados,21600);
+        assert.equal(dadosExternos.segundos_descanso,0);
+        assert.equal((await desempenho(externo,'2020-03-01')).segundos_descanso,null);
+
+        await banco.exec('begin');
+        try {
+            const {rows: [relogio]} = await banco.query(`
+                select now()::text as agora, current_date::text as dia,
+                    date_trunc('month', now())::date::text as mes,
+                    extract(epoch from now() - greatest(date_trunc('day', now()), now() - interval '30 minutes'))::int as intervalo
+            `);
+            const inicio = new Date(new Date(relogio.agora).getTime() - relogio.intervalo * 1000 + 1000);
+            const pausa = new Date(inicio.getTime() + 10 * 60 * 1000);
+            if (relogio.intervalo > 601) {
+                await banco.exec("set local suiri.interno = 'sim'");
+                await banco.exec('alter table livro_ponto disable trigger suiri_zz_proteger_descansos');
+                await ponto(eu,relogio.dia,inicio.toISOString(),null,[{inicio:pausa.toISOString(),fim:null}]);
+                const emAndamento = await desempenho(eu,relogio.mes);
+                assert.equal(emAndamento.turno_em_andamento,true);
+                assert.equal(emAndamento.turnos_abertos,1);
+                assert.equal(emAndamento.turnos.length,0);
+                assert.equal(emAndamento.segundos_trabalhados,600);
+                assert.ok(Math.abs(emAndamento.segundos_descanso - (relogio.intervalo - 601)) <= 1);
+            }
+        } finally {
+            await banco.exec('rollback');
+        }
+
+        await banco.exec('begin');
+        try {
+            const {rows:[noite]} = await banco.query(`
+                select (current_date - 1)::text as dia, date_trunc('month', now())::date::text as mes,
+                    (current_date::timestamp - interval '20 minutes')::text as entrada,
+                    (current_date::timestamp - interval '10 minutes')::text as descanso,
+                    case when extract(day from current_date) = 1 then 0 else 600 end as trabalho,
+                    extract(epoch from now() - greatest(date_trunc('month', now()),
+                        (current_date::timestamp - interval '10 minutes')::timestamptz))::int as pausa
+            `);
+            await banco.exec("set local suiri.interno = 'sim'");
+            await banco.exec('alter table livro_ponto disable trigger suiri_zz_proteger_descansos');
+            await ponto(eu,noite.dia,noite.entrada,null,[{inicio:noite.descanso,fim:null}]);
+            const atravessouMeiaNoite = await desempenho(eu,noite.mes);
+            assert.equal(atravessouMeiaNoite.turno_em_andamento,true);
+            assert.equal(atravessouMeiaNoite.segundos_trabalhados,noite.trabalho);
+            assert.ok(Math.abs(atravessouMeiaNoite.segundos_descanso - noite.pausa) <= 1);
+        } finally {
+            await banco.exec('rollback');
+        }
         await banco.query('update suiri_private.vinculos_empresa set ativo=false where usuario_id=$1',[eu.id]);
         assert.equal(await desempenho(eu,'2020-02-01'),null);
         await banco.exec('set role anon');
@@ -106,31 +157,51 @@ const dom = new JSDOM(ler('index.html'),{url:'https://suiri.test',runScripts:'ou
 const win = dom.window;
 const doc = win.document;
 const el = id => doc.getElementById(id);
-doc.body.insertAdjacentHTML('beforeend',`<button id="suiri-menu-ranking"><span>Ranking</span></button>
-    <div id="suiri-ranking-ajustes"><input type="checkbox" id="suiri-ranking-habilitado">
+doc.body.insertAdjacentHTML('beforeend',`<div id="suiri-ranking-ajustes"><input type="checkbox" id="suiri-ranking-habilitado">
     <p id="suiri-ranking-config-status"></p></div>`);
 win.HTMLDialogElement.prototype.showModal = function() { this.open = true; };
 win.HTMLDialogElement.prototype.close = function() { this.open = false; this.dispatchEvent(new win.Event('close')); };
 win.perfilAtual = {is_admin:false};
 win.empresaAtualId = 'empresa-qa';
 win.usuarioAtual = {id:'pessoa-qa'};
-win.cliente = {rpc: async nome => nome === 'suiri_modulos_v2' ?
-    {data:[{modulo:'ranking', habilitado:false}]} : {data:exemplo}};
+const agora = new Date();
+const mesAtual = new Intl.DateTimeFormat('sv-SE', {year:'numeric',month:'2-digit',timeZone:'America/Sao_Paulo'}).format(agora);
+const consultasMes = [];
+win.cliente = {rpc: async (nome, args) => {
+    if (nome === 'suiri_modulos_v2') return {data:[{modulo:'ranking', habilitado:false}]};
+    const mes = args.p_mes.slice(0, 7);
+    consultasMes.push(mes);
+    return {data:{...exemplo, mes, turno_em_andamento:mes === mesAtual,
+        tarefas:mes === mesAtual ? [
+            {titulo:'Conferir estoque hoje', concluida_em:agora.toISOString(), participacao:'responsavel', segundos:1200},
+            ...exemplo.tarefas
+        ] : exemplo.tarefas}};
+}};
 win.eval(ler('app-ranking.js'));
 await win.suiriAtualizarRanking();
-assert.equal(el('suiri-menu-ranking').textContent,'Meu desempenho');
+assert.equal(el('suiri-menu-ranking').lastElementChild.textContent,'Meu desempenho');
 win.suiriAbrirRanking();
 await setImmediate();
 assert.equal(el('suiri-desempenho').open,true);
 assert.equal(el('suiri-ranking').hidden,true);
 assert.equal(el('suiri-desempenho-jornada').textContent,'4 h 30 min');
 assert.equal(el('suiri-desempenho-atividade').textContent,'3 h 25 min');
+assert.equal(el('suiri-desempenho-descanso').textContent,'1 h 50 min');
+assert.match(el('suiri-desempenho-nota').textContent,/turno em andamento/);
+assert.match(el('suiri-desempenho-periodo').textContent,/^De 01\//);
+assert.match(el('suiri-desempenho-tarefas').textContent,/Conferir estoque hoje/);
+assert.doesNotMatch(el('suiri-desempenho-tarefas').textContent,/Preparar salão/);
+doc.querySelector('[data-periodo-tarefas="mes"]').click();
 assert.match(el('suiri-desempenho-tarefas').textContent,/Preparar salão/);
+assert.equal(consultasMes.length,1);
 assert.match(el('suiri-desempenho-turnos').textContent,/Aprovação pendente/);
 const antes = el('suiri-desempenho-mes').value;
 el('suiri-desempenho-anterior').click();
 await setImmediate();
 assert.ok(el('suiri-desempenho-mes').value < antes);
+assert.equal(el('suiri-desempenho-filtro').hidden,true);
+assert.match(el('suiri-desempenho-tarefas').textContent,/Preparar salão/);
+assert.doesNotMatch(el('suiri-desempenho-tarefas').textContent,/Conferir estoque hoje/);
 el('suiri-desempenho-fechar').click();
 assert.equal(el('suiri-desempenho').open,false);
 win.close();

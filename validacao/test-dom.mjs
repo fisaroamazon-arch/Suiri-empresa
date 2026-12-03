@@ -56,6 +56,11 @@ async function responderOperacao(selector, pergunta, confirmar = true) {
 }
 async function submit(id){const f=el(id);const e=new win.Event('submit',{bubbles:true,cancelable:true});Object.defineProperty(e,'submitter',{value:f.querySelector('[type="submit"]')});f.dispatchEvent(e);await fila;}
 function nav(t){win.alternarTelas(t);}
+function abrirAjuste(secao) {
+    if (!el('suiri-menu-lateral').open) click('#suiri-menu-abrir');
+    if (el('suiri-menu-configuracoes').hidden) click('#suiri-menu-ajustes');
+    click(`#suiri-menu-configuracoes [data-secao-config="${secao}"]`);
+}
 await abrir(users['admin@example.com'], () => {
     const carregarEmpresa = win.carregarDadosEmpresa;
     let liberar;
@@ -86,6 +91,10 @@ assert.ok(el('conteudo-configuracoes').classList.contains('oculto'));
 click('[data-secao-config="aparencia"]');
 assert.equal(el('suiri-menu-lateral').open, false);
 assert.equal(el('suiri-menu-ranking').previousElementSibling.dataset.telaSuiri, 'perfil');
+assert.equal(win.document.querySelectorAll('.btn-atualizar-topo').length, 1);
+assert.equal(el('perfil-barra-progresso'), null);
+assert.equal(el('conteudo-perfil').querySelector('#suiri-desempenho-tarefas'), null);
+assert.ok(el('conteudo-perfil').contains(el('input-arquivo-foto-perfil')));
 assert.equal(el('suiri-config-aparencia').hidden, false);
 assert.equal(el('suiri-config-notificacoes').hidden, true);
 assert.equal(el('suiri-menu-ajustes').getAttribute('aria-current'), 'page');
@@ -94,6 +103,9 @@ assert.ok(!el('conteudo-configuracoes').classList.contains('oculto'));
 nav('operacao');
 await esperar(() => el('suiri-nome-empresa').textContent === 'Suiri • Empresa de teste');
 assert.equal(el('suiri-alterar-logo-empresa').hidden, false);
+assert.equal(el('suiri-menu-titulo').textContent, el('suiri-nome-empresa').textContent);
+assert.ok(sel('#suiri-menu-lateral header').contains(el('suiri-logo-empresa')));
+assert.ok(!sel('.suiri-marca-app').contains(el('suiri-logo-empresa')));
 const muralAdmin = users['admin@example.com'];
 const muralStaff = users['staff@example.com'];
 const empresaMural = (await db.query('select empresa_id from perfis where id=$1',[muralAdmin.id])).rows[0].empresa_id;
@@ -469,7 +481,8 @@ await db.exec(fs.readFileSync('banco/03_LOCALIZACAO_EMPRESA.sql', 'utf8'));
 await win.salvarDadosEmpresa();
 assert.equal(modalEmpresaFechado(), true);
 await abrir(users['admin@example.com']);
-await esperar(() => !el('btn-perfil-empresa-painel').classList.contains('oculto'));
+abrirAjuste('empresa');
+assert.ok(!el('suiri-config-empresa').hidden);
 await win.carregarDadosEmpresa();
 abrirEmpresa();
 assert.equal(el('empresa-localizacao').value, '-27.5, -48.5');
@@ -702,7 +715,9 @@ nav('admin');
 const colaboradorConfig = users['staff@example.com'].id;
 el('select-inspecionar-colab').value = colaboradorConfig;
 await win.selecionarFuncionarioAdmin(colaboradorConfig);
-click('#suiri-atalho-editar-colab');
+abrirAjuste('equipe');
+el('suiri-config-colaborador').value = colaboradorConfig;
+el('suiri-config-colaborador').dispatchEvent(new win.Event('change'));
 assert.ok(el('suiri-config-equipe').open);
 assert.equal(el('suiri-config-colaborador').value, colaboradorConfig);
 assert.ok(el('suiri-config-equipe').contains(el('admin-box-permissoes')));
@@ -711,7 +726,7 @@ assert.ok(!el('admin-box-permissoes').classList.contains('oculto'));
 const pontoConfig = el('suiri-config-livre-ponto');
 assert.equal(pontoConfig.checked, true);
 click(pontoConfig);
-await esperar(() => !el('inspecao-controle-livre-ponto').checked);
+await esperar(() => el('inspecao-livre-ponto').textContent.includes('desativado'));
 await win.carregarPainelAoVivo();
 assert.match(el('grade-colaboradores-painel').textContent, /Dispensado de ponto/);
 assert.doesNotMatch(el('grade-colaboradores-painel').textContent, /Administrador/);
@@ -721,7 +736,7 @@ assert.doesNotMatch(el('grade-colaboradores-painel').textContent, /Funcionária/
 assert.ok(![...el('filtro-historico-colab').options].some(o => o.value === colaboradorConfig));
 await como(db, adminMissao, 'update perfis set is_socio=false where id=$1', [colaboradorConfig]);
 click(pontoConfig);
-await esperar(() => el('inspecao-controle-livre-ponto').checked);
+await esperar(() => el('inspecao-livre-ponto').textContent.includes('ativo'));
 const editorCargo = sel('#suiri-config-equipe details form');
 editorCargo.querySelector('input').value = 'Atendimento de salão';
 click(editorCargo.querySelector('button'));
@@ -1042,16 +1057,63 @@ assert.equal(el('empresa-ponto-raio').value, '');
 win.fecharModalPerfilEmpresa();
 await abrir(users['staff@example.com']);
 const bad=await win.executarOuOffline('vale_insert',{valor:1},async()=>({error:{code:'42501',message:'Sem permissão'}}));assert.ok(bad.error);assert.equal(win.obterFilaOffline().length,0);console.log('server rejection is not offline success: PASS');
-const gesture = (target, voltar = false) => {
-    const start = new win.Event('touchstart', {bubbles:true});
-    Object.defineProperty(start, 'touches', {value:[{clientX:voltar ? 70 : 300, clientY:400}]});
-    target.dispatchEvent(start);
-    const end = new win.Event('touchend', {bubbles:true});
-    Object.defineProperty(end, 'changedTouches', {value:[{clientX:voltar ? 300 : 70, clientY:405}]});
-    target.dispatchEvent(end);
-};
-gesture(el('secao-tarefas'));
-assert.ok(!el('conteudo-perfil').classList.contains('oculto'));
+const menuGesto = el('suiri-menu-lateral');
+function toque(target, tipo, pontos) {
+    const evento = new win.Event(tipo, {bubbles:true});
+    const campo = tipo === 'touchend' ? 'changedTouches' : 'touches';
+    Object.defineProperty(evento, campo, {value:pontos.map(([clientX,clientY,identifier=1]) => ({clientX,clientY,identifier}))});
+    target.dispatchEvent(evento);
+}
+function gesto(target, inicio, fim, movimentos = []) {
+    toque(target, 'touchstart', [inicio]);
+    for (const ponto of movimentos) toque(target, 'touchmove', [ponto]);
+    toque(target, 'touchend', [fim]);
+}
+const tarefasGesto = el('secao-tarefas');
+gesto(tarefasGesto, [235,400], [65,405]);
+assert.equal(menuGesto.open,false);
+assert.ok(!el('conteudo-operacional').classList.contains('oculto'));
+gesto(tarefasGesto, [65,400], [235,405]);
+assert.equal(menuGesto.open,true);
+assert.ok(!el('conteudo-operacional').classList.contains('oculto'));
+menuGesto.close();
+
+gesto(tarefasGesto, [65,400], [235,560], [[69,450]]);
+gesto(tarefasGesto, [65,400], [110,402]);
+gesto(el('btn-tarefa-autonoma'), [65,400], [235,405]);
+toque(tarefasGesto, 'touchstart', [[65,400],[75,410,2]]);
+toque(tarefasGesto, 'touchend', [[235,405]]);
+assert.equal(menuGesto.open,false);
+toque(tarefasGesto, 'touchstart', [[65,400]]);
+toque(tarefasGesto, 'touchcancel', []);
+toque(tarefasGesto, 'touchend', [[235,405]]);
+assert.equal(menuGesto.open,false);
+const listaRolavel = win.document.createElement('div');
+listaRolavel.style.overflowX = 'auto';
+Object.defineProperties(listaRolavel,{scrollWidth:{value:300},clientWidth:{value:150}});
+tarefasGesto.append(listaRolavel);
+gesto(listaRolavel, [65,400], [235,405]);
+assert.equal(menuGesto.open,false);
+listaRolavel.remove();
+
+win.localStorage.setItem('suiri_gesto_menu','nao');
+gesto(tarefasGesto, [65,400], [235,405]);
+assert.equal(menuGesto.open,false);
+click('#suiri-menu-abrir');
+assert.equal(menuGesto.open,true);
+menuGesto.close();
+win.localStorage.removeItem('suiri_gesto_menu');
+el('suiri-desempenho').showModal();
+gesto(tarefasGesto, [65,400], [235,405]);
+assert.equal(menuGesto.open,false);
+el('suiri-desempenho').close();
+nav('configuracoes');
+gesto(el('conteudo-configuracoes'), [65,400], [235,405]);
+assert.equal(menuGesto.open,true);
+assert.ok(!el('conteudo-configuracoes').classList.contains('oculto'));
+menuGesto.close();
+
+nav('operacao');
 const raizVisual = win.document.documentElement;
 raizVisual.dataset.visual = 'elegante-2';
 let transicaoTeste;
@@ -1062,29 +1124,34 @@ win.document.startViewTransition = atualizar => {
     const atual = transicaoTeste;
     return {ready:Promise.resolve(), finished, skipTransition(){atual.cancelada = true;finalizar();}};
 };
-gesture(el('conteudo-perfil'), true);
-assert.equal(transicaoTeste.direcao, 'voltar');
+gesto(tarefasGesto, [65,400], [235,405]);
+assert.equal(transicaoTeste,undefined);
+click('#suiri-nav [data-tela-suiri="perfil"]');
+assert.equal(transicaoTeste.direcao,'avancar');
 transicaoTeste.atualizar();
-assert.ok(!el('conteudo-operacional').classList.contains('oculto'));
+assert.ok(!el('conteudo-perfil').classList.contains('oculto'));
 transicaoTeste.finalizar();
 await Promise.resolve();
-assert.equal(raizVisual.dataset.suiriDeslize, undefined);
-gesture(el('secao-tarefas'));
-assert.equal(transicaoTeste.direcao, 'avancar');
+assert.equal(raizVisual.dataset.suiriDeslize,undefined);
+click('#suiri-menu-abrir');
+click('#suiri-nav [data-tela-suiri="operacao"]');
+assert.equal(transicaoTeste.direcao,'voltar');
 nav('operacao');
-assert.equal(transicaoTeste.cancelada, true);
+assert.equal(transicaoTeste.cancelada,true);
 transicaoTeste.atualizar();
 assert.ok(!el('conteudo-operacional').classList.contains('oculto'));
 const matchMediaOriginal = win.matchMedia;
 win.matchMedia = consulta => ({matches:consulta === '(prefers-reduced-motion: reduce)'});
 transicaoTeste = undefined;
-gesture(el('secao-tarefas'));
-assert.equal(transicaoTeste, undefined);
+gesto(tarefasGesto, [65,400], [235,405]);
+assert.equal(menuGesto.open,true);
+click('#suiri-nav [data-tela-suiri="perfil"]');
+assert.equal(transicaoTeste,undefined);
 assert.ok(!el('conteudo-perfil').classList.contains('oculto'));
 win.matchMedia = matchMediaOriginal;
 delete win.document.startViewTransition;
 raizVisual.dataset.visual = 'leve';
-console.log('Navegação: deslize nas duas direções, cancelamento e movimento reduzido passaram.');
+console.log('Menu: deslize para a direita, exclusões de gesto, preferência e transições por botão passaram.');
 const consultasAntesDoCadastro = consultasCnpj;
 await abrir();win.alternarModoCadastro();input('nome-cadastro','Novo funcionário');input('email','novo@example.com');input('senha','TesteSenha123!');await submit('form-login');input('input-onboarding-cnpj','19.131.243/0001-97');await win.confirmarValidacaoCNPJeCriarConta();
 assert.ok(!el('onboarding-empresa-encontrada').classList.contains('oculto'));
@@ -1205,6 +1272,37 @@ await esperar(()=>saidas===1);await esperar(()=>!el('confirmar-exclusao-suiri').
 assert.equal((await db.query('select * from auth.users where id=$1',[users['novo@example.com'].id])).rows.length,0);
 assert.equal((await db.query('select * from perfis where id=$1',[users['novo@example.com'].id])).rows.length,0);
 console.log('deletion: correct phrase deletes local Auth/profile then signs out: PASS');
+// A concessão feita no formulário também vale para um funcionário sem cargo gerencial.
+await db.exec(fs.readFileSync('banco/33_PERMISSOES_INDIVIDUAIS.sql', 'utf8'));
+await abrir(users['admin@example.com']);
+abrirAjuste('equipe');
+const destinatarioPermissoes = users['staff@example.com'].id;
+el('suiri-config-colaborador').value = destinatarioPermissoes;
+el('suiri-config-colaborador').dispatchEvent(new win.Event('change'));
+for (const cargo of ['check-is-admin','check-is-socio','check-is-gerente']) el(cargo).checked = false;
+win.toggleBoxPermissoes();
+for (const campo of win.document.querySelectorAll('.perm-socio-check')) campo.checked = campo.value === 'inspecao';
+await win.salvarConfiguracaoCargo();
+await esperar(() => !win.inicializacaoSuiri);
+assert.deepEqual((await db.query('select suiri_permissoes_individuais from perfis where id=$1', [destinatarioPermissoes])).rows[0].suiri_permissoes_individuais,['inspecao']);
+await abrir(users['staff@example.com']);
+assert.deepEqual(ordemNav().sort(),['operacao','painel','perfil']);
+nav('painel');
+await esperar(() => el('grade-colaboradores-painel').children.length > 0);
+assert.equal(el('grade-colaboradores-painel').querySelector('[onclick*="MensagemDireta"]'), null);
+nav('gestao');
+nav('relatorios');
+nav('admin');
+assert.ok(!el('conteudo-painel-ao-vivo').classList.contains('oculto'));
+for (const tela of ['conteudo-gestao-compras-contas','conteudo-relatorios','conteudo-admin']) {
+    assert.ok(el(tela).classList.contains('oculto'));
+}
+await como(db, users['admin@example.com'].id, "update perfis set suiri_permissoes_individuais='[]' where id=$1", [destinatarioPermissoes]);
+await win.suiriConferirAcessos();
+assert.deepEqual(ordemNav().sort(),['operacao','perfil']);
+assert.ok(el('conteudo-painel-ao-vivo').classList.contains('oculto'));
+console.log('Permissões na ficha: funcionário, Painel ao vivo isolado e retirada do acesso na sessão aberta: PASS');
+
 await abrir(users['admin@example.com']);nav('configuracoes');saidas=0;win.fazerLogoff=async()=>{saidas++;};
 click('[data-suiri-acao="excluir-empresa"]');input('exclusao-confirmacao','19131243000197');await submit('form-exclusao-suiri');
 await esperar(()=>saidas===1);await esperar(()=>!el('confirmar-exclusao-suiri').open);

@@ -1,6 +1,7 @@
 (() => {
     const el = id => document.getElementById(id);
     const nomeEmpresa = el('suiri-nome-empresa');
+    const nomeMenu = el('suiri-menu-titulo');
     const iniciaisEmpresa = el('suiri-iniciais-empresa');
     const logo = el('suiri-logo-empresa');
     const previa = el('suiri-logo-empresa-previa');
@@ -41,6 +42,7 @@
             mostrarImagem(null);
         }
         nomeEmpresa.textContent = nome;
+        nomeMenu.textContent = nome;
         const partes = nome.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu) || [];
         iniciaisEmpresa.textContent = partes.slice(0, 2).map(parte => Array.from(parte)[0]).join('').toLocaleUpperCase('pt-BR');
         atalho.hidden = !atual || !perfilAtual?.is_admin;
@@ -114,6 +116,8 @@
 
     atalho.addEventListener('click', () => {
         if (!perfilAtual?.is_admin) return;
+        const menu = el('suiri-menu-lateral');
+        if (menu.open) menu.close();
         window.abrirModalPerfilEmpresa();
         arquivo.focus();
     });

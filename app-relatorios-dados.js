@@ -13,8 +13,8 @@
     const tipos = Object.keys(rotulos).filter(tipo => tipo !== 'ambos' && tipo !== 'consumo');
     const escopoGlobal = tipo => tipo === 'contas' || tipo === 'vendas';
     const podeVer = tipo => tipo === 'contas'
-        ? window.podeSuiri('contas') || window.podeSuiri('gestao')
-        : tipo !== 'vendas' || ['contas','financeiro','gestao'].some(window.podeSuiri);
+        ? window.podeSuiri('contas')
+        : tipo !== 'vendas' || window.podeSuiri('gestao');
 
     const dia = iso => Date.parse(iso + 'T00:00:00Z') / diaMs;
     const isoDia = inteiroDia => new Date(inteiroDia * diaMs).toISOString().slice(0,10);
