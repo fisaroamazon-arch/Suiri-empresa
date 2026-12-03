@@ -129,11 +129,11 @@
         await window.fazerLogoff();
     });
 
-    const gerenciar = document.createElement('details');
+    const grupoConvites = el('suiri-config-convites');
+    const gerenciar = document.createElement('section');
     gerenciar.className = 'suiri-convites-admin';
     gerenciar.hidden = true;
     gerenciar.innerHTML = `
-        <summary>Convidar usuário</summary>
         <form class="suiri-form">
             <label>E-mail do convidado<input type="email" name="email" maxlength="254" required></label>
             <p>O link vale por sete dias. Ao aceitar, a pessoa entra como funcionário.</p>
@@ -145,7 +145,7 @@
         </div>
         <p role="status"></p>
         <ul aria-label="Convites pendentes"></ul>`;
-    el('suiri-config-equipe').querySelector('.suiri-config-corpo').append(gerenciar);
+    grupoConvites.querySelector('.suiri-config-corpo').append(gerenciar);
     const adminForm = gerenciar.querySelector('form');
     const linkBox = gerenciar.querySelector('.suiri-convite-link');
     const linkCampo = linkBox.querySelector('input');
@@ -242,7 +242,7 @@
             status.textContent = 'Selecione e copie o link acima.';
         }
     });
-    gerenciar.addEventListener('toggle', () => { if (gerenciar.open) void listar(); });
+    grupoConvites.addEventListener('toggle', () => { if (grupoConvites.open) void listar(); });
 
     window.suiriConvites = {
         ativo: () => !!token,
@@ -258,7 +258,6 @@
             if (atual !== identidadeAdmin) {
                 identidadeAdmin = atual;
                 limparLink();
-                gerenciar.open = false;
                 adminForm.reset();
                 status.textContent = '';
                 lista.replaceChildren();

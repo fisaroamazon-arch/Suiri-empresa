@@ -2,6 +2,8 @@
     const el = id => document.getElementById(id);
     const pagina = el('conteudo-configuracoes');
     const cartao = pagina.querySelector('.cartao-geral');
+    const titulo = cartao.querySelector('h2');
+    const menu = el('suiri-menu-configuracoes');
     const horarioPadrao = {
         suiri_historico_inicio: '06:00',
         suiri_historico_fim: '23:30',
@@ -23,6 +25,7 @@
         const grupo = document.createElement('details');
         grupo.id = 'suiri-config-' + id;
         grupo.className = 'suiri-config-grupo';
+        grupo.hidden = true;
         const resumo = document.createElement('summary');
         resumo.textContent = titulo;
         const corpo = document.createElement('div');
@@ -88,7 +91,7 @@
     const salvarCargo = formCargo.querySelector('button');
     const statusCargo = formCargo.querySelector('[role="status"]');
     const cargoPerfil = dadosColab.querySelector('#suiri-cargo-personalizado');
-    const equipe = agrupar('equipe', 'Equipe, cargos e permissões', [editorCatalogo, editorEquipe]);
+    agrupar('equipe', 'Equipe, cargos e permissões', [editorCatalogo, editorEquipe]);
 
     const rotuloCargo = codigo => cargos.get(codigo) || padraoCargos[codigo];
     const cargoDe = pessoa => rotuloCargo(pessoa.suiri_cargo_personalizado) || rotuloCargo(
@@ -223,11 +226,56 @@
     const conta = agrupar('conta', 'Conta e aplicativo', [cartao.querySelector('.suiri-baixar-apk'),
         cartao.querySelector('[onclick="fazerLogoff()"]'), cartao.querySelector('.suiri-zona-exclusao'),
         el('fila-antiga-aviso')]);
-    const administracao = agrupar('administracao', 'Empresa e equipe', [
-        grupos.get('empresa'), funcionamento, equipe, grupos.get('categorias'), ferramentas, gamificacao,
-        el('suiri-ajustes-navegacao')
-    ]);
-    cartao.append(aparencia, avisos, conta, administracao);
+    agrupar('navegacao', 'Atalhos do menu', [el('suiri-ajustes-navegacao')]);
+    agrupar('convites', 'Convidar usuário', []);
+    const principais = ['aparencia', 'notificacoes', 'conta'];
+    const empresaEquipe = ['empresa', 'funcionamento', 'equipe', 'convites', 'categorias', 'ferramentas', 'gamificacao', 'navegacao'];
+    const podeAbrirSecao = chave => principais.includes(chave)
+        || (chave === 'equipe' && podeEditarEquipe())
+        || (chave === 'empresa' && (podeEditarEquipe() || window.podeSuiri('setores')))
+        || (chave === 'categorias' && ['compras', 'gestao'].some(window.podeSuiri))
+        || (empresaEquipe.includes(chave) && !!perfilAtual?.is_admin);
+
+    const subMenu = document.createElement('details');
+    const resumoEmpresa = document.createElement('summary');
+    resumoEmpresa.textContent = 'Empresa e equipe';
+    subMenu.append(resumoEmpresa);
+    const botoes = new Map();
+    let secaoAtual = 'aparencia';
+    for (const chave of [...principais, ...empresaEquipe]) {
+        const grupo = grupos.get(chave);
+        const botao = document.createElement('button');
+        botao.type = 'button';
+        botao.dataset.secaoConfig = chave;
+        botao.setAttribute('aria-controls', grupo.id);
+        botao.textContent = grupo.querySelector('summary').textContent;
+        (principais.includes(chave) ? menu : subMenu).append(botao);
+        botoes.set(chave, botao);
+    }
+    menu.append(subMenu);
+    cartao.append(aparencia, avisos, conta);
+
+    function prepararMenu() {
+        for (const [chave, botao] of botoes) {
+            botao.hidden = !podeAbrirSecao(chave);
+            if (chave === secaoAtual && !pagina.classList.contains('oculto')) {
+                botao.setAttribute('aria-current', 'page');
+            } else botao.removeAttribute('aria-current');
+        }
+        subMenu.hidden = !empresaEquipe.some(podeAbrirSecao);
+        if (empresaEquipe.includes(secaoAtual) && !pagina.classList.contains('oculto')) subMenu.open = true;
+    }
+
+    function mostrarSecao(chave = secaoAtual) {
+        secaoAtual = grupos.has(chave) && podeAbrirSecao(chave) ? chave : 'aparencia';
+        for (const [id, grupo] of grupos) {
+            const aberto = id === secaoAtual;
+            grupo.hidden = !aberto;
+            grupo.open = aberto;
+        }
+        titulo.textContent = botoes.get(secaoAtual).textContent;
+        prepararMenu();
+    }
 
     function selecionarColaborador(id) {
         const pessoa = podeEditarEquipe() && mapaPerfis[id];
@@ -259,7 +307,8 @@
     const status = formulario.querySelector('[role="status"]');
     let salvando = false;
     function atualizar() {
-        equipe.hidden = !podeEditarEquipe();
+        if (!podeAbrirSecao(secaoAtual) && !pagina.classList.contains('oculto')) mostrarSecao('aparencia');
+        prepararMenu();
         window.suiriConvites?.atualizarAdmin();
         recompensas.atualizarSessao();
         if (gamificacao.open) recompensas.abrir();
@@ -311,20 +360,18 @@
         const atalho = evento.target.closest('[data-secao-config]');
         if (!atalho) return;
         const chave = atalho.dataset.secaoConfig;
-        window.alternarTelas('configuracoes');
-        const grupo = grupos.get(chave);
-        if (!grupo || grupo.hidden) return;
-        const grupoPai = grupo.parentElement.closest('details');
-        if (grupoPai) grupoPai.open = true;
-        if (chave === 'equipe') {
+        if (!grupos.has(chave) || !podeAbrirSecao(chave)) return;
+        const veioDoMenu = menu.contains(atalho);
+        if (veioDoMenu) el('suiri-menu-lateral').close();
+        window.alternarTelas('configuracoes', chave);
+        if (chave === 'equipe' && !veioDoMenu) {
             const id = el('select-inspecionar-colab').value;
             el('suiri-config-colaborador').value = id;
             selecionarColaborador(id);
         }
-        grupo.open = true;
-        grupo.scrollIntoView({block: 'start'});
-        grupo.querySelector('summary').focus({preventScroll: true});
+        titulo.tabIndex = -1;
+        titulo.focus({preventScroll: true});
     });
     window.suiriConfiguracoes = {horarios, atualizar, selecionarColaborador, podeEditarEquipe,
-        atualizarPontoRelatorio, carregarCargos, cargoDe};
+        atualizarPontoRelatorio, carregarCargos, cargoDe, mostrarSecao, prepararMenu};
 })();

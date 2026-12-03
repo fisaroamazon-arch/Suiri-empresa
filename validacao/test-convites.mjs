@@ -89,7 +89,7 @@ const dom = new JSDOM(ler('index.html'), {
 });
 const win = dom.window;
 const doc = win.document;
-doc.body.insertAdjacentHTML('beforeend', '<details id="suiri-config-equipe"><div class="suiri-config-corpo"></div></details>');
+doc.body.insertAdjacentHTML('beforeend', '<details id="suiri-config-convites"><div class="suiri-config-corpo"></div></details>');
 const el = id => doc.getElementById(id);
 const consulta = [];
 let cadastro;

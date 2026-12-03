@@ -42,7 +42,7 @@ async function abrir(user, antesDaSessao){
  const sessaoVisivel = antesDaSessao?.();
  await esperar(()=>user?!el('tela-app').classList.contains('oculto'):true);
  sessaoVisivel?.();
- await fila;await esperar(()=>!user||el('suiri-nav').children.length>0);return win;
+ await fila;await esperar(()=>!user||win.document.querySelectorAll('#suiri-nav [data-tela-suiri]').length>0);return win;
 }
 const el=id=>win.document.getElementById(id),sel=s=>win.document.querySelector(s);
 async function esperar(fn){for(let i=0;i<150;i++){await new Promise(r=>setTimeout(r,15));if(fn())return;}throw Error('Tempo esgotado: '+fn);}
@@ -66,21 +66,28 @@ await abrir(users['admin@example.com'], () => {
     };
     return () => {
         try {
-            assert.equal(el('suiri-nav').children.length, 6);
+            assert.equal(win.document.querySelectorAll('#suiri-nav [data-tela-suiri]').length, 6);
             assert.equal(sel('#suiri-nav [aria-current]').dataset.telaSuiri, 'operacao');
         } finally {
             liberar();
         }
     };
-});assert.equal(el('suiri-nav').children.length,6);const todosIds=[...win.document.querySelectorAll('[id]')].map(n=>n.id);assert.equal(new Set(todosIds).size,todosIds.length);
+});assert.equal(win.document.querySelectorAll('#suiri-nav [data-tela-suiri]').length,6);const todosIds=[...win.document.querySelectorAll('[id]')].map(n=>n.id);assert.equal(new Set(todosIds).size,todosIds.length);
 const faltando=[];for(const n of win.document.querySelectorAll('*'))for(const at of n.attributes)if(at.name.startsWith('on')){for(const m of at.value.matchAll(/(?<![.\w])(?:window\.)?([a-zA-Z_$][\w$]*)\s*\(/g)){if(['if','confirm'].includes(m[1]))continue;try{if(vm.runInContext('typeof '+m[1],domContext())!=='function')faltando.push(m[1]);}catch{faltando.push(m[1]);}}}
 assert.deepEqual([...new Set(faltando)],[]);console.log('unique element IDs and all static handler bindings: PASS');
-assert.equal(win.document.querySelectorAll('#suiri-nav svg').length,6);assert.equal(win.document.querySelectorAll('.suiri-marca-app img[src="marca-suiri.png"]').length,1);console.log('admin nav: 6 tabs with SVG icons and original Suiri logo PASS');
+assert.equal(win.document.querySelectorAll('#suiri-nav [data-tela-suiri] svg').length,6);assert.equal(win.document.querySelectorAll('.suiri-marca-app img[src="marca-suiri.png"]').length,1);console.log('admin nav: 6 tabs with SVG icons and original Suiri logo PASS');
 click('#suiri-menu-abrir');
 assert.equal(el('suiri-menu-lateral').open, true);
 assert.equal(el('suiri-menu-abrir').getAttribute('aria-expanded'), 'true');
 click('#suiri-menu-ajustes');
+assert.equal(el('suiri-menu-lateral').open, true);
+assert.equal(el('suiri-menu-configuracoes').hidden, false);
+assert.ok(el('conteudo-configuracoes').classList.contains('oculto'));
+click('[data-secao-config="aparencia"]');
 assert.equal(el('suiri-menu-lateral').open, false);
+assert.equal(el('suiri-menu-ranking').previousElementSibling.dataset.telaSuiri, 'perfil');
+assert.equal(el('suiri-config-aparencia').hidden, false);
+assert.equal(el('suiri-config-notificacoes').hidden, true);
 assert.equal(el('suiri-menu-ajustes').getAttribute('aria-current'), 'page');
 assert.equal(el('suiri-tela-nome').textContent, 'Ajustes');
 assert.ok(!el('conteudo-configuracoes').classList.contains('oculto'));
@@ -100,8 +107,7 @@ await esperar(() => el('suiri-foto-usuario').querySelector('img')?.src === fotoC
 assert.equal(el('avatar-img').src, fotoCabecalho);
 el('suiri-foto-usuario').querySelector('img').dispatchEvent(new win.Event('error'));
 assert.equal(el('suiri-foto-usuario').textContent, 'A');
-nav('configuracoes');
-el('suiri-config-notificacoes').open = true;
+win.alternarTelas('configuracoes', 'notificacoes');
 click('#abrir-preferencias-alertas');
 assert.equal(el('preferencias-alertas-suiri').open, true);
 click('#fechar-preferencias-alertas');
@@ -490,10 +496,10 @@ for (const arquivo of ['06_PONTUACAO_TAREFAS','09_CONFIGURACAO_MODULOS','10_RANK
     await db.exec(fs.readFileSync('banco/' + arquivo + '.sql','utf8'));
 }
 nav('perfil');
-el('suiri-ranking').open = true;
+win.suiriAbrirRanking();
 await esperar(() => el('suiri-ranking-posicao').textContent.includes('ainda não marcou pontos'));
 assert.equal(el('suiri-progresso-xp').hidden, true);
-el('suiri-ranking').open = false;
+el('suiri-desempenho').close();
 nav('configuracoes');
 await esperar(() => !el('suiri-ranking-habilitado').disabled);
 assert.equal(el('suiri-ranking-habilitado').checked, true);
@@ -539,7 +545,7 @@ console.log('Ajustes do ranking mostram a dependência de Tarefas: PASS');
 
 await db.exec(fs.readFileSync('banco/18_PROGRESSO_DAS_TAREFAS.sql', 'utf8'));
 nav('perfil');
-el('suiri-ranking').open = true;
+win.suiriAbrirRanking();
 await esperar(() => el('suiri-total-xp').textContent === '0 XP no total' && !el('suiri-progresso-xp').hidden);
 assert.equal(el('suiri-nivel-xp').textContent, 'Nível 1');
 assert.equal(el('suiri-conquistas-xp').hidden, true);
@@ -564,11 +570,11 @@ await abrir(users['other@example.com']);
 nav('perfil');
 await esperar(() => !el('suiri-ranking').hidden);
 assert.equal(el('suiri-progresso-xp').hidden, true);
-el('suiri-ranking').open = true;
+win.suiriAbrirRanking();
 await esperar(() => !el('suiri-progresso-xp').hidden);
 assert.equal(el('suiri-total-xp').textContent, '0 XP no total');
 await abrir(users['admin@example.com']);
-console.log('Progresso no Perfil: ranking legado, XP acumulado, níveis, conquistas e isolamento passaram.');
+console.log('Janela de desempenho: ranking legado, XP acumulado, níveis, conquistas e isolamento passaram.');
 
 await db.exec(fs.readFileSync('banco/19_CONFIGURACAO_RECOMPENSAS.sql', 'utf8'));
 nav('configuracoes');
@@ -613,7 +619,7 @@ await db.query(`
     insert into suiri_private.pontos_execucao (empresa_id, perfil_id, execucao, fim, pontos_centavos)
     values ($1, $2, gen_random_uuid(), now(), 250)
 `, [empresaMissao, adminMissao]);
-el('suiri-ranking').open = true;
+win.suiriAbrirRanking();
 await esperar(() => el('suiri-ranking-posicao').textContent.includes('Sua posição: 1º'));
 assert.equal(el('suiri-progresso-xp').hidden, true);
 assert.equal(el('suiri-ranking-titulo').textContent, 'Mural dos Campeões');
@@ -643,7 +649,7 @@ assert.ok([...el('select-setor-tarefa').options].some(o => o.text === 'Eventos')
 console.log('Modelos no site e APK: navegação, criação e renomeação de setores passaram.');
 
 await db.exec(fs.readFileSync('banco/16_NAVEGACAO_POR_EMPRESA.sql', 'utf8'));
-const ordemNav = () => [...el('suiri-nav').children].map(btn => btn.dataset.telaSuiri);
+const ordemNav = () => [...win.document.querySelectorAll('#suiri-nav [data-tela-suiri]')].map(btn => btn.dataset.telaSuiri);
 const ordemModelo = ['operacao','gestao','relatorios','painel','admin','perfil'];
 nav('configuracoes');
 await esperar(() => !sel('#suiri-form-navegacao fieldset').hidden);
@@ -880,7 +886,7 @@ console.log('Relatórios: setor aplicado ao histórico, comparação, Excel anal
 const adminId=users['admin@example.com'].id;
 await db.query("insert into suiri_contatos(empresa_id,tipo,nome) select empresa_id,'cliente','Cliente de volume '||s from perfis cross join generate_series(1,1001)s where perfis.id=$1",[adminId]);
 await win.carregarComercialSuiri();assert.equal(Number(el('suiri-total-clientes').textContent),1002);console.log('commercial pagination beyond 1000 records: PASS');
-await abrir(users['staff@example.com']);assert.equal(el('suiri-nav').children.length,2);nav('admin');assert.ok(el('conteudo-admin').classList.contains('oculto'));console.log('staff 2 tabs / admin forbidden: PASS');
+await abrir(users['staff@example.com']);assert.equal(win.document.querySelectorAll('#suiri-nav [data-tela-suiri]').length,2);nav('admin');assert.ok(el('conteudo-admin').classList.contains('oculto'));console.log('staff 2 tabs / admin forbidden: PASS');
 const funcionarioGPS = users['staff@example.com'].id;
 let localPonto = {...coordenadasQA, latitude: -27.501};
 simularGPS(() => localPonto);
@@ -1083,7 +1089,7 @@ assert.ok(!el('onboarding-empresa-encontrada').classList.contains('oculto'));
 assert.equal(el('onboarding-modelo-empresa').value, 'restaurante');
 el('onboarding-modelo-empresa').value = 'padaria';
 await win.confirmarValidacaoCNPJeCriarConta();
-await esperar(()=>el('suiri-nav').children.length===2);
+await esperar(()=>win.document.querySelectorAll('#suiri-nav [data-tela-suiri]').length===2);
 assert.equal(consultasCnpj - consultasAntesDoCadastro, 1);
 assert.equal(users['novo@example.com'].user_metadata.suiri_empresa.modelo, 'padaria');
 assert.equal((await como(db, users['novo@example.com'].id, 'select public.suiri_setores_empresa_v1() as ajustes')).rows[0].ajustes.modelo, 'mercado');
