@@ -13,7 +13,6 @@ body, html[data-theme=dark] body { background:radial-gradient(ellipse at 5% 0,va
 .config-marca svg,.turno-nav svg,.pictograma svg { width:20px; height:20px; flex:none; }
 #menu-acoes {display:none!important;}
 #config-visual { margin:auto; width:min(360px,92vw); color:var(--cor-texto); background:var(--vidro-bg); border:var(--vidro-borda); border-radius:22px; padding:22px; }
-#config-visual::backdrop {background:#1015278c;backdrop-filter:var(--desfoque-interface,none);}
 #config-visual form,.opcao-tema {display:flex;align-items:center;justify-content:space-between;gap:12px;}
 #config-visual form {margin-bottom:18px;}
 #config-visual form button {border:0;border-radius:50%;color:var(--cor-texto);background:var(--surface-subtle);width:40px;height:40px;}

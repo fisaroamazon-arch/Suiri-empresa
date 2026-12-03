@@ -7,10 +7,10 @@
     const hora = new Intl.DateTimeFormat('pt-BR', {hour:'2-digit', minute:'2-digit'});
     const rotulos = {
         ambos:'Visão geral da empresa', produtividade:'Produtividade de tarefas', frequencia:'Frequência e ponto',
-        financeiro:'Vales, consumo e acerto', fechamento_caixa:'Fechamento de caixa', pedidos:'Pedidos de reposição',
+        financeiro:'Vales, consumo e acerto', consumo:'Consumo', fechamento_caixa:'Fechamento de caixa', pedidos:'Pedidos de reposição',
         contas:'Contas a pagar', vendas:'Vendas e recebimentos'
     };
-    const tipos = Object.keys(rotulos).slice(1);
+    const tipos = Object.keys(rotulos).filter(tipo => tipo !== 'ambos' && tipo !== 'consumo');
     const escopoGlobal = tipo => tipo === 'contas' || tipo === 'vendas';
     const podeVer = tipo => tipo === 'contas'
         ? window.podeSuiri('contas') || window.podeSuiri('gestao')
@@ -167,6 +167,7 @@
         const pessoaOk = id => pessoa === 'todos' || id === pessoa;
         const inicioHistorico = isoMes(mes(fim) - 5);
         const inicioFinanceiro = seisMeses && inicioHistorico < inicio ? inicioHistorico : inicio;
+        const tipoConsumo = precisa('financeiro') ? 'financeiro' : 'consumo';
         const lista = (tipo, tabela, campos, coluna, colunaPessoa, inicioDaConsulta = inicio) => precisa(tipo)
             ? registros(consultaData(tabela,campos,coluna,inicioDaConsulta,fim,pessoa,colunaPessoa))
             : [];
@@ -176,7 +177,8 @@
             precisa('produtividade') ? registros(consultaInstante('tarefas','id,titulo,assumido_por,ajudantes,hora_inicio,hora_fim,suiri_pausa_total_ms,suiri_pontos_inicio,suiri_pontos_fim', 'hora_fim',f).eq('status','concluida')) : [],
             precisa('produtividade') ? registros(consultaInstante('suiri_historico_tarefas','registro,concluida_em','concluida_em',f)) : [],
             lista('financeiro','vales','id,perfil_id,data_vale,valor,pago,observacao','data_vale','perfil_id',inicioFinanceiro),
-            lista('financeiro','itens_comprados','id,perfil_id,data_compra,descricao_item,porcentagem_desconto,valor_final','data_compra','perfil_id',inicioFinanceiro),
+            lista(tipoConsumo,'itens_comprados','id,perfil_id,data_compra,descricao_item,valor_unitario,porcentagem_desconto,valor_final',
+                'data_compra','perfil_id',tipoConsumo === 'financeiro' ? inicioFinanceiro : inicio),
             lista('fechamento_caixa','fechamento_caixa','id,responsavel_id,data_fechamento,fundo_troco,valor_dinheiro,valor_pix,valor_debito,valor_credito,sangrias,total_entradas','data_fechamento','responsavel_id'),
             lista('pedidos','pedidos_compra','id,mensagem,categoria,criado_por,criado_em,status,lido,data_comprado','data_comprado','criado_por'),
             precisa('pedidos') ? registros(consultaInstante('pedidos_compra','id,mensagem,categoria,criado_por,criado_em,status,lido,data_comprado','criado_em',f,'criado_por')) : [],
@@ -280,12 +282,43 @@
         };
     }
 
+    function resumirConsumo(registros) {
+        const linhas = registros.map(c=>[
+            c.data_compra, nome(c.perfil_id), c.descricao_item,
+            c.valor_unitario == null ? null : dinheiro(c.valor_unitario),
+            c.porcentagem_desconto == null ? null : numero(c.porcentagem_desconto),
+            c.valor_final == null ? null : dinheiro(c.valor_final)
+        ]);
+        return {
+            tabela:tabela('Compras e consumo',[
+                ['Data','data'],['Colaborador'],['Item'],['Sem desconto','brl'],['Desconto','percentual'],['Com desconto','brl']
+            ],linhas),
+            totalSemDesconto:somarBRL(registros,c=>c.valor_unitario),
+            totalComDesconto:somarBRL(registros,c=>c.valor_final),
+            faltamPrecos:registros.some(c=>c.valor_unitario == null || c.valor_final == null)
+        };
+    }
+
+    function consumo(f, {consumos}) {
+        const resumo = resumirConsumo(consumos.filter(c=>noPeriodo(c.data_compra,f)));
+        return {
+            consumo:resumo,
+            metricas:[metrica('Lançamentos de consumo',resumo.tabela.linhas.length),
+                metrica('Total sem desconto',resumo.totalSemDesconto,'brl'),
+                metrica('Total com desconto',resumo.totalComDesconto,'brl')],
+            graficos:[],
+            tabelas:[resumo.tabela],
+            nota:resumo.faltamPrecos ? 'Os totais somam os valores disponíveis nos registros do período.' : ''
+        };
+    }
+
     function financeiro(f, {vales,consumos,ponto,pessoasSetor}, historico) {
         const valesPeriodo = vales.filter(v=>noPeriodo(v.data_vale,f));
         const consumoPeriodo = consumos.filter(c=>noPeriodo(c.data_compra,f));
+        const resumoConsumo = resumirConsumo(consumoPeriodo);
         const pendentes = somarBRL(valesPeriodo.filter(v=>!v.pago),v=>v.valor);
         const quitados = somarBRL(valesPeriodo.filter(v=>v.pago),v=>v.valor);
-        const consumo = somarBRL(consumoPeriodo,c=>c.valor_final);
+        const consumo = resumoConsumo.totalComDesconto;
         const descontos = dinheiro(pendentes + consumo);
         const metricas = [metrica('Vales em aberto',pendentes,'brl'),metrica('Vales quitados',quitados,'brl'),
             metrica('Consumo registrado',consumo,'brl'),metrica('Descontos do acerto',descontos,'brl')];
@@ -315,12 +348,11 @@
             });
             graficos.push(grafico('Histórico de 6 meses',['Vales','Consumo'],grupos,'brl','Termina no dia '+data(f.fim)+'. Mantém os filtros de colaborador e setor.'));
         }
-        return {metricas,graficos,acerto,nota:'Inclui os valores registrados de consumo e de vales. O acerto individual é uma estimativa com base no cadastro e nos descontos do período.',
+        return {metricas,graficos,acerto,consumo:resumoConsumo,nota:'Inclui os valores registrados de consumo e de vales. O acerto individual é uma estimativa com base no cadastro e nos descontos do período.',
             tabelas:[
                 tabela('Vales',[['Data','data'],['Colaborador'],['Observação'],['Situação'],['Valor','brl']],
                     valesPeriodo.map(v=>[v.data_vale,nome(v.perfil_id),v.observacao,v.pago?'Quitado':'Em aberto',dinheiro(v.valor)])),
-                tabela('Compras e consumo',[['Data','data'],['Colaborador'],['Item'],['Desconto','percentual'],['Valor final','brl']],
-                    consumoPeriodo.map(c=>[c.data_compra,nome(c.perfil_id),c.descricao_item,c.porcentagem_desconto == null ? null : numero(c.porcentagem_desconto),dinheiro(c.valor_final)]))
+                resumoConsumo.tabela
             ]};
     }
 
@@ -394,7 +426,7 @@
         };
     }
 
-    const montar = {frequencia,produtividade,financeiro,fechamento_caixa:caixa,pedidos:reposicao,contas:contasPagar,vendas:comercial};
+    const montar = {frequencia,produtividade,financeiro,consumo,fechamento_caixa:caixa,pedidos:reposicao,contas:contasPagar,vendas:comercial};
 
     function montarRelatorio(f,dados,anteriores) {
         return planejados(f).map(tipo=>{

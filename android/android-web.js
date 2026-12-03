@@ -59,6 +59,10 @@
         }
     };
 
+    if (typeof nativo.shareWhatsApp === 'function') {
+        window.suiriAndroid.compartilharWhatsApp = texto => solicitarNativo(id => nativo.shareWhatsApp(id, texto));
+    }
+
     if (typeof nativo.permissionState === 'function') {
         const consultarPermissoes = () => JSON.parse(nativo.permissionState());
         window.suiriAndroid.estadoPermissoes = consultarPermissoes;
