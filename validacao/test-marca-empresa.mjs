@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {JSDOM} from 'jsdom';
 import {como, criarBanco} from './test-db.mjs';
+import {documentosTeste} from './dados-ficticios.mjs';
 
 const logo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==';
 const ler = file => readFileSync(file,'utf8');
@@ -19,9 +20,9 @@ for (const tipo of ['uuid','bigint']) {
                 [cnpj,'Pessoa','{"nome_fantasia":"Empresa de teste"}']);
             return {uid, empresa:vinculo.empresa_id};
         }
-        const a = await pessoa('19131243000197');
-        const membro = await pessoa('19131243000197');
-        const b = await pessoa('00000000000191');
+        const a = await pessoa(documentosTeste.principal);
+        const membro = await pessoa(documentosTeste.principal);
+        const b = await pessoa(documentosTeste.outraEmpresa);
         const gravar = async (p, imagem, empresa = p.empresa) => (await como(db,p.uid,
             'select suiri_salvar_logo_empresa_v1($1,$2) as ok', [imagem,empresa])).rows[0].ok;
         const lerLogo = async p => (await como(db,p.uid,'select suiri_logo_empresa_v1() as imagem')).rows[0].imagem;
@@ -58,15 +59,17 @@ win.cliente = {rpc:async (nome,args) => {
     return {data:true};
 }};
 win.eval(ler('app-marca-empresa.js'));
-await win.suiriMarcaEmpresa.atualizar('Sabor da Costa');
-assert.equal(el('suiri-nome-empresa').textContent,'Sabor da Costa');
-assert.equal(el('suiri-menu-titulo').textContent,'Sabor da Costa');
+await win.suiriMarcaEmpresa.atualizar('Empresa Exemplo');
+assert.equal(el('suiri-nome-empresa').textContent,'Empresa Exemplo');
+assert.equal(el('suiri-menu-titulo').textContent,'Suíri Empresas');
 const menu = el('suiri-menu-lateral');
-assert.ok(menu.querySelector('header').contains(el('suiri-logo-empresa')));
-menu.open = true;
-menu.close = () => { menu.open = false; };
+assert.equal(menu.querySelector('.suiri-menu-logo img').getAttribute('src'),'marca-suiri.png');
+assert.equal(menu.contains(el('suiri-logo-empresa')),false);
+const card = win.document.querySelector('.suiri-marca-app');
+assert.ok(card.contains(el('suiri-logo-empresa')));
+assert.ok(card.contains(el('suiri-alterar-logo-empresa')));
 let editorAberto = false;
-win.abrirModalPerfilEmpresa = () => { editorAberto = !menu.open; };
+win.abrirModalPerfilEmpresa = () => { editorAberto = true; };
 el('suiri-alterar-logo-empresa').click();
 assert.ok(editorAberto);
 assert.equal(el('suiri-logo-empresa').src,logo);
@@ -77,8 +80,10 @@ assert.equal(acao.nome,'suiri_salvar_logo_empresa_v1');
 assert.equal(acao.args.p_empresa,'empresa-A');
 assert.equal(acao.args.p_imagem,null);
 assert.equal(el('suiri-logo-empresa').hidden,true);
+assert.equal(el('suiri-iniciais-empresa').textContent,'EE');
+assert.equal(el('suiri-iniciais-empresa').hidden,false);
 win.perfilAtual = {is_admin:false};
-await win.suiriMarcaEmpresa.atualizar('Sabor da Costa');
+await win.suiriMarcaEmpresa.atualizar('Empresa Exemplo');
 assert.equal(el('suiri-alterar-logo-empresa').hidden,true);
 win.close();
 console.log('Marca da empresa no navegador: nome, logo, remoção e atalho da administração passaram.');

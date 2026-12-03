@@ -1,10 +1,21 @@
 import http from 'node:http';import fs from 'node:fs';import path from 'node:path';
 import {criarBanco,como}from'./test-db.mjs';
+import {documentosTeste,emailsTeste} from './dados-ficticios.mjs';
 export const db=await criarBanco();
 await db.exec(fs.readFileSync('banco/02_CONSUMO_APROVACOES.sql','utf8'));
 export const users={};
-for(const [nome,email]of [['Administrador','admin@example.com'],['Funcionária','staff@example.com'],['Outra empresa','other@example.com']]){
- const id=crypto.randomUUID();await db.query('insert into auth.users(id,email)values($1,$2)',[id,email]);users[email]={id,email,user_metadata:{nome,suiri_cnpj:email.startsWith('other')?'00000000000191':'19131243000197',suiri_empresa:{nome_fantasia:email.startsWith('other')?'Outra empresa':'Suiri • Empresa de teste'}},identities:[{}]};
+for (const [papel, nome, outraEmpresa] of [
+    ['admin', 'Administrador', false],
+    ['staff', 'Funcionária', false],
+    ['other', 'Outra empresa', true]
+]) {
+ const id=crypto.randomUUID();
+ const email=emailsTeste[papel];
+ await db.query('insert into auth.users(id,email)values($1,$2)',[id,email]);
+ users[email]={
+     id,email,user_metadata:{nome,suiri_cnpj:outraEmpresa ? documentosTeste.outraEmpresa : documentosTeste.principal,
+         suiri_empresa:{nome_fantasia:outraEmpresa ? 'Outra empresa' : 'Suiri • Empresa de teste'}},identities:[{}]
+ };
  await como(db,id,'select suiri_vincular_empresa($1,$2,$3)',[users[email].user_metadata.suiri_cnpj,nome,JSON.stringify(users[email].user_metadata.suiri_empresa)]);
 }
 const root=path.resolve('work/Suiri Empresas');let fila=Promise.resolve();

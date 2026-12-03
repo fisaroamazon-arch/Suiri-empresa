@@ -1,11 +1,13 @@
 import vm from'node:vm';import {JSDOM,VirtualConsole}from'jsdom';import fs from'node:fs';import assert from'node:assert/strict';import {webcrypto}from'node:crypto';
 import {db,users,query}from'./dom-backend.mjs';import{como}from'./test-db.mjs';
+import {documentosTeste,emailsTeste} from './dados-ficticios.mjs';
+const cnpjFormatado = documentosTeste.principal.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5');
 const errors=[],calls=[];let fila=Promise.resolve();let win,contextoAtual,consultasCnpj=0;const domContext=()=>contextoAtual;
 async function backend(url,opts){
  if(win && !win.navigator.onLine && String(url).startsWith('/qa/'))return{ok:false,json:async()=>({data:null,error:{message:'Failed to fetch'}})};
  if(String(url).includes('brasilapi')){
   consultasCnpj++;
-  return{ok:true,json:async()=>({nome_fantasia:'Suiri • Empresa de teste',municipio:'Florianópolis',uf:'SC',cnae_fiscal:5611201})};
+  return{ok:true,json:async()=>({nome_fantasia:'Suiri • Empresa de teste',municipio:'Município de teste',uf:'ZZ',cnae_fiscal:5611201})};
  }
  const req=JSON.parse(opts?.body||'{}');let result;
  if(url==='/qa/query')result=await query(req);
@@ -61,7 +63,7 @@ function abrirAjuste(secao) {
     if (el('suiri-menu-configuracoes').hidden) click('#suiri-menu-ajustes');
     click(`#suiri-menu-configuracoes [data-secao-config="${secao}"]`);
 }
-await abrir(users['admin@example.com'], () => {
+await abrir(users[emailsTeste.admin], () => {
     const carregarEmpresa = win.carregarDadosEmpresa;
     let liberar;
     const espera = new Promise(resolve => { liberar = resolve; });
@@ -103,11 +105,13 @@ assert.ok(!el('conteudo-configuracoes').classList.contains('oculto'));
 nav('operacao');
 await esperar(() => el('suiri-nome-empresa').textContent === 'Suiri • Empresa de teste');
 assert.equal(el('suiri-alterar-logo-empresa').hidden, false);
-assert.equal(el('suiri-menu-titulo').textContent, el('suiri-nome-empresa').textContent);
-assert.ok(sel('#suiri-menu-lateral header').contains(el('suiri-logo-empresa')));
-assert.ok(!sel('.suiri-marca-app').contains(el('suiri-logo-empresa')));
-const muralAdmin = users['admin@example.com'];
-const muralStaff = users['staff@example.com'];
+assert.equal(el('suiri-menu-titulo').textContent, 'Suíri Empresas');
+assert.ok(sel('.suiri-marca-app').contains(el('suiri-logo-empresa')));
+assert.equal(sel('.suiri-marca-app').nextElementSibling.firstElementChild, el('suiri-menu-abrir'));
+assert.equal(el('suiri-menu-abrir').getAttribute('aria-label'), 'Abrir menu');
+assert.equal(el('suiri-menu-abrir').textContent.trim(), '');
+const muralAdmin = users[emailsTeste.admin];
+const muralStaff = users[emailsTeste.staff];
 const empresaMural = (await db.query('select empresa_id from perfis where id=$1',[muralAdmin.id])).rows[0].empresa_id;
 await win.carregarAvisos();
 assert.equal(el('secao-quadro-avisos').hidden, true);
@@ -178,8 +182,8 @@ await db.query('delete from suiri_historico_tarefas where tarefa_id=$1',[tarefaM
 await db.query('delete from tarefas where id=$1',[tarefaMural]);
 console.log('Mural: abaixo do ponto, leitura por usuário, publicação pelo sino e aprovação antiga passaram.');
 // Uma conclusão antiga precisa aparecer mesmo depois de um reinício e fora da amostra recente.
-const adminMissao = users['admin@example.com'].id;
-const externaMissao = users['other@example.com'].id;
+const adminMissao = users[emailsTeste.admin].id;
+const externaMissao = users[emailsTeste.other].id;
 const agoraMissao = Date.now();
 const diasAtras = dias => new Date(agoraMissao - dias * 86400000).toISOString();
 const empresaMissao = (await db.query('select empresa_id from perfis where id=$1', [adminMissao])).rows[0].empresa_id;
@@ -409,7 +413,7 @@ await db.query('delete from tarefas where id=$1', [rotinaAoVivo.id]);
 await win.carregarTarefas();
 console.log('Ao vivo e Missão: Pegar expande, subtarefas iniciam, finalizam e reabrem, e a tarefa exige confirmação: PASS');
 
-const staffFoco = users['staff@example.com'];
+const staffFoco = users[emailsTeste.staff];
 const {rows: [missaoMista, missaoParalela]} = await db.query(`insert into tarefas
     (empresa_id, titulo, status, criado_por, assumido_por, hora_inicio, subitens)
     values ($1,'Separar materiais','em_andamento',$2,$3,now(),$4),
@@ -452,10 +456,11 @@ assert.match(el('suiri-missao-rapida').getAttribute('aria-label'), /Repor o balc
 await db.query('delete from suiri_historico_tarefas where tarefa_id=$1', [missaoMista.id]);
 await db.query('delete from tarefas where id in ($1,$2)', [missaoMista.id, missaoParalela.id]);
 await db.query('delete from livro_ponto where id=$1', [pontoFoco.id]);
-await abrir(users['admin@example.com']);
+await abrir(users[emailsTeste.admin]);
 console.log('Foco e progresso ao vivo: telas de funcionário e gestão, múltiplas missões e opcionais sem bloquear a finalização: PASS');
 
-const coordenadasQA = {latitude: -27.5, longitude: -48.5, accuracy: 8};
+// Pontos sintéticos no Atlântico usados pelo GPS simulado.
+const coordenadasQA = {latitude: 0.5, longitude: 0.5, accuracy: 8};
 function simularGPS(obterCoordenadas) {
     Object.defineProperty(win.navigator, 'geolocation', {
         configurable: true,
@@ -469,23 +474,23 @@ abrirEmpresa();
 simularGPS(() => coordenadasQA);
 click('#empresa-usar-localizacao');
 await esperar(() => el('empresa-localizacao-status').textContent.includes('Precisão estimada de 8 m'));
-assert.equal(el('empresa-localizacao').value, '-27.500000, -48.500000');
+assert.equal(el('empresa-localizacao').value, '0.500000, 0.500000');
 input('empresa-ponto-raio', '100');
 await win.salvarDadosEmpresa();
 assert.equal(modalEmpresaFechado(), false);
 assert.match(el('empresa-localizacao-status').textContent, /habilitado no banco/);
-assert.equal(el('empresa-localizacao').value, '-27.500000, -48.500000');
+assert.equal(el('empresa-localizacao').value, '0.500000, 0.500000');
 assert.equal(el('empresa-ponto-raio').value, '100');
 
 await db.exec(fs.readFileSync('banco/03_LOCALIZACAO_EMPRESA.sql', 'utf8'));
 await win.salvarDadosEmpresa();
 assert.equal(modalEmpresaFechado(), true);
-await abrir(users['admin@example.com']);
+await abrir(users[emailsTeste.admin]);
 abrirAjuste('empresa');
 assert.ok(!el('suiri-config-empresa').hidden);
 await win.carregarDadosEmpresa();
 abrirEmpresa();
-assert.equal(el('empresa-localizacao').value, '-27.5, -48.5');
+assert.equal(el('empresa-localizacao').value, '0.5, 0.5');
 assert.equal(el('empresa-ponto-raio').value, '100');
 input('empresa-ponto-raio', '200');
 await win.salvarDadosEmpresa();
@@ -520,15 +525,15 @@ await esperar(() => !el('suiri-ranking-habilitado').disabled);
 assert.equal(el('suiri-ranking-habilitado').checked, true);
 click('#suiri-ranking-habilitado');
 await esperar(() => el('suiri-ranking').hidden && !el('suiri-ranking-habilitado').disabled);
-await abrir(users['staff@example.com']);
+await abrir(users[emailsTeste.staff]);
 nav('perfil');
 await fila;
 assert.equal(el('suiri-ranking').hidden, true);
 assert.equal(el('suiri-ranking-ajustes').hidden, true);
-await abrir(users['other@example.com']);
+await abrir(users[emailsTeste.other]);
 nav('perfil');
 await esperar(() => !el('suiri-ranking').hidden);
-await abrir(users['admin@example.com']);
+await abrir(users[emailsTeste.admin]);
 nav('configuracoes');
 await esperar(() => !el('suiri-ranking-habilitado').disabled);
 assert.equal(el('suiri-ranking-habilitado').checked, false);
@@ -537,7 +542,7 @@ await esperar(() => !el('suiri-ranking').hidden && !el('suiri-ranking-habilitado
 console.log('Ranking na interface: esquema legado, configuração pelo administrador e isolamento passaram.');
 
 await db.exec(fs.readFileSync('banco/11_VINCULOS_E_ACESSO_POR_EMPRESA.sql', 'utf8'));
-const membroTeste = users['staff@example.com'];
+const membroTeste = users[emailsTeste.staff];
 await abrir(membroTeste);
 await esperar(() => !win.inicializacaoSuiri);
 assert.equal(el('tela-app').classList.contains('oculto'), false);
@@ -549,7 +554,7 @@ assert.equal(el('vinculo-pendente').classList.contains('oculto'), true);
 await db.query('update suiri_private.vinculos_empresa set ativo = true where usuario_id = $1', [membroTeste.id]);
 await win.iniciarApp();
 assert.equal(el('tela-app').classList.contains('oculto'), false);
-await abrir(users['admin@example.com']);
+await abrir(users[emailsTeste.admin]);
 console.log('Sessão por empresa: perfil existente, vínculo inativo e retomada após reativação passaram.');
 
 await db.exec(fs.readFileSync('banco/12_DEPENDENCIAS_MODULOS.sql', 'utf8'));
@@ -581,14 +586,14 @@ click('#suiri-ranking-atualizar');
 await esperar(() => el('suiri-nivel-xp').textContent === 'Nível 4');
 assert.equal(el('suiri-barra-xp').hidden, true);
 assert.match(el('suiri-conquistas-xp').textContent, /150 XP/);
-await abrir(users['other@example.com']);
+await abrir(users[emailsTeste.other]);
 nav('perfil');
 await esperar(() => !el('suiri-ranking').hidden);
 assert.equal(el('suiri-progresso-xp').hidden, true);
 win.suiriAbrirRanking();
 await esperar(() => !el('suiri-progresso-xp').hidden);
 assert.equal(el('suiri-total-xp').textContent, '0 XP no total');
-await abrir(users['admin@example.com']);
+await abrir(users[emailsTeste.admin]);
 console.log('Janela de desempenho: ranking legado, XP acumulado, níveis, conquistas e isolamento passaram.');
 
 await db.exec(fs.readFileSync('banco/19_CONFIGURACAO_RECOMPENSAS.sql', 'utf8'));
@@ -679,7 +684,7 @@ await submit('suiri-form-navegacao');
 await esperar(() => sel('#suiri-form-navegacao [role="status"]').textContent === 'Atalhos salvos.');
 const personalizada = ['gestao','operacao','relatorios','perfil'];
 assert.deepEqual(ordemNav(), personalizada);
-const adminOutra = users['other@example.com'];
+const adminOutra = users[emailsTeste.other];
 await abrir(adminOutra);
 assert.deepEqual(ordemNav(), ['operacao','painel','gestao','relatorios','admin','perfil']);
 nav('configuracoes');
@@ -687,13 +692,13 @@ await esperar(() => !sel('#suiri-form-navegacao fieldset').hidden);
 click('[data-atalho="relatorios"] input');
 await submit('suiri-form-navegacao');
 await esperar(() => !ordemNav().includes('relatorios'));
-await abrir(users['staff@example.com']);
+await abrir(users[emailsTeste.staff]);
 assert.deepEqual(ordemNav(), ['operacao','perfil']);
 nav('configuracoes');
 assert.ok(el('suiri-ajustes-navegacao').hidden);
 nav('gestao');
 assert.ok(el('conteudo-gestao-compras-contas').classList.contains('oculto'));
-await abrir(users['admin@example.com']);
+await abrir(users[emailsTeste.admin]);
 assert.deepEqual(ordemNav(), personalizada);
 nav('admin');
 assert.ok(!el('conteudo-admin').classList.contains('oculto'));
@@ -708,11 +713,11 @@ console.log('Navegação: edição da ordem, visibilidade, isolamento entre duas
 await db.exec(fs.readFileSync('banco/04_CATEGORIAS_COMPRAS.sql', 'utf8'));
 await db.exec(fs.readFileSync('banco/17_HORARIOS_DA_EMPRESA.sql', 'utf8'));
 await db.exec(fs.readFileSync('banco/26_LIVRE_PONTO_E_CARGOS.sql', 'utf8'));
-await abrir(users['admin@example.com']);
+await abrir(users[emailsTeste.admin]);
 await win.suiriCategorias.carregar();
 await win.carregarDadosEmpresa();
 nav('admin');
-const colaboradorConfig = users['staff@example.com'].id;
+const colaboradorConfig = users[emailsTeste.staff].id;
 el('select-inspecionar-colab').value = colaboradorConfig;
 await win.selecionarFuncionarioAdmin(colaboradorConfig);
 abrirAjuste('equipe');
@@ -766,15 +771,15 @@ await submit('suiri-form-horarios');
 await esperar(() => formHorarios.querySelector('[role="status"]').textContent === 'Horários salvos.');
 await win.carregarPainelAoVivo();
 assert.match(el('suiri-titulo-janela').textContent, /07:00 às 23:30/);
-const outroHorario = (await como(db, users['other@example.com'].id, 'select suiri_historico_inicio from empresas')).rows[0];
+const outroHorario = (await como(db, users[emailsTeste.other].id, 'select suiri_historico_inicio from empresas')).rows[0];
 assert.equal(outroHorario.suiri_historico_inicio, '06:00:00');
 assert.equal((await como(db, colaboradorConfig, "update empresas set suiri_historico_inicio='08:00' returning id")).rows.length, 0);
 await assert.rejects(como(db, adminMissao, "update empresas set suiri_historico_inicio='23:40'"), {code: '23514'});
-await abrir(users['staff@example.com']);
+await abrir(users[emailsTeste.staff]);
 nav('configuracoes');
 assert.ok(el('suiri-config-equipe').hidden);
 assert.ok(el('suiri-config-funcionamento').classList.contains('suiri-sem-acesso'));
-await abrir(users['admin@example.com']);
+await abrir(users[emailsTeste.admin]);
 nav('configuracoes');
 assert.equal(el('suiri-form-horarios').elements.suiri_historico_inicio.value, '07:00');
 console.log('Configurações: edição da equipe, categorias, horários, permissões e isolamento passaram.');
@@ -785,8 +790,8 @@ input('input-conta-fornecedor-gestao','Destilaria de teste');input('input-conta-
 input('input-pedido','Copo de vidro');await win.criarPedidoCompra();assert.equal((await db.query('select * from pedidos_compra')).rows.length,1);console.log('legacy purchase request: PASS');
 nav('relatorios');input('data-inicio',win.dataLocal());input('data-fim',win.dataLocal());input('tipo-relatorio','pedidos');await win.gerarRelatorio();assert.match(el('area-resultados-relatorio').textContent,/Copo de vidro/);console.log('purchase report date range: PASS');
 assert.match(el('area-resultados-relatorio').textContent,/Reposição por período/);
-const adminRel = users['admin@example.com'].id;
-const staffRel = users['staff@example.com'].id;
+const adminRel = users[emailsTeste.admin].id;
+const staffRel = users[emailsTeste.staff].id;
 const empresaRel = (await db.query('select empresa_id from perfis where id=$1',[adminRel])).rows[0].empresa_id;
 const setoresRel = (await db.query('select id,setor from perfis where id in ($1,$2)',[adminRel,staffRel])).rows;
 await db.query("update perfis set setor = case when id=$1 then 'frente' else 'cozinha' end where id in ($1,$2)",[adminRel,staffRel]);
@@ -900,14 +905,14 @@ await db.query('delete from vales where id=any($1::uuid[])',[valesRel.map(v=>v.i
 await db.query('delete from itens_comprados where id=any($1::uuid[])',[comprasRel.map(c=>c.id)]);
 await win.carregarDadosEmpresa();
 console.log('Relatórios: setor aplicado ao histórico, comparação, Excel analítico e limpeza de resultados conferidos.');
-const adminId=users['admin@example.com'].id;
+const adminId=users[emailsTeste.admin].id;
 await db.query("insert into suiri_contatos(empresa_id,tipo,nome) select empresa_id,'cliente','Cliente de volume '||s from perfis cross join generate_series(1,1001)s where perfis.id=$1",[adminId]);
 await win.carregarComercialSuiri();assert.equal(Number(el('suiri-total-clientes').textContent),1002);console.log('commercial pagination beyond 1000 records: PASS');
-await abrir(users['staff@example.com']);assert.equal(win.document.querySelectorAll('#suiri-nav [data-tela-suiri]').length,2);nav('admin');assert.ok(el('conteudo-admin').classList.contains('oculto'));console.log('staff 2 tabs / admin forbidden: PASS');
-const funcionarioGPS = users['staff@example.com'].id;
-let localPonto = {...coordenadasQA, latitude: -27.501};
+await abrir(users[emailsTeste.staff]);assert.equal(win.document.querySelectorAll('#suiri-nav [data-tela-suiri]').length,2);nav('admin');assert.ok(el('conteudo-admin').classList.contains('oculto'));console.log('staff 2 tabs / admin forbidden: PASS');
+const funcionarioGPS = users[emailsTeste.staff].id;
+let localPonto = {...coordenadasQA, latitude: coordenadasQA.latitude + 0.001};
 simularGPS(() => localPonto);
-const empresaGPS = (await como(db, users['admin@example.com'].id, 'select id from empresas')).rows[0].id;
+const empresaGPS = (await como(db, users[emailsTeste.admin].id, 'select id from empresas')).rows[0].id;
 const [missaoDispensa, missaoAjudaDispensa] = (await como(db, adminRel, `
     insert into tarefas(empresa_id,titulo,criado_por,assumido_por,status,hora_inicio)
     values ($1,'Pegar com dispensa de ponto',$2,null,'pendente',null),
@@ -957,7 +962,7 @@ assert.ok(!el('cartao-registro-ponto').classList.contains('oculto'));
 assert.equal(win.verificarPontoParaOperar(), false);
 console.log('Livre ponto: dispensa permite pegar, ajudar e iniciar tarefa autônoma. A regra volta ao reativar o ponto.');
 
-await como(db, users['admin@example.com'].id,
+await como(db, users[emailsTeste.admin].id,
     'update empresas set ponto_raio_m = 75 where id = $1', [empresaGPS]);
 await responderOperacao('#btn-ponto-entrada', /entrar no turno/, false);
 assert.equal((await db.query('select id from livro_ponto where perfil_id = $1', [funcionarioGPS])).rows.length, 0);
@@ -967,7 +972,7 @@ assert.equal((await db.query('select id from livro_ponto where perfil_id = $1', 
 localPonto = coordenadasQA;
 await responderOperacao('#btn-ponto-entrada', /entrar no turno/);
 await esperar(() => !el('btn-ponto-saida').classList.contains('oculto'));
-localPonto = {...coordenadasQA, latitude: -27.49};
+localPonto = {...coordenadasQA, latitude: coordenadasQA.latitude + 0.01};
 el('toast-container').replaceChildren();
 await responderOperacao('#btn-ponto-saida', /sair do turno/);
 await esperar(() => el('toast-container').textContent.includes('fora da área'));
@@ -978,7 +983,7 @@ await db.exec(fs.readFileSync('banco/20_MOMENTOS_DE_DESCANSO.sql', 'utf8'));
 const turnoGPS = (await db.query('select id from livro_ponto where perfil_id = $1', [funcionarioGPS])).rows[0].id;
 const registrarDescanso = (id, iniciar, quantidade) => como(db, id,
     'select suiri_registrar_descanso_v1($1,$2,$3)', [turnoGPS, iniciar, quantidade]);
-await assert.rejects(() => registrarDescanso(users['other@example.com'].id, true, 0), {code: '22023'});
+await assert.rejects(() => registrarDescanso(users[emailsTeste.other].id, true, 0), {code: '22023'});
 await assert.rejects(() => como(db, funcionarioGPS,
     "update livro_ponto set suiri_descansos = '[{\"inicio\":\"2020-01-01\"}]' where id = $1", [turnoGPS]));
 await win.carregarStatusPonto();
@@ -1027,7 +1032,7 @@ assert.equal(avisosPonto.match(/Funcionária pausou o expediente/g)?.length, 2);
 assert.equal(avisosPonto.match(/Funcionária retornou da pausa/g)?.length, 1);
 console.log('Ponto pela interface: raio atualizado, entrada e saída dentro e fora da área: PASS');
 
-await abrir(users['admin@example.com']);
+await abrir(users[emailsTeste.admin]);
 await db.query(`
     update livro_ponto set horario_entrada = $1::date + time '08:00',
         horario_saida = $1::date + time '16:00', suiri_descansos = jsonb_build_array(
@@ -1055,7 +1060,7 @@ abrirEmpresa();
 assert.equal(el('empresa-localizacao').value, '');
 assert.equal(el('empresa-ponto-raio').value, '');
 win.fecharModalPerfilEmpresa();
-await abrir(users['staff@example.com']);
+await abrir(users[emailsTeste.staff]);
 const bad=await win.executarOuOffline('vale_insert',{valor:1},async()=>({error:{code:'42501',message:'Sem permissão'}}));assert.ok(bad.error);assert.equal(win.obterFilaOffline().length,0);console.log('server rejection is not offline success: PASS');
 const menuGesto = el('suiri-menu-lateral');
 function toque(target, tipo, pontos) {
@@ -1153,18 +1158,18 @@ delete win.document.startViewTransition;
 raizVisual.dataset.visual = 'leve';
 console.log('Menu: deslize para a direita, exclusões de gesto, preferência e transições por botão passaram.');
 const consultasAntesDoCadastro = consultasCnpj;
-await abrir();win.alternarModoCadastro();input('nome-cadastro','Novo funcionário');input('email','novo@example.com');input('senha','TesteSenha123!');await submit('form-login');input('input-onboarding-cnpj','19.131.243/0001-97');await win.confirmarValidacaoCNPJeCriarConta();
+await abrir();win.alternarModoCadastro();input('nome-cadastro','Novo funcionário');input('email',emailsTeste.novo);input('senha',crypto.randomUUID() + 'Aa!');await submit('form-login');input('input-onboarding-cnpj',cnpjFormatado);await win.confirmarValidacaoCNPJeCriarConta();
 assert.ok(!el('onboarding-empresa-encontrada').classList.contains('oculto'));
 assert.equal(el('onboarding-modelo-empresa').value, 'restaurante');
 el('onboarding-modelo-empresa').value = 'padaria';
 await win.confirmarValidacaoCNPJeCriarConta();
 await esperar(()=>win.document.querySelectorAll('#suiri-nav [data-tela-suiri]').length===2);
 assert.equal(consultasCnpj - consultasAntesDoCadastro, 1);
-assert.equal(users['novo@example.com'].user_metadata.suiri_empresa.modelo, 'padaria');
-assert.equal((await como(db, users['novo@example.com'].id, 'select public.suiri_setores_empresa_v1() as ajustes')).rows[0].ajustes.modelo, 'mercado');
+assert.equal(users[emailsTeste.novo].user_metadata.suiri_empresa.modelo, 'padaria');
+assert.equal((await como(db, users[emailsTeste.novo].id, 'select public.suiri_setores_empresa_v1() as ajustes')).rows[0].ajustes.modelo, 'mercado');
 console.log('Cadastro em dois passos: sugestão pelo CNAE, escolha manual e modelo da empresa existente passaram.');
 // Submit as staff, review in another session, then use the approved catalog price.
-await abrir(users['staff@example.com']);
+await abrir(users[emailsTeste.staff]);
 assert.ok(el('btn-consumo-pendencias').classList.contains('oculto'));
 assert.equal(el('secao-meu-consumo').closest('main').id,'conteudo-operacional');
 input('input-meu-consumo-desc','Coca-Cola Lata');
@@ -1177,7 +1182,7 @@ assert.equal((await db.query("select * from itens_comprados where descricao_item
 input('input-meu-consumo-desc','Coca-Cola Lata');
 assert.equal(el('input-meu-consumo-valor').value,'6,50');
 
-await abrir(users['admin@example.com']);
+await abrir(users[emailsTeste.admin]);
 await esperar(()=>el('badge-consumo-pendencias').textContent==='1');
 click('#btn-consumo-pendencias');
 await esperar(()=>sel('.consumo-revisao-item'));
@@ -1192,7 +1197,7 @@ click('#modal-consumo-pendencias [data-fechar-suiri]');nav('perfil');
 await esperar(()=>el('lista-perfil-financeiro').textContent.includes('Nenhum vale'));
 assert.match(el('perfil-resumo-compras').textContent,/0,00/);
 assert.doesNotMatch(el('lista-perfil-financeiro').textContent,/Coca-Cola/);
-await abrir(users['staff@example.com']);
+await abrir(users[emailsTeste.staff]);
 await esperar(()=>el('meu-consumo-historico').textContent.includes('Aprovado'));
 input('input-meu-consumo-desc','coca');
 click('#dropdown-autocomplete-consumo button');
@@ -1214,8 +1219,8 @@ await win.processarFilaOffline();
 assert.equal(win.obterFilaOffline().length,0);
 await esperar(()=>el('meu-consumo-historico').textContent.includes('Água de coco'));
 console.log('new consumption saved offline and queued for review on reconnect: PASS');
-await abrir(users['novo@example.com']);
-const offlineUser=users['novo@example.com'].id;
+await abrir(users[emailsTeste.novo]);
+const offlineUser=users[emailsTeste.novo].id;
 await esperar(()=>!el('btn-ponto-entrada').classList.contains('oculto'));
 Object.defineProperty(win.navigator,'onLine',{value:false,configurable:true});
 await responderOperacao('#btn-ponto-entrada', /entrar no turno/);await esperar(()=>win.obterFilaOffline().length===1 && !el('btn-ponto-saida').classList.contains('oculto'));
@@ -1224,13 +1229,13 @@ Object.defineProperty(win.navigator,'onLine',{value:true,configurable:true});awa
 const pontosOffline=(await db.query('select * from livro_ponto where perfil_id=$1',[offlineUser])).rows;assert.equal(pontosOffline.length,1);assert.ok(pontosOffline[0].horario_saida);console.log('offline clock in/out then replay: one complete record PASS');
 const parsed=win.parseCardapioSuiri('Água; 1.234,56\nágua; 7,00\nLinha sem preço');assert.equal(parsed.itens.length,1);assert.equal(parsed.itens[0].valor_padrao,7);assert.deepEqual([...parsed.erros],[3]);console.log('menu decimal comma / thousands / dedupe / invalid line: PASS');
 // Actual handlers against the in-memory database; no live account is accessed.
-await abrir(users['admin@example.com']);nav('configuracoes');
+await abrir(users[emailsTeste.admin]);nav('configuracoes');
 await esperar(() => !win.inicializacaoSuiri && !el('suiri-ranking-habilitado').disabled);
 await fila;
 let promptUsado=false;win.prompt=()=>{promptUsado=true;throw Error('Não usar prompt para exclusão.');};
 click('[data-suiri-acao="excluir-empresa"]');assert.ok(el('confirmar-exclusao-suiri').open);
 const antesInvalido=win.qaChamadas.length;
-input('exclusao-confirmacao','11111111111111');await submit('form-exclusao-suiri');
+input('exclusao-confirmacao','CNPJ-INEXISTENTE');await submit('form-exclusao-suiri');
 assert.ok(el('confirmar-exclusao-suiri').open);assert.match(el('exclusao-status').textContent,/CNPJ não confere/);
 assert.equal(win.qaChamadas.length,antesInvalido);assert.equal(el('exclusao-confirmacao').getAttribute('aria-invalid'),'true');
 click('#exclusao-cancelar');assert.ok(!el('confirmar-exclusao-suiri').open);assert.equal(win.qaChamadas.length,antesInvalido);
@@ -1238,7 +1243,7 @@ console.log('deletion: wrong CNPJ stays open; mismatch and cancel perform no RPC
 click('[data-suiri-acao="excluir-conta"]');input('exclusao-confirmacao','excluir minha conta');await submit('form-exclusao-suiri');
 await esperar(()=>el('exclusao-status').textContent.includes('administrador'));
 assert.ok(el('confirmar-exclusao-suiri').open);assert.equal(el('exclusao-executar').disabled,false);
-assert.equal((await db.query('select * from auth.users where id=$1',[users['admin@example.com'].id])).rows.length,1);
+assert.equal((await db.query('select * from auth.users where id=$1',[users[emailsTeste.admin].id])).rows.length,1);
 click('#exclusao-cancelar');console.log('deletion: real last-admin rejection remains visible and preserves account: PASS');
 const rpcReal=new vm.Script('cliente.rpc.bind(cliente)').runInContext(domContext());
 const pedidosExclusao=[];let liberarExclusao;let modo='ausente';
@@ -1252,9 +1257,9 @@ win.qaRpcExclusao=async(name,params)=>{
  return rpcReal(name,params);
 };
 new vm.Script('cliente.rpc=window.qaRpcExclusao').runInContext(domContext());
-click('[data-suiri-acao="excluir-empresa"]');input('exclusao-confirmacao','19.131.243/0001-97');await submit('form-exclusao-suiri');
+click('[data-suiri-acao="excluir-empresa"]');input('exclusao-confirmacao',cnpjFormatado);await submit('form-exclusao-suiri');
 await esperar(()=>el('exclusao-status').textContent.includes('não foi encontrada'));assert.ok(el('confirmar-exclusao-suiri').open);
-assert.equal(pedidosExclusao.find(x=>x.name==='suiri_excluir_empresa').params.p_confirmacao,'EXCLUIR 19131243000197');
+assert.equal(pedidosExclusao.find(x=>x.name==='suiri_excluir_empresa').params.p_confirmacao,'EXCLUIR ' + documentosTeste.principal);
 modo='storage';await submit('form-exclusao-suiri');await esperar(()=>el('exclusao-status').textContent.includes('Falha ao consultar as fotos'));
 assert.ok(el('confirmar-exclusao-suiri').open);assert.equal(el('exclusao-executar').disabled,false);
 console.log('deletion: formatted CNPJ reaches RPC; RPC and file errors persist for retry: PASS');
@@ -1266,17 +1271,17 @@ liberarExclusao({error:{message:'Recusa de teste'}});await esperar(()=>!el('excl
 assert.ok(el('confirmar-exclusao-suiri').open);click('#exclusao-cancelar');
 win.qaRpcRestaurado=rpcReal;new vm.Script('cliente.rpc=window.qaRpcRestaurado').runInContext(domContext());
 assert.equal(promptUsado,false);console.log('deletion: pending request blocks double submit, cancel and Escape: PASS');
-await abrir(users['novo@example.com']);nav('configuracoes');let saidas=0;win.fazerLogoff=async()=>{saidas++;};
+await abrir(users[emailsTeste.novo]);nav('configuracoes');let saidas=0;win.fazerLogoff=async()=>{saidas++;};
 click('[data-suiri-acao="excluir-conta"]');input('exclusao-confirmacao','excluir   minha conta');await submit('form-exclusao-suiri');
 await esperar(()=>saidas===1);await esperar(()=>!el('confirmar-exclusao-suiri').open);
-assert.equal((await db.query('select * from auth.users where id=$1',[users['novo@example.com'].id])).rows.length,0);
-assert.equal((await db.query('select * from perfis where id=$1',[users['novo@example.com'].id])).rows.length,0);
+assert.equal((await db.query('select * from auth.users where id=$1',[users[emailsTeste.novo].id])).rows.length,0);
+assert.equal((await db.query('select * from perfis where id=$1',[users[emailsTeste.novo].id])).rows.length,0);
 console.log('deletion: correct phrase deletes local Auth/profile then signs out: PASS');
 // A concessão feita no formulário também vale para um funcionário sem cargo gerencial.
 await db.exec(fs.readFileSync('banco/33_PERMISSOES_INDIVIDUAIS.sql', 'utf8'));
-await abrir(users['admin@example.com']);
+await abrir(users[emailsTeste.admin]);
 abrirAjuste('equipe');
-const destinatarioPermissoes = users['staff@example.com'].id;
+const destinatarioPermissoes = users[emailsTeste.staff].id;
 el('suiri-config-colaborador').value = destinatarioPermissoes;
 el('suiri-config-colaborador').dispatchEvent(new win.Event('change'));
 for (const cargo of ['check-is-admin','check-is-socio','check-is-gerente']) el(cargo).checked = false;
@@ -1285,7 +1290,7 @@ for (const campo of win.document.querySelectorAll('.perm-socio-check')) campo.ch
 await win.salvarConfiguracaoCargo();
 await esperar(() => !win.inicializacaoSuiri);
 assert.deepEqual((await db.query('select suiri_permissoes_individuais from perfis where id=$1', [destinatarioPermissoes])).rows[0].suiri_permissoes_individuais,['inspecao']);
-await abrir(users['staff@example.com']);
+await abrir(users[emailsTeste.staff]);
 assert.deepEqual(ordemNav().sort(),['operacao','painel','perfil']);
 nav('painel');
 await esperar(() => el('grade-colaboradores-painel').children.length > 0);
@@ -1297,18 +1302,18 @@ assert.ok(!el('conteudo-painel-ao-vivo').classList.contains('oculto'));
 for (const tela of ['conteudo-gestao-compras-contas','conteudo-relatorios','conteudo-admin']) {
     assert.ok(el(tela).classList.contains('oculto'));
 }
-await como(db, users['admin@example.com'].id, "update perfis set suiri_permissoes_individuais='[]' where id=$1", [destinatarioPermissoes]);
+await como(db, users[emailsTeste.admin].id, "update perfis set suiri_permissoes_individuais='[]' where id=$1", [destinatarioPermissoes]);
 await win.suiriConferirAcessos();
 assert.deepEqual(ordemNav().sort(),['operacao','perfil']);
 assert.ok(el('conteudo-painel-ao-vivo').classList.contains('oculto'));
 console.log('Permissões na ficha: funcionário, Painel ao vivo isolado e retirada do acesso na sessão aberta: PASS');
 
-await abrir(users['admin@example.com']);nav('configuracoes');saidas=0;win.fazerLogoff=async()=>{saidas++;};
-click('[data-suiri-acao="excluir-empresa"]');input('exclusao-confirmacao','19131243000197');await submit('form-exclusao-suiri');
+await abrir(users[emailsTeste.admin]);nav('configuracoes');saidas=0;win.fazerLogoff=async()=>{saidas++;};
+click('[data-suiri-acao="excluir-empresa"]');input('exclusao-confirmacao',documentosTeste.principal);await submit('form-exclusao-suiri');
 await esperar(()=>saidas===1);await esperar(()=>!el('confirmar-exclusao-suiri').open);
-assert.equal((await db.query("select * from empresas where cnpj='19131243000197'")).rows.length,0);
-assert.equal((await db.query("select * from empresas where cnpj='00000000000191'")).rows.length,1);
-assert.equal((await db.query('select * from auth.users where id=$1',[users['other@example.com'].id])).rows.length,1);
+assert.equal((await db.query('select * from empresas where cnpj=$1', [documentosTeste.principal])).rows.length,0);
+assert.equal((await db.query('select * from empresas where cnpj=$1', [documentosTeste.outraEmpresa])).rows.length,1);
+assert.equal((await db.query('select * from auth.users where id=$1',[users[emailsTeste.other].id])).rows.length,1);
 console.log('deletion: CNPJ alone deletes local company and accounts; other company survives: PASS');
 
 assert.deepEqual(errors,[]);console.log('uncaught DOM errors: 0');await fila;await new Promise(r=>setTimeout(r,350));await fila;

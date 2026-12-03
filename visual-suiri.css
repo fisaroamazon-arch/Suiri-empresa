@@ -985,23 +985,14 @@ html[data-visual="leve"] :is(.btn-principal, .btn-admin-roxo, .btn-socio-verde):
     to { transform: none; opacity: 1; }
 }
 
-#suiri-menu-fixo {
-    position: sticky;
-    z-index: 9;
-    top: 0;
-    padding-bottom: 4px;
-}
-html:has(#tela-app:not(.oculto)) { scroll-padding-top: 136px; scroll-padding-bottom: 24px; }
-html:has(#suiri-missao-rapida:not([hidden])) { scroll-padding-top: 182px; }
+#suiri-cabecalho { padding-bottom: 4px; }
+html:has(#tela-app:not(.oculto)) { scroll-padding-block: 12px 24px; }
 .suiri-acoes-topo {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 6px;
     min-height: 44px;
-    margin-bottom: 4px;
-    padding-inline: 4px;
-    border-radius: 12px;
-    background: var(--vidro-bg);
+    margin-block: 6px 4px;
 }
 #suiri-atualizar-dados {
     margin-inline-start: auto;
@@ -1013,7 +1004,7 @@ html:has(#suiri-missao-rapida:not([hidden])) { scroll-padding-top: 182px; }
     margin-inline: 0;
     color: var(--accent-text);
 }
-#suiri-menu-fixo .suiri-marca-app {
+#suiri-cabecalho .suiri-marca-app {
     display: grid;
     grid-template-columns: clamp(52px, 15%, 84px) minmax(0, 1fr) clamp(52px, 15%, 84px);
     min-height: 80px;
@@ -1023,18 +1014,19 @@ html:has(#suiri-missao-rapida:not([hidden])) { scroll-padding-top: 182px; }
     background: var(--suiri-topo-degrade, #203957);
     border-radius: 16px;
 }
-#suiri-menu-fixo .suiri-marca-app::before { right: 0; }
+#suiri-cabecalho .suiri-marca-app::before { right: 0; }
 #suiri-marca-empresa {
     position: relative;
     display: grid;
     place-items: center;
     justify-self: center;
-    width: 56px;
+    align-self: center;
+    width: min(60px, 100%);
     aspect-ratio: 1;
     border: 1px solid #ffffff64;
     border-radius: 14px;
-    background: var(--accent-soft);
-    color: var(--accent-text);
+    background: #203957;
+    color: #fff;
     font-size: 1rem;
     font-weight: 750;
 }
@@ -1065,15 +1057,22 @@ html:has(#suiri-missao-rapida:not([hidden])) { scroll-padding-top: 182px; }
     background: #203957;
     box-sizing: border-box;
 }
-#suiri-menu-fixo .suiri-trocar-usuario:focus-visible { outline-color: #fff; }
-#suiri-menu-fixo .suiri-trocar-usuario { grid-column: 3; color: #fff; justify-self: center; }
+#suiri-cabecalho .suiri-trocar-usuario:focus-visible { outline-color: #fff; }
+#suiri-cabecalho .suiri-trocar-usuario { grid-column: 3; color: #fff; justify-self: center; }
 .suiri-marca-titulos { grid-column: 2; min-width: 0; display: grid; gap: 2px; text-align: center; }
 .suiri-marca-titulos strong { font-size: clamp(16px, 4.4vw, 23px); line-height: 1.2; overflow-wrap: anywhere; }
 .suiri-marca-titulos span { font-size: 11px; }
 #suiri-menu-abrir {
-    display: inline-flex; flex: none; align-items: center; gap: 6px;
-    min-height: 44px; padding: 6px 9px; border: 0; border-radius: 10px;
-    background: transparent; color: var(--accent-text); font-size: 12px;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: var(--vidro-bg);
+    color: var(--accent-text);
     touch-action: pan-y;
 }
 .suiri-menu-icone { width: 14px; height: 10px; border-block: 1.5px solid currentColor; position: relative; }
@@ -1083,8 +1082,8 @@ html:has(#suiri-missao-rapida:not([hidden])) { scroll-padding-top: 182px; }
 .suiri-editor-logo input { max-width: 100%; }
 .suiri-editor-logo p:empty { display: none; }
 @media (max-width: 560px) {
-    #suiri-menu-fixo #suiri-foto-usuario { width: 35px; height: 35px; }
-    #suiri-menu-fixo .suiri-trocar-usuario small { font-size: 10px; }
+    #suiri-cabecalho #suiri-foto-usuario { width: 35px; height: 35px; }
+    #suiri-cabecalho .suiri-trocar-usuario small { font-size: 10px; }
     #suiri-config-aparencia .suiri-visual-ajustes .suiri-ajuste { flex-wrap: wrap; gap: 8px; }
     #suiri-config-aparencia #suiri-visual { width: 100%; max-width: none; }
 }
@@ -1097,6 +1096,22 @@ html:has(#suiri-missao-rapida:not([hidden])) { scroll-padding-top: 182px; }
     display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center; gap: 10px; padding: 3px 0 13px;
     margin-bottom: 7px; border-bottom: 1px solid var(--line);
+}
+/* Mostra o símbolo da marca ao lado do título do menu. */
+.suiri-menu-logo {
+    position: relative;
+    width: 56px;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 14px;
+    background: #203957;
+}
+.suiri-menu-logo img {
+    position: absolute;
+    inset: -49% auto auto -85%;
+    width: 425%;
+    max-width: none;
+    height: auto;
 }
 .suiri-menu-cabecalho h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
 #suiri-menu-fechar { min-height: 44px; min-width: 44px; font-size: 19px; }
@@ -1322,7 +1337,7 @@ html:has(#suiri-missao-foco[open]) { overflow: hidden; }
 
 html[data-suiri-deslize="voltar"] { --deslize-tela: -20px; }
 html[data-visual="elegante-2"][data-suiri-deslize="voltar"] { --deslize-tela: -36px; }
-html[data-suiri-deslize] #suiri-menu-fixo { view-transition-name: suiri-menu; }
+html[data-suiri-deslize] #suiri-cabecalho { view-transition-name: suiri-menu; }
 html[data-suiri-deslize]::view-transition { pointer-events: none; }
 html[data-suiri-deslize]::view-transition-group(suiri-menu),
 html[data-suiri-deslize]::view-transition-new(suiri-menu) { animation: none; }
