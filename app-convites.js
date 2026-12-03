@@ -5,6 +5,7 @@
     const login = el('tela-login');
     const formulario = el('form-login');
     const mensagem = el('suiri-convite-info');
+    const verificarEmail = el('suiri-convite-verificar');
     let token = null;
 
     function enderecoSite() {
@@ -20,6 +21,7 @@
         login.classList.remove('oculto');
         el('suiri-convite-receber').hidden = !token;
         el('suiri-convite-conta').hidden = !conta;
+        verificarEmail.hidden = true;
         formulario.hidden = !!conta;
         for (const id of ['link-alternar-modo', 'link-esqueci-senha']) el(id).hidden = !!conta;
         el('vinculo-pendente').classList.add('oculto');
@@ -112,12 +114,38 @@
         try {
             const {data, error} = await cliente.rpc('suiri_aceitar_convite_v1', {p_token: atual});
             if (token !== atual || usuarioAtual?.id !== uid) return;
+            if (error?.details === 'SUIRI_EMAIL_CONVITE') {
+                verificarEmail.hidden = false;
+                mensagem.textContent = 'Confirme seu e-mail para aceitar o convite.';
+                verificarEmail.focus();
+                return;
+            }
             if (error || !data?.empresa_id) throw error || new Error('Não foi possível aceitar o convite.');
             sairDoConvite();
             await window.iniciarApp();
         } catch (erro) {
             if (token === atual && usuarioAtual?.id === uid) mensagem.textContent = erro.message || 'Não foi possível aceitar o convite.';
         } finally { botao.disabled = false; }
+    });
+    verificarEmail.addEventListener('click', async () => {
+        const atual = token;
+        const uid = usuarioAtual?.id;
+        const email = usuarioAtual?.email;
+        const aindaAtual = () => token === atual && usuarioAtual?.id === uid;
+        if (!atual || !email || !uid) return;
+        verificarEmail.disabled = true;
+        try {
+            const convite = await cliente.rpc('suiri_ver_convite_v1', {p_token: atual, p_email: email});
+            if (!aindaAtual()) return;
+            if (convite.error || !convite.data) throw new Error('O convite precisa estar válido para o e-mail da sua conta.');
+            const {error} = await cliente.auth.signInWithOtp({
+                email, options: {shouldCreateUser: false, emailRedirectTo: enderecoSite().href}
+            });
+            if (error) throw new Error('Não foi possível enviar a confirmação. Aguarde um pouco e tente novamente.');
+            if (aindaAtual()) mensagem.textContent = 'Abra o link enviado ao seu e-mail neste navegador. Depois volte ao convite e toque em Aceitar.';
+        } catch (erro) {
+            if (aindaAtual()) mensagem.textContent = erro.message;
+        } finally { verificarEmail.disabled = false; }
     });
     el('suiri-convite-sair').addEventListener('click', async () => {
         sairDoConvite();

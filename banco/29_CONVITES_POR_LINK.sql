@@ -122,6 +122,19 @@ begin
         raise exception 'Entre com o endereço de e-mail para o qual o convite foi criado.' using errcode = '42501';
     end if;
 
+    -- Em projetos com confirmação automática, email_confirmed_at também é preenchido no
+    -- cadastro por senha. Exige confirmação enviada ou sessão autenticada pelo e-mail.
+    -- Sem telefone na conta, OTP é por e-mail. A sessão também precisa identificar o mesmo e-mail.
+    if convite.aceito_em is null
+        and not coalesce(conta.confirmation_sent_at <= conta.email_confirmed_at, false)
+        and not (
+            conta.phone is null and lower(auth.jwt()->>'email') is not distinct from convite.email
+            and coalesce(auth.jwt()->'amr', '[]'::jsonb) @> '[{"method":"otp"}]'::jsonb
+        ) then
+        raise exception 'Confirme seu e-mail para continuar.'
+            using errcode = '42501', detail = 'SUIRI_EMAIL_CONVITE';
+    end if;
+
     -- Usa o mesmo bloqueio por usuário do cadastro por CNPJ.
     perform pg_advisory_xact_lock(hashtext('suiri-user-' || usuario::text));
     select * into perfil from public.perfis where id = usuario for update;

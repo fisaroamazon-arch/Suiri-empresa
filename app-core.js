@@ -1573,7 +1573,7 @@ window.abrirModalPerfilEmpresa = function() {
     const inTel = document.getElementById('empresa-input-telefone');
     const inEnd = document.getElementById('empresa-input-endereco');
 
-    if (inNome) inNome.value = d.nome_empresa || d.nome_fantasia || 'Suiri';
+    if (inNome) inNome.value = d.nome_fantasia || d.nome_empresa || d.razao_social || '';
     if (inCnpj) inCnpj.value = d.cnpj || '';
     if (inTel) inTel.value = d.telefone || '';
     if (inEnd) inEnd.value = d.endereco || '';
@@ -1583,6 +1583,7 @@ window.abrirModalPerfilEmpresa = function() {
     document.getElementById('empresa-localizacao-status').textContent = '';
 
     document.getElementById('modal-perfil-empresa')?.classList.remove('oculto');
+    window.suiriMarcaEmpresa?.prepararEditor();
 };
 
 window.fecharModalPerfilEmpresa = function() {
@@ -1661,10 +1662,9 @@ window.carregarDadosEmpresa = async function() {
 };
 
 window.aplicarDadosEmpresaNaTela = function() {
-    const nome = dadosEmpresaAtual?.nome_fantasia || dadosEmpresaAtual?.nome_empresa || 'Suiri';
-    const logoTitulo = document.getElementById('login-logo-titulo');
-    if (logoTitulo) logoTitulo.textContent = nome;
-    document.title = `${nome} - Operacional`;
+    const nome = dadosEmpresaAtual?.nome_fantasia || dadosEmpresaAtual?.nome_empresa || dadosEmpresaAtual?.razao_social || 'Sua empresa';
+    window.suiriMarcaEmpresa?.atualizar(nome);
+    document.title = `${nome} - Suíri Empresa`;
 };
 
 // =========================================================================

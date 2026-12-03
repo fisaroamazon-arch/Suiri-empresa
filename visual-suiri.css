@@ -986,35 +986,92 @@ html[data-visual="leve"] :is(.btn-principal, .btn-admin-roxo, .btn-socio-verde):
     top: 0;
     padding-bottom: 4px;
 }
-html:has(#tela-app:not(.oculto)) { scroll-padding-top: 86px; scroll-padding-bottom: 24px; }
-html:has(#suiri-missao-rapida:not([hidden])) { scroll-padding-top: 134px; }
+html:has(#tela-app:not(.oculto)) { scroll-padding-top: 136px; scroll-padding-bottom: 24px; }
+html:has(#suiri-missao-rapida:not([hidden])) { scroll-padding-top: 182px; }
+.suiri-acoes-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    margin-bottom: 4px;
+    padding-inline: 4px;
+    border-radius: 12px;
+    background: var(--vidro-bg);
+}
+.suiri-acoes-topo .suiri-alertas-sino {
+    margin-inline: auto 0;
+    color: var(--accent-text);
+}
 #suiri-menu-fixo .suiri-marca-app {
-    min-height: 64px;
+    display: grid;
+    grid-template-columns: clamp(52px, 15%, 84px) minmax(0, 1fr) clamp(52px, 15%, 84px);
+    min-height: 80px;
     margin: 0;
-    padding: 6px 9px;
-    gap: 7px;
+    padding: 8px 9px;
+    gap: 6px;
     background: var(--suiri-topo-degrade, #203957);
     border-radius: 16px;
 }
-#suiri-menu-fixo .assinatura { min-width: 0; flex: 1; gap: 6px; }
-#suiri-menu-fixo .marca-recorte { flex: none; }
-#suiri-menu-fixo .suiri-trocar-usuario { color: #fff; }
-#suiri-menu-fixo .suiri-trocar-usuario:focus-visible { outline-color: #fff; }
-.suiri-marca-titulos { min-width: 0; display: grid; gap: 1px; }
-.suiri-marca-titulos span, .suiri-marca-titulos strong { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-.suiri-marca-titulos span { font-size: 12px; }
-.suiri-marca-titulos strong { font-size: 16px; }
+#suiri-menu-fixo .suiri-marca-app::before { right: 0; }
+#suiri-marca-empresa {
+    position: relative;
+    display: grid;
+    place-items: center;
+    justify-self: center;
+    width: clamp(44px, 12vw, 60px);
+    aspect-ratio: 1;
+    border: 1px solid #ffffff64;
+    border-radius: 14px;
+    background: #ffffff21;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 750;
+}
+#suiri-marca-empresa img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: inherit;
+    background: #ffffffec;
+}
+#suiri-alterar-logo-empresa:not([hidden]) {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    align-items: end;
+    justify-items: end;
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: none;
+    color: #fff;
+}
+#suiri-alterar-logo-empresa svg {
+    width: 18px;
+    height: 18px;
+    padding: 3px;
+    border-radius: 50%;
+    background: #203957;
+    box-sizing: border-box;
+}
+#suiri-alterar-logo-empresa:focus-visible, #suiri-menu-fixo .suiri-trocar-usuario:focus-visible { outline-color: #fff; }
+#suiri-menu-fixo .suiri-trocar-usuario { color: #fff; justify-self: center; }
+.suiri-marca-titulos { min-width: 0; display: grid; gap: 2px; text-align: center; }
+.suiri-marca-titulos strong { font-size: clamp(16px, 4.4vw, 23px); line-height: 1.2; overflow-wrap: anywhere; }
+.suiri-marca-titulos span { font-size: 11px; }
 #suiri-menu-abrir {
     display: inline-flex; flex: none; align-items: center; gap: 6px;
-    min-height: 44px; padding: 6px 9px; border: 1px solid #ffffff65; border-radius: 10px;
-    background: linear-gradient(140deg, #070f3020, #070f3050); color: #fff;
+    min-height: 44px; padding: 6px 9px; border: 0; border-radius: 10px;
+    background: transparent; color: var(--accent-text); font-size: 12px;
     touch-action: pan-y;
 }
 .suiri-menu-icone { width: 14px; height: 10px; border-block: 1.5px solid currentColor; position: relative; }
 .suiri-menu-icone::before { content: ''; position: absolute; inset: 50% 0 auto; border-top: 1.5px solid currentColor; }
-#suiri-menu-abrir:focus-visible { outline-color: #fff; }
+.suiri-editor-logo { margin-bottom: 14px; }
+.suiri-editor-logo img { object-fit: contain; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.suiri-editor-logo input { max-width: 100%; }
+.suiri-editor-logo p:empty { display: none; }
 @media (max-width: 560px) {
-    #suiri-menu-fixo .marca-recorte { display: none; }
     #suiri-menu-fixo #suiri-foto-usuario { width: 35px; height: 35px; }
     #suiri-menu-fixo .suiri-trocar-usuario small { font-size: 10px; }
     #suiri-config-aparencia .suiri-visual-ajustes .suiri-ajuste { flex-wrap: wrap; gap: 8px; }

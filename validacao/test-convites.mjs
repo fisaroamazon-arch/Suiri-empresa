@@ -12,7 +12,13 @@ const token = '0d'.repeat(32);
 for (const tipo of ['uuid', 'bigint']) {
     const db = await criarBanco(tipo);
     try {
-        await db.exec('alter table auth.users add column email_confirmed_at timestamptz');
+        await db.exec(`
+            alter table auth.users add column email_confirmed_at timestamptz,
+                add column confirmation_sent_at timestamptz, add column phone text;
+            create function auth.jwt() returns jsonb language sql stable as $$
+                select nullif(current_setting('request.jwt.claims',true),'')::jsonb
+            $$;
+        `);
         for (const arquivo of ['02_CONSUMO_APROVACOES', '06_PONTUACAO_TAREFAS', '09_CONFIGURACAO_MODULOS',
             '10_RANKING_POR_EMPRESA', '11_VINCULOS_E_ACESSO_POR_EMPRESA', '29_CONVITES_POR_LINK', '29_CONVITES_POR_LINK']) {
             await db.exec(ler('banco/' + arquivo + '.sql'));
@@ -20,8 +26,8 @@ for (const tipo of ['uuid', 'bigint']) {
 
         async function conta(email, confirmada = true) {
             const id = crypto.randomUUID();
-            await db.query(`insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
-                values($1,$2,case when $3 then now() end,'{"nome":"Pessoa convidada","is_admin":true}')`,
+            await db.query(`insert into auth.users(id,email,email_confirmed_at,confirmation_sent_at,raw_user_meta_data)
+                values($1,$2,case when $3 then now() end,case when $3 then now()-interval '1 minute' end,'{"nome":"Pessoa convidada","is_admin":true}')`,
                 [id, email, confirmada]);
             return id;
         }
@@ -52,6 +58,17 @@ for (const tipo of ['uuid', 'bigint']) {
         assert.equal((await db.query('select octet_length(token_hash) as bytes from suiri_private.convites_empresa')).rows[0].bytes, 32);
 
         await db.query('update auth.users set email_confirmed_at=now() where id=$1', [convidada]);
+        await assert.rejects(rpc(convidada, 'suiri_aceitar_convite_v1', [codigo]), {detail: 'SUIRI_EMAIL_CONVITE'});
+        const jwt = async (method, email) => db.query(
+            "select set_config('request.jwt.claims',$1,false)", [JSON.stringify({email,amr:[{method}]})]);
+        await jwt('password', 'convite@example.test');
+        await assert.rejects(rpc(convidada, 'suiri_aceitar_convite_v1', [codigo]), {detail: 'SUIRI_EMAIL_CONVITE'});
+        await jwt('otp', 'errado@example.test');
+        await assert.rejects(rpc(convidada, 'suiri_aceitar_convite_v1', [codigo]), {detail: 'SUIRI_EMAIL_CONVITE'});
+        await db.query("update auth.users set phone='15555550123' where id=$1",[convidada]);
+        await jwt('otp', 'convite@example.test');
+        await assert.rejects(rpc(convidada, 'suiri_aceitar_convite_v1', [codigo]), {detail: 'SUIRI_EMAIL_CONVITE'});
+        await db.query('update auth.users set phone=null where id=$1',[convidada]);
         await db.exec("set suiri.interno = 'sim'");
         await db.query("insert into perfis(id,nome) values($1,'Nome já cadastrado')", [convidada]);
         await db.exec('reset suiri.interno');
@@ -94,6 +111,8 @@ const el = id => doc.getElementById(id);
 const consulta = [];
 let cadastro;
 let abriu = false;
+let emailVerificado = false;
+let envio;
 win.modoCadastro = false;
 win.perfilAtual = null;
 win.usuarioAtual = null;
@@ -104,11 +123,15 @@ win.cliente = {
     async rpc(nome, args) {
         consulta.push([nome, args]);
         if (nome === 'suiri_ver_convite_v1') return {data: 'Empresa A'};
-        if (nome === 'suiri_aceitar_convite_v1') return {data: {empresa_id: 'empresa-a'}};
+        if (nome === 'suiri_aceitar_convite_v1') return emailVerificado
+            ? {data: {empresa_id: 'empresa-a'}} : {error: {details: 'SUIRI_EMAIL_CONVITE'}};
         if (nome === 'suiri_criar_convite_v1') return {data: {token, id: 'convite-a'}};
         return {data: []};
     },
-    auth: {async signUp(dados) { cadastro = dados; return {data: {user: {identities: [{}]}}}; }}
+    auth: {
+        async signUp(dados) { cadastro = dados; return {data: {user: {identities: [{}]}}}; },
+        async signInWithOtp(dados) { envio = dados; return {error: null}; }
+    }
 };
 win.eval(ler('app-convites.js'));
 win.suiriConvites.iniciar();
@@ -123,6 +146,15 @@ assert.match(el('suiri-convite-info').textContent, /Confirme seu e-mail/);
 win.usuarioAtual = {id: 'convidada', email: 'convidada@example.test'};
 assert.equal(win.suiriConvites.interceptarSessao(), true);
 assert.equal(el('form-login').hidden, true);
+el('suiri-convite-aceitar').click();
+await setImmediate();
+assert.equal(win.suiriConvites.ativo(), true);
+assert.equal(el('suiri-convite-verificar').hidden, false);
+el('suiri-convite-verificar').click();
+await setImmediate();
+assert.equal(envio.email, 'convidada@example.test');
+assert.equal(envio.options.shouldCreateUser, false);
+emailVerificado = true;
 el('suiri-convite-aceitar').click();
 await setImmediate();
 assert.equal(win.suiriConvites.ativo(), false);
@@ -140,7 +172,7 @@ form.elements.email.value = 'nova@example.test';
 form.dispatchEvent(new win.Event('submit', {cancelable:true}));
 await setImmediate();
 assert.equal(painel.querySelector('input[readonly]').value, 'https://suiri.test/empresa/#convite=' + token);
-assert.equal(consulta.filter(([nome]) => nome === 'suiri_aceitar_convite_v1').length, 1);
+assert.equal(consulta.filter(([nome]) => nome === 'suiri_aceitar_convite_v1').length, 2);
 win.perfilAtual = {is_admin: false};
 win.suiriConvites.atualizarAdmin();
 assert.equal(painel.hidden, true);

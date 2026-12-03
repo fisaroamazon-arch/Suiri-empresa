@@ -94,6 +94,7 @@
                 <div id="suiri-convite-conta" hidden>
                     <p id="suiri-convite-usuario"></p>
                     <button type="button" class="btn-principal" id="suiri-convite-aceitar">Aceitar convite</button>
+                    <button type="button" class="btn-principal" id="suiri-convite-verificar" hidden>Enviar confirmação por e-mail</button>
                     <button type="button" class="btn-secundario" id="suiri-convite-trocar">Entrar com outra conta</button>
                 </div>
                 <button type="button" class="btn-secundario" id="suiri-convite-sair">Voltar ao acesso normal</button>
@@ -122,11 +123,20 @@
     <!-- TELA PRINCIPAL DO APP -->
     <div id="tela-app" class="container oculto">
         <header id="suiri-menu-fixo">
-            <div class="faixa-marca suiri-marca-app">
+            <div class="suiri-acoes-topo">
                 <button type="button" id="suiri-menu-abrir" aria-controls="suiri-menu-lateral" aria-expanded="false"><span class="suiri-menu-icone" aria-hidden="true"></span>Menu</button>
-                <div class="assinatura">
-                    <span class="marca-recorte"><img src="marca-suiri.png" alt="" width="154" height="77"></span>
-                    <div class="suiri-marca-titulos"><span>Suíri Empresa</span><strong id="suiri-tela-nome" aria-live="polite">Missão</strong></div>
+            </div>
+            <div class="faixa-marca suiri-marca-app">
+                <div id="suiri-marca-empresa">
+                    <span id="suiri-iniciais-empresa" aria-hidden="true"></span>
+                    <img id="suiri-logo-empresa" alt="" width="60" height="60" hidden>
+                    <button type="button" id="suiri-alterar-logo-empresa" aria-label="Alterar logo da empresa" hidden>
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m4 20 4-.8L20 7l-3-3L5 16l-1 4zM15 6l3 3"/></svg>
+                    </button>
+                </div>
+                <div class="suiri-marca-titulos">
+                    <strong id="suiri-nome-empresa" aria-live="polite">Sua empresa</strong>
+                    <span id="suiri-tela-nome">Missão</span>
                 </div>
                 <button type="button" id="suiri-trocar-usuario" class="suiri-trocar-usuario" aria-label="Trocar usuário">
                     <span id="suiri-foto-usuario" aria-hidden="true">?</span><small>Trocar usuário</small>
@@ -1575,6 +1585,15 @@
             <label style="font-size:11px; font-weight:700;">Endereço Completo</label>
             <input type="text" id="empresa-input-endereco" placeholder="Rua, Número, Bairro, Cidade - UF" style="margin-bottom: 14px;">
 
+            <fieldset class="suiri-form suiri-editor-logo">
+                <legend>Logo da empresa</legend>
+                <img id="suiri-logo-empresa-previa" alt="Logo atual da empresa" width="72" height="72" hidden>
+                <label for="suiri-logo-empresa-arquivo">Escolher imagem</label>
+                <input type="file" id="suiri-logo-empresa-arquivo" accept="image/png,image/jpeg,image/webp">
+                <button type="button" id="suiri-remover-logo-empresa" class="btn-secundario" hidden>Remover logo</button>
+                <p id="suiri-logo-empresa-status" role="status"></p>
+            </fieldset>
+
             <fieldset class="suiri-form" style="margin-bottom: 14px;">
                 <legend>Localização do ponto (opcional)</legend>
                 <p>Deixe a localização e o raio em branco para retirar o cadastro.</p>
@@ -1702,6 +1721,7 @@
     <script src="app-missao-foco.js?v=fe797307ab65-48720029c984"></script>
     <script src="app-categorias.js?v=fe797307ab65-48720029c984"></script>
     <script src="app-avatares.js?v=fe797307ab65-48720029c984"></script>
+    <script src="app-marca-empresa.js"></script>
     <script src="app-realtime.js?v=fe797307ab65-48720029c984"></script>
     <script src="app-interface.js?v=fe797307ab65-48720029c984"></script>
     <script src="app-segmentos.js?v=fe797307ab65-48720029c984"></script>

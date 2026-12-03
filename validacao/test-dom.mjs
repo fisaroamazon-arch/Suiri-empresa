@@ -75,7 +75,7 @@ await abrir(users['admin@example.com'], () => {
 });assert.equal(win.document.querySelectorAll('#suiri-nav [data-tela-suiri]').length,6);const todosIds=[...win.document.querySelectorAll('[id]')].map(n=>n.id);assert.equal(new Set(todosIds).size,todosIds.length);
 const faltando=[];for(const n of win.document.querySelectorAll('*'))for(const at of n.attributes)if(at.name.startsWith('on')){for(const m of at.value.matchAll(/(?<![.\w])(?:window\.)?([a-zA-Z_$][\w$]*)\s*\(/g)){if(['if','confirm'].includes(m[1]))continue;try{if(vm.runInContext('typeof '+m[1],domContext())!=='function')faltando.push(m[1]);}catch{faltando.push(m[1]);}}}
 assert.deepEqual([...new Set(faltando)],[]);console.log('unique element IDs and all static handler bindings: PASS');
-assert.equal(win.document.querySelectorAll('#suiri-nav [data-tela-suiri] svg').length,6);assert.equal(win.document.querySelectorAll('.suiri-marca-app img[src="marca-suiri.png"]').length,1);console.log('admin nav: 6 tabs with SVG icons and original Suiri logo PASS');
+assert.equal(win.document.querySelectorAll('#suiri-nav [data-tela-suiri] svg').length,6);assert.equal(win.document.querySelectorAll('.suiri-marca-login img[src="marca-suiri.png"]').length,1);assert.ok(!sel('.suiri-marca-app').contains(el('suiri-menu-abrir')));console.log('admin nav: 6 tabs with SVG icons and menu outside the company card PASS');
 click('#suiri-menu-abrir');
 assert.equal(el('suiri-menu-lateral').open, true);
 assert.equal(el('suiri-menu-abrir').getAttribute('aria-expanded'), 'true');
@@ -92,6 +92,8 @@ assert.equal(el('suiri-menu-ajustes').getAttribute('aria-current'), 'page');
 assert.equal(el('suiri-tela-nome').textContent, 'Ajustes');
 assert.ok(!el('conteudo-configuracoes').classList.contains('oculto'));
 nav('operacao');
+await esperar(() => el('suiri-nome-empresa').textContent === 'Suiri • Empresa de teste');
+assert.equal(el('suiri-alterar-logo-empresa').hidden, false);
 const muralAdmin = users['admin@example.com'];
 const muralStaff = users['staff@example.com'];
 const empresaMural = (await db.query('select empresa_id from perfis where id=$1',[muralAdmin.id])).rows[0].empresa_id;
