@@ -214,16 +214,20 @@
     const gamificacao = agrupar('gamificacao', 'Gamificação e recompensas', [recompensas.editor]);
     gamificacao.setAttribute('data-suiri-admin', '');
     gamificacao.addEventListener('toggle', () => { if (gamificacao.open) recompensas.abrir(); });
-    agrupar('aparencia', 'Aparência e navegação', [el('suiri-tema').closest('.suiri-ajuste'),
-        el('suiri-visual').closest('.suiri-visual-ajustes'), el('suiri-gestos').closest('.suiri-ajuste'),
-        el('suiri-ajustes-navegacao')]);
+    const aparencia = agrupar('aparencia', 'Aparência', [el('suiri-tema').closest('.suiri-ajuste'),
+        el('suiri-visual').closest('.suiri-visual-ajustes'), el('suiri-gestos').closest('.suiri-ajuste')]);
     const notificacoes = pagina.querySelector('.suiri-alertas-ajustes');
     notificacoes.querySelector('h2')?.remove();
     notificacoes.classList.remove('cartao-geral');
-    agrupar('notificacoes', 'Notificações', [notificacoes]);
-    agrupar('conta', 'Conta e aplicativo', [cartao.querySelector('.suiri-baixar-apk'),
+    const avisos = agrupar('notificacoes', 'Notificações', [notificacoes]);
+    const conta = agrupar('conta', 'Conta e aplicativo', [cartao.querySelector('.suiri-baixar-apk'),
         cartao.querySelector('[onclick="fazerLogoff()"]'), cartao.querySelector('.suiri-zona-exclusao'),
         el('fila-antiga-aviso')]);
+    const administracao = agrupar('administracao', 'Empresa e equipe', [
+        grupos.get('empresa'), funcionamento, equipe, grupos.get('categorias'), ferramentas, gamificacao,
+        el('suiri-ajustes-navegacao')
+    ]);
+    cartao.append(aparencia, avisos, conta, administracao);
 
     function selecionarColaborador(id) {
         const pessoa = podeEditarEquipe() && mapaPerfis[id];
@@ -309,6 +313,8 @@
         window.alternarTelas('configuracoes');
         const grupo = grupos.get(chave);
         if (!grupo || grupo.hidden) return;
+        const grupoPai = grupo.parentElement.closest('details');
+        if (grupoPai) grupoPai.open = true;
         if (chave === 'equipe') {
             const id = el('select-inspecionar-colab').value;
             el('suiri-config-colaborador').value = id;

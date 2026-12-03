@@ -272,7 +272,7 @@
             return true;
         }
         const tela = document.getElementById('tela-app');
-        const guia = document.querySelector('#suiri-nav [aria-current="page"]');
+        const guia = document.querySelector('#suiri-menu-lateral [aria-current="page"]');
         if (tela && !tela.classList.contains('oculto') && guia && guia.dataset.telaSuiri !== 'operacao') {
             window.alternarTelas?.('operacao');
             return true;

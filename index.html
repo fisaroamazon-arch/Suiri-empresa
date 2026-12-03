@@ -28,8 +28,8 @@
                 <strong>Estilo visual</strong>
                 <select id="visual-login" data-suiri-visual>
                     <option value="leve">Leve (padrão)</option>
-                    <option value="elegante-1">Elegante 1</option>
-                    <option value="elegante-2">Elegante 2</option>
+                    <option value="elegante-1">Elegante 1 · Atlântico</option>
+                    <option value="elegante-2">Elegante 2 · Âmbar</option>
                 </select>
             </label>
             <button type="button" class="btn-secundario" data-suiri-visual-leve>Ativar modo leve</button>
@@ -111,9 +111,25 @@
 
     <!-- TELA PRINCIPAL DO APP -->
     <div id="tela-app" class="container oculto">
-        <div class="faixa-marca suiri-marca-app"><div class="assinatura"><span class="marca-recorte"><img src="marca-suiri.png" alt="Suiri" width="154" height="77"></span><span class="empresa">Empresa</span></div><button type="button" id="suiri-trocar-usuario" class="suiri-trocar-usuario" aria-label="Trocar usuário">
-            <span id="suiri-foto-usuario" aria-hidden="true">?</span><small>Trocar usuário</small>
-        </button></div>
+        <header id="suiri-menu-fixo">
+            <div class="faixa-marca suiri-marca-app">
+                <button type="button" id="suiri-menu-abrir" aria-controls="suiri-menu-lateral" aria-expanded="false"><span class="suiri-menu-icone" aria-hidden="true"></span>Menu</button>
+                <div class="assinatura">
+                    <span class="marca-recorte"><img src="marca-suiri.png" alt="" width="154" height="77"></span>
+                    <div class="suiri-marca-titulos"><span>Suíri Empresa</span><strong id="suiri-tela-nome" aria-live="polite">Missão</strong></div>
+                </div>
+                <button type="button" id="suiri-trocar-usuario" class="suiri-trocar-usuario" aria-label="Trocar usuário">
+                    <span id="suiri-foto-usuario" aria-hidden="true">?</span><small>Trocar usuário</small>
+                </button>
+            </div>
+            <button type="button" id="suiri-missao-rapida" class="btn-secundario" hidden>
+                <span class="suiri-missao-avatar" aria-hidden="true"></span>
+                <span class="suiri-missao-rapida-conteudo">
+                    <strong></strong>
+                    <span class="suiri-missao-rapida-progresso"></span>
+                </span>
+            </button>
+        </header>
 
         
 

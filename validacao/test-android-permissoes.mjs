@@ -138,10 +138,25 @@ win.buscarAvisosSuiri = async () => ({data: registros.avisos || [], error: null}
 win.podeSuiri = () => false;
 win.obterNomeColaborador = () => 'Pessoa de teste';
 online = true;
+el('#abrir-preferencias-alertas').click();
+assert.equal(el('#preferencias-alertas-suiri').open, true);
+assert.match(el('[data-alerta="tarefaInicio"] legend').textContent, /minhas tarefas/);
+el('[data-alerta="tarefaInicio"] [data-opcao="janela"]').click();
+el('#fechar-preferencias-alertas').click();
 await win.atualizarNotificacoesSuiri();
 registros.tarefas = [{
     id: 'tarefa', titulo: 'Montar a varanda', assumido_por: 'outra-pessoa',
     hora_inicio: '2026-12-02T15:47:00Z'
+}, {
+    id: 'tarefa-outra', titulo: 'Começo de colega', assumido_por: 'colega', destinado_a: 'outra-pessoa',
+    hora_inicio: '2026-12-02T16:47:00Z'
+}];
+registros.suiri_historico_tarefas = [{
+    id: 'fim-proprio', concluida_em: '2026-12-02T17:47:00Z',
+    registro: {titulo: 'Conclusão própria', assumido_por: 'colega', suiri_finalizado_por: 'outra-pessoa'}
+}, {
+    id: 'fim-outro', concluida_em: '2026-12-02T18:47:00Z',
+    registro: {titulo: 'Conclusão de colega', assumido_por: 'outra-pessoa', suiri_finalizado_por: 'colega'}
 }];
 registros.itens_comprados = [{
     id: 'compra', descricao_item: 'Água', perfil_id: 'outra-pessoa',
@@ -156,6 +171,15 @@ assert.equal(tarefa.detalhe, 'Montar a varanda');
 const consumo = notificacoes.find(item => item.id.startsWith('consumo:'));
 assert.equal(consumo.instante, 0);
 assert.match(consumo.detalhe, /R\$\s*4,50/);
+assert.equal(el('#notificacoes-suiri').open, true);
+assert.equal(el('#notificacoes-titulo').textContent, 'Novos avisos');
+assert.doesNotMatch(el('#alertas-lista').textContent, /Conclusão própria|Água/);
+el('#ver-central-alertas').click();
+assert.match(el('#alertas-lista').textContent, /Conclusão própria/);
+assert.doesNotMatch(el('#alertas-lista').textContent, /Começo de colega|Conclusão de colega/);
+assert.ok(notificacoes.some(item => item.id === 'tarefaFim:fim-proprio'));
+assert.ok(!notificacoes.some(item => /tarefa-outra|fim-outro/.test(item.id)));
+el('#fechar-alertas').click();
 assert.match(el('#alertas-lista').textContent, /02\/12\/2026.*12:47/s);
 consultasAlertas.length = 0;
 registros.tarefas = [];

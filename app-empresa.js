@@ -291,8 +291,11 @@ function suiriTelasNoMenu() {
 }
 function suiriDesenharNav() {
     const nav = suiriEl('suiri-nav'); if (!nav) return;
-    nav.innerHTML = suiriTelasNoMenu().map(([id,,icone,nome]) => `<button type="button" data-tela-suiri="${id}" ${(id === suiriTelaAtual || (id === 'perfil' && suiriTelaAtual === 'configuracoes')) ? 'aria-current="page"' : ''}><span aria-hidden="true">${icone}</span><span>${nome}</span></button>`).join('');
-    nav.querySelector('[aria-current]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+    nav.innerHTML = suiriTelasNoMenu().map(([id,,icone,nome]) => `<button type="button" data-tela-suiri="${id}" ${id === suiriTelaAtual ? 'aria-current="page"' : ''}><span aria-hidden="true">${icone}</span><span>${nome}</span></button>`).join('');
+    const ajustes = suiriEl('suiri-menu-ajustes');
+    if (suiriTelaAtual === 'configuracoes') ajustes.setAttribute('aria-current', 'page');
+    else ajustes.removeAttribute('aria-current');
+    suiriEl('suiri-tela-nome').textContent = suiriTelas.find(([id]) => id === suiriTelaAtual)[3];
 }
 let suiriBlocoGestao = '';
 function suiriMostrarBlocoGestao(escolha = suiriBlocoGestao) {
@@ -650,28 +653,25 @@ window.marcarAvisoLido = async function(id) {
 
 // UI additions use the existing layout and all original modules.
 function suiriMontarUI() {
-    document.body.insertAdjacentHTML('beforeend',`<div id="suiri-menu-fixo">
-        <button type="button" id="suiri-missao-rapida" class="btn-secundario" hidden>
-            <span class="suiri-missao-avatar" aria-hidden="true"></span>
-            <span class="suiri-missao-rapida-conteudo">
-                <strong></strong>
-                <span class="suiri-missao-rapida-progresso"></span>
-            </span>
-        </button>
-        <nav id="suiri-nav" aria-label="Navegação principal"></nav>
-    </div><datalist id="suiri-produtos"></datalist><datalist id="sugestoes-fornecedores"></datalist>
+    document.body.insertAdjacentHTML('beforeend',`<dialog id="suiri-menu-lateral" aria-labelledby="suiri-menu-titulo">
+        <div class="suiri-menu-conteudo">
+            <header><h2 id="suiri-menu-titulo">Suíri Empresa</h2><button type="button" id="suiri-menu-fechar" class="btn-secundario" aria-label="Fechar menu" autofocus>×</button></header>
+            <nav id="suiri-nav" aria-label="Navegação principal"></nav>
+            <button type="button" id="suiri-menu-ajustes" data-tela-suiri="configuracoes"><span aria-hidden="true">☷</span><span>Ajustes</span></button>
+        </div>
+    </dialog><datalist id="suiri-produtos"></datalist><datalist id="sugestoes-fornecedores"></datalist>
     <div id="modal-contato-suiri" class="modal-overlay oculto" role="dialog" aria-modal="true" aria-labelledby="contato-titulo"><div class="modal-conteudo"><div class="modal-header"><h3 id="contato-titulo">Cadastro comercial</h3><button type="button" class="btn-secundario" data-fechar-suiri="modal-contato-suiri" aria-label="Fechar">×</button></div><form id="form-contato-suiri" class="suiri-form"><input type="hidden" name="id"><label>Tipo<select name="tipo"><option value="cliente">Cliente</option><option value="fornecedor">Fornecedor</option></select></label><label>Nome / razão social<input name="nome" required maxlength="180" autocomplete="organization"></label><div class="suiri-grid"><label>CPF / CNPJ (opcional)<input name="documento" maxlength="24"></label><label>Telefone<input name="telefone" type="tel" maxlength="30" autocomplete="tel"></label></div><label>E-mail<input name="email" type="email" maxlength="200" autocomplete="email"></label><label>Endereço<input name="endereco" maxlength="500"></label><label>Observações<textarea name="observacoes" maxlength="2000" rows="2"></textarea></label><button class="btn-principal" type="submit">Salvar cadastro</button></form></div></div>
     <div id="modal-venda-suiri" class="modal-overlay oculto" role="dialog" aria-modal="true" aria-labelledby="venda-titulo"><div class="modal-conteudo modal-grande"><div class="modal-header"><h3 id="venda-titulo">Nova venda / conta a receber</h3><button type="button" class="btn-secundario" data-fechar-suiri="modal-venda-suiri" aria-label="Fechar">×</button></div><form id="form-venda-suiri" class="suiri-form"><label>Cliente<select id="venda-cliente" required></select></label><div class="suiri-grid"><label>Data da venda<input type="date" id="venda-data" required></label><label>Vencimento<input type="date" id="venda-vencimento" required></label></div><div id="venda-itens"></div><button type="button" class="btn-secundario" data-suiri-acao="adicionar-linha">+ Adicionar item</button><label>Observação<textarea id="venda-observacao" rows="2" maxlength="2000"></textarea></label><div class="venda-total">Total da venda <strong id="venda-total">R$ 0,00</strong></div><small>Ao registrar, os novos produtos entram automaticamente no catálogo. O pagamento é lançado separadamente.</small><button class="btn-principal" type="submit">Registrar venda</button></form></div></div>
     <div id="modal-receber-suiri" class="modal-overlay oculto" role="dialog" aria-modal="true" aria-labelledby="receber-titulo"><div class="modal-conteudo"><div class="modal-header"><h3 id="receber-titulo">Registrar recebimento</h3><button type="button" class="btn-secundario" data-fechar-suiri="modal-receber-suiri" aria-label="Fechar">×</button></div><p id="receber-resumo"></p><form id="form-receber-suiri" class="suiri-form"><input type="hidden" id="receber-venda"><label>Valor recebido<input id="receber-valor" inputmode="decimal" required></label><label>Data<input id="receber-data" type="date" required></label><label>Forma<select id="receber-forma"><option>Pix</option><option>Dinheiro</option><option>Cartão</option><option>Transferência</option><option>Boleto</option><option>Outro</option></select></label><label>Observação<textarea id="receber-obs" maxlength="1000" rows="2"></textarea></label><small>Permite pagamentos parciais. O saldo será recalculado.</small><button type="submit" class="btn-principal">Confirmar recebimento</button></form></div></div>
     <div id="modal-recuperacao-suiri" class="modal-overlay oculto" role="dialog" aria-modal="true" aria-label="Criar nova senha"><div class="modal-conteudo"><h3>Escolha sua nova senha</h3><form id="form-recuperacao-suiri" class="suiri-form"><label>Nova senha<input id="recuperacao-nova-senha" type="password" minlength="8" autocomplete="new-password" required></label><label>Repita a senha<input id="recuperacao-confirmar" type="password" minlength="8" autocomplete="new-password" required></label><button type="submit" class="btn-principal">Salvar nova senha</button></form></div></div>`);
-    suiriEl('tela-app').insertAdjacentHTML('beforeend',`<main id="conteudo-configuracoes" class="oculto"><section class="cartao-geral"><button type="button" class="btn-secundario" onclick="window.alternarTelas('perfil')">Voltar ao perfil</button><h2>Configurações</h2><p class="status-texto">Versão ${esc(window.suiriConfig?.versaoApp || window.suiriConfig?.versao || 'fonte')}</p>${window.suiriConfig?.downloadApk && !window.SuiriAndroidNative ? `<div class="suiri-ajuste suiri-baixar-apk"><div><strong>Aplicativo Android</strong><p>${window.suiriConfig?.versao === 'fonte' ? 'APK 4.4.2 atualmente disponível' : 'APK da mesma versão do site'}</p></div><a class="btn-secundario" href="downloads/Suiri-Empresa.apk" download>Baixar APK para Android</a></div>` : ''}<div class="suiri-ajuste"><div><strong>Aparência</strong><p>Escolha o tema que combina com seu dia.</p></div><select id="suiri-tema" aria-label="Tema"><option value="sistema">Como o aparelho</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></div>
+    suiriEl('tela-app').insertAdjacentHTML('beforeend',`<main id="conteudo-configuracoes" class="oculto"><section class="cartao-geral"><h2>Ajustes</h2><p class="status-texto">Versão ${esc(window.suiriConfig?.versaoApp || window.suiriConfig?.versao || 'fonte')}</p>${window.suiriConfig?.downloadApk && !window.SuiriAndroidNative ? `<div class="suiri-ajuste suiri-baixar-apk"><div><strong>Aplicativo Android</strong><p>${window.suiriConfig?.versao === 'fonte' ? 'APK 4.4.2 atualmente disponível' : 'APK da mesma versão do site'}</p></div><a class="btn-secundario" href="downloads/Suiri-Empresa.apk" download>Baixar APK para Android</a></div>` : ''}<div class="suiri-ajuste"><div><strong>Tema</strong></div><select id="suiri-tema" aria-label="Tema"><option value="sistema">Como o aparelho</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></div>
         <div class="suiri-visual-ajustes">
             <label class="suiri-ajuste" for="suiri-visual">
                 <span><strong>Estilo visual</strong><small>Salvo neste aparelho.</small></span>
                 <select id="suiri-visual" data-suiri-visual>
                     <option value="leve">Leve (padrão)</option>
-                    <option value="elegante-1">Elegante 1</option>
-                    <option value="elegante-2">Elegante 2</option>
+                    <option value="elegante-1">Elegante 1 · Atlântico</option>
+                    <option value="elegante-2">Elegante 2 · Âmbar</option>
                 </select>
             </label>
             <button type="button" class="btn-secundario" data-suiri-visual-leve>Ativar modo leve</button>
@@ -740,6 +740,35 @@ function suiriMontarUI() {
         if(e.key==='Escape' && modal.id!=='modal-recuperacao-suiri'){modal.classList.add('oculto');focoAnterior?.focus();}
         if(e.key==='Tab'){const nodes=[...modal.querySelectorAll('button,input,select,textarea,summary,[tabindex="0"]')].filter(n=>!n.disabled && n.offsetParent!==null);const i=nodes.indexOf(document.activeElement);if((e.shiftKey&&i<=0)||(!e.shiftKey&&i===nodes.length-1)){e.preventDefault();nodes[e.shiftKey?nodes.length-1:0]?.focus();}}
     });
+    const menu = suiriEl('suiri-menu-lateral');
+    const abrirMenu = suiriEl('suiri-menu-abrir');
+    let arrastoMenu;
+    const mostrarMenu = () => {
+        if (menu.open || !usuarioAtual || suiriEl('tela-app').classList.contains('oculto')) return;
+        menu.showModal();
+        abrirMenu.setAttribute('aria-expanded', 'true');
+    };
+    abrirMenu.addEventListener('click', mostrarMenu);
+    abrirMenu.addEventListener('pointerdown', evento => {
+        arrastoMenu = evento.clientX;
+        abrirMenu.setPointerCapture?.(evento.pointerId);
+    });
+    abrirMenu.addEventListener('pointerup', evento => {
+        if (arrastoMenu != null && evento.clientX - arrastoMenu >= 32) mostrarMenu();
+        arrastoMenu = undefined;
+    });
+    abrirMenu.addEventListener('pointercancel', () => { arrastoMenu = undefined; });
+    suiriEl('suiri-menu-fechar').addEventListener('click', () => menu.close());
+    menu.addEventListener('click', evento => { if (evento.target === menu) menu.close(); });
+    menu.addEventListener('close', () => {
+        if (menu.open) return;
+        abrirMenu.setAttribute('aria-expanded', 'false');
+        if (!suiriEl('tela-app').classList.contains('oculto')) abrirMenu.focus({preventScroll:true});
+    });
+    const observarSessaoDoMenu = new MutationObserver(() => {
+        if (menu.open && suiriEl('tela-app').classList.contains('oculto')) menu.close();
+    });
+    observarSessaoDoMenu.observe(suiriEl('tela-app'), {attributes:true, attributeFilter:['class']});
     let inicio=null;
     const ignora='input,textarea,select,button,a,summary,canvas,video,dialog,.modal-overlay,.autocomplete-container,#suiri-nav,.suiri-tabs,[draggable="true"]';
     document.addEventListener('touchstart',e=>{
@@ -763,7 +792,12 @@ function suiriMontarUI() {
 suiriMontarUI();
 
 document.addEventListener('click',e=>{
-    const nav=e.target.closest('[data-tela-suiri]');if(nav)return suiriNavegarComMovimento(nav.dataset.telaSuiri);
+    const nav=e.target.closest('[data-tela-suiri]');
+    if(nav) {
+        const menu = suiriEl('suiri-menu-lateral');
+        if (menu.open) menu.close();
+        return suiriNavegarComMovimento(nav.dataset.telaSuiri);
+    }
     const close=e.target.closest('[data-fechar-suiri]');if(close){suiriEl(close.dataset.fecharSuiri).classList.add('oculto');return;}
     const tab=e.target.closest('[data-comercial-tab]');if(tab)return suiriTab(tab.dataset.comercialTab);
     const atalho=e.target.closest('[data-atalho-suiri]');if(atalho)return suiriMostrarBlocoGestao(atalho.dataset.atalhoSuiri);

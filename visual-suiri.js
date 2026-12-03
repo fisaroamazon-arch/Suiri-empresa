@@ -26,7 +26,7 @@
         el.insertAdjacentHTML('afterbegin','<span class="'+classe+'" aria-hidden="true">'+icon(nome)+'</span>');
     }
     function decorateNavigation() {
-        document.querySelectorAll('#suiri-nav [data-tela-suiri]').forEach(btn=>{
+        document.querySelectorAll('#suiri-menu-lateral [data-tela-suiri]').forEach(btn=>{
             const target=btn.querySelector('span:first-child');
             if(target){target.classList.add('suiri-nav-icon');target.innerHTML=icon(btn.dataset.telaSuiri);}
         });

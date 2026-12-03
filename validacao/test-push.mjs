@@ -8,7 +8,8 @@ try {
     for (const arquivo of ['02_CONSUMO_APROVACOES', '06_PONTUACAO_TAREFAS', '09_CONFIGURACAO_MODULOS',
         '10_RANKING_POR_EMPRESA', '11_VINCULOS_E_ACESSO_POR_EMPRESA', '15_EXECUCAO_E_EDICAO_DE_TAREFAS',
         '20_MOMENTOS_DE_DESCANSO', '21_NOTIFICACOES_PUSH', '21_NOTIFICACOES_PUSH',
-        '22_NOTIFICACOES_DETALHADAS', '22_NOTIFICACOES_DETALHADAS']) {
+        '22_NOTIFICACOES_DETALHADAS', '22_NOTIFICACOES_DETALHADAS',
+        '28_PRIVACIDADE_DE_ALERTAS', '28_PRIVACIDADE_DE_ALERTAS']) {
         await banco.exec(readFileSync('banco/' + arquivo + '.sql', 'utf8'));
     }
 
@@ -30,6 +31,10 @@ try {
     const admin = await membro('admin', '19131243000197', 'administracao');
     const frente = await membro('frente', '19131243000197', 'frente');
     const cozinha = await membro('cozinha', '19131243000197', 'cozinha');
+    const colega = await membro('colega', '19131243000197', 'frente');
+    const supervisor = await membro('supervisor', '19131243000197', 'outro');
+    await como(banco, admin.id, "update perfis set is_gerente=true, permissoes_gerente=array['tarefas'] where id=$1",
+        [supervisor.id]);
     const externa = await membro('externa', '00000000000191', 'frente');
     async function registrar(pessoa, tipos = categorias) {
         const {rows} = await como(banco, pessoa.id,
@@ -38,6 +43,8 @@ try {
         return rows[0].pronto;
     }
     for (const pessoa of [admin, frente, cozinha, externa]) assert.equal(await registrar(pessoa), false);
+    const alertasTarefas = ['tarefaInicio', 'tarefaFim'];
+    for (const pessoa of [colega, supervisor]) assert.equal(await registrar(pessoa, alertasTarefas), false);
     await assert.rejects(() => registrar(frente, ['arbitraria']), {code:'22023'});
     await assert.rejects(() => como(banco, frente.id, 'select * from suiri_private.push_aparelhos'), {code:'42501'});
     await assert.rejects(() => como(banco, frente.id, 'select * from suiri_push_reservar_v1()'), {code:'42501'});
@@ -108,6 +115,16 @@ try {
     assert.equal(porTarefa('tarefaInicio','Tarefa').nome, 'frente');
     assert.equal(porTarefa('tarefaFim','Tarefa').nome, 'admin');
     assert.equal(porTarefa('tarefaFim','Repor toalhas').nome, 'frente');
+    const destinatariosTarefa = (tipo, titulo) => new Set(registros
+        .filter(e => e.categoria === tipo && e.audiencia.conteudo.tarefa === titulo)
+        .map(e => e.perfil_id));
+    assert.deepEqual(destinatariosTarefa('tarefaInicio', 'Tarefa'), new Set([admin.id, frente.id, supervisor.id]));
+    assert.deepEqual(destinatariosTarefa('tarefaFim', 'Tarefa'), new Set([admin.id, supervisor.id]));
+    assert.deepEqual(destinatariosTarefa('tarefaFim', 'Repor toalhas'), new Set([admin.id, frente.id, supervisor.id]));
+    const autorAntigo = await banco.query(`
+        select suiri_private.push_permite(p, 'tarefaFim', jsonb_build_object('assumido_por', p.id, 'destinado_a', p.id)) as permitido
+        from perfis p where id=$1`, [frente.id]);
+    assert.equal(autorAntigo.rows[0].permitido, false);
     for (const [categoria, total] of [['pontoEntrada',1], ['pontoPausa',2], ['pontoRetorno',1], ['pontoSaida',1]]) {
         assert.equal(porCategoria(categoria).length, total);
         assert.ok(porCategoria(categoria).every(e => e.nome === 'frente' && /^\d{2}:\d{2}$/.test(e.horario)));

@@ -33,13 +33,22 @@
             </div>
             <div class="suiri-alertas-acoes">
                 <button type="button" class="btn-secundario" id="ler-alertas">Marcar todas como lidas</button>
+                <button type="button" class="btn-secundario" id="ver-central-alertas" hidden>Ver central</button>
                 <button type="button" class="btn-secundario" id="ajustar-alertas">Ajustes</button>
             </div>
             <p id="alertas-status" role="status"></p>
             <ul id="alertas-lista"></ul>
+        </dialog>
+        <dialog id="preferencias-alertas-suiri" aria-labelledby="preferencias-alertas-titulo">
+            <div class="suiri-dialog-cabecalho"><h2 id="preferencias-alertas-titulo">Preferências de notificações</h2>
+                <button type="button" id="fechar-preferencias-alertas" aria-label="Fechar preferências">×</button>
+            </div>
+            <p>Escolha os avisos que quer receber e quais aparecem em uma janela enquanto usa o aplicativo.</p>
+            <div id="alertas-preferencias"></div>
         </dialog>`);
     const el = id => document.getElementById(id);
     const dialogo = el('notificacoes-suiri');
+    const dialogoPreferencias = el('preferencias-alertas-suiri');
     const aprovacoes = el('atalho-aprovacoes').content.firstElementChild;
     dialogo.querySelector('.suiri-alertas-acoes').append(aprovacoes);
     const [publicar, formularioAviso] = el('publicacao-aviso-suiri').content.children;
@@ -49,13 +58,12 @@
     el('conteudo-configuracoes').insertAdjacentHTML('beforeend', `
         <section class="cartao-geral suiri-alertas-ajustes">
             <h2>Notificações</h2>
-            <p>Escolha os avisos que quer receber. As janelas aparecem enquanto o app está em uso.</p>
             <div class="suiri-alertas-acoes">
+                <button type="button" class="btn-principal" id="abrir-preferencias-alertas">Escolher notificações</button>
                 <button type="button" class="btn-secundario" id="abrir-alertas-ajustes">Ver notificações</button>
                 <button type="button" class="btn-secundario oculto" id="ativar-alertas-android">Permissões do Android</button>
             </div>
             <p id="alertas-permissao" role="status"></p>
-            <div id="alertas-preferencias"></div>
         </section>`);
 
     let identidade = null;
@@ -72,6 +80,7 @@
     let registroPush;
     let pushAtivo = new Set();
     let filaPush = Promise.resolve();
+    let avisosDaJanela = null;
 
     function categoriasPush() {
         return Object.keys(categorias).filter(tipo => preferencia(tipo).ativa && preferencia(tipo).bandeja);
@@ -153,9 +162,27 @@
         return { ativa: true, janela: urgentes.includes(tipo), bandeja: true, ...estado.preferencias[tipo] };
     }
 
+    function podeReceberAcaoDaTarefa(executor) {
+        const uid = usuarioAtual?.id;
+        return !!uid && (executor === uid || window.podeSuiri?.('tarefas') || window.podeSuiri?.('inspecao'));
+    }
+
+    function alertaPermitido(item) {
+        return (item.tipo !== 'tarefaInicio' && item.tipo !== 'tarefaFim') || podeReceberAcaoDaTarefa(item.executor);
+    }
+
+    function alertasVisiveis() {
+        return estado ? eventos.filter(item => alertaPermitido(item)
+            && (item.aprovacaoTarefa || preferencia(item.tipo).ativa)) : [];
+    }
+
     function preferencias() {
         el('alertas-preferencias').innerHTML = Object.entries(categorias).map(([tipo, titulo]) => {
             const { ativa, janela, bandeja } = preferencia(tipo);
+            if (!podeReceberAcaoDaTarefa(null)) {
+                if (tipo === 'tarefaInicio') titulo = 'Início das minhas tarefas';
+                if (tipo === 'tarefaFim') titulo = 'Conclusão das minhas tarefas';
+            }
             const controleAndroid = window.suiriAndroid?.notificarDetalhes
                 ? `<label><input type="checkbox" data-opcao="bandeja" ${bandeja ? 'checked' : ''} ${ativa ? '' : 'disabled'}> Na bandeja do Android</label>` : '';
             return `<fieldset data-alerta="${tipo}"><legend>${titulo}</legend>
@@ -168,17 +195,21 @@
     function renderizar() {
         const lista = el('alertas-lista');
         lista.replaceChildren();
-        const habilitados = estado ? eventos.filter(item => item.aprovacaoTarefa || preferencia(item.tipo).ativa) : [];
+        const habilitados = alertasVisiveis();
         const total = habilitados.filter(item => !estado.lidos.has(item.id)).length;
+        const exibidos = avisosDaJanela ? habilitados.filter(item => avisosDaJanela.has(item.id)) : habilitados;
         el('alertas-contador').textContent = total > 99 ? '99+' : total;
         el('alertas-contador').classList.toggle('oculto', total === 0);
         el('abrir-alertas').hidden = total === 0;
         el('abrir-alertas').setAttribute('aria-label', total ? `Notificações, ${total} não lidas` : 'Notificações');
-        el('ler-alertas').disabled = !total;
+        el('notificacoes-titulo').textContent = avisosDaJanela ? 'Novos avisos' : 'Notificações';
+        el('ver-central-alertas').hidden = !avisosDaJanela;
+        el('ler-alertas').textContent = avisosDaJanela ? 'Marcar estes avisos como lidos' : 'Marcar todas como lidas';
+        el('ler-alertas').disabled = !exibidos.some(item => !estado.lidos.has(item.id));
         el('alertas-status').textContent = erroConsulta
             ? 'Alguns alertas podem estar desatualizados. A consulta será repetida.'
-            : habilitados.length ? '' : 'Nenhuma notificação recente.';
-        for (const item of habilitados) {
+            : exibidos.length ? '' : 'Nenhuma notificação recente.';
+        for (const item of exibidos) {
             const linha = document.createElement('li');
             const botao = document.createElement('button');
             botao.type = 'button';
@@ -238,8 +269,10 @@
         });
     };
 
-    function abrirDialogo() {
+    function abrirDialogo(ids = null) {
         if (dialogo.open) return;
+        avisosDaJanela = ids;
+        renderizar();
         foco = document.activeElement;
         dialogo.showModal();
     }
@@ -254,17 +287,14 @@
         const hoje = diaBrasil.format(agora);
         const ate = diaBrasil.format(agora + 3 * 86400000);
         const empresa = empresaAtualId;
-        const tarefasVisiveis = tarefa => gestaoConsumo || permissao('tarefas', 'inspecao')
-            || tarefa.destinado_a === uid || tarefa.criado_por === uid || tarefa.assumido_por === uid
-            || tarefa.ajudantes?.includes(uid) || (!tarefa.destinado_a && (!tarefa.setor_destinado || ['todos', perfil.setor].includes(tarefa.setor_destinado)));
         const tabela = (nome, colunas) => cliente.from(nome).select(colunas).eq('empresa_id', empresa);
         const recentes = (query, campo, limite = desde) => window.todosRegistrosSuiri(
             query.gte(campo, limite).order(campo, {ascending:false}).order('id'));
         const registros = [];
         const fontes = [];
         const avisosLidosNoMural = new Set();
-        const adicionar = (grupo, tipo, ref, data, titulo, detalhe, abrir, aprovac = false) => {
-            registros.push({ grupo, tipo, id: tipo + ':' + ref, data, titulo, detalhe, abrir, aprovacaoTarefa: aprovac });
+        const adicionar = (grupo, tipo, ref, data, titulo, detalhe, abrir, aprovac = false, executor) => {
+            registros.push({ grupo, tipo, id: tipo + ':' + ref, data, titulo, detalhe, abrir, aprovacaoTarefa: aprovac, executor });
         };
         const fonte = (grupo, consultarFonte, aplicar) => {
             if (grupos && !grupos.has(grupo)) return;
@@ -286,18 +316,20 @@
                     () => window.abrirAvisoNoMuralSuiri(aviso.id), !!aviso.tarefa_autonoma_id);
             }
         });
-        fonte('inicio', () => recentes(tabela('tarefas', 'id,titulo,hora_inicio,destinado_a,setor_destinado,criado_por,assumido_por,ajudantes'), 'hora_inicio'), tarefas => {
-            for (const tarefa of (tarefas || []).filter(tarefasVisiveis)) {
+        fonte('inicio', () => recentes(tabela('tarefas', 'id,titulo,hora_inicio,assumido_por'), 'hora_inicio'), tarefas => {
+            for (const tarefa of (tarefas || [])) {
+                if (!podeReceberAcaoDaTarefa(tarefa.assumido_por)) continue;
                 adicionar('inicio', 'tarefaInicio', tarefa.id + ':' + tarefa.hora_inicio, tarefa.hora_inicio,
-                    `${pessoa(tarefa.assumido_por)} iniciou uma tarefa`, tarefa.titulo, ir('operacao', 'secao-tarefas'));
+                    `${pessoa(tarefa.assumido_por)} iniciou uma tarefa`, tarefa.titulo, ir('operacao', 'secao-tarefas'),
+                    false, tarefa.assumido_por);
             }
         });
         fonte('fim', () => recentes(tabela('suiri_historico_tarefas', 'id,concluida_em,registro'), 'concluida_em'), tarefas => {
             for (const linha of tarefas || []) {
-                if (!linha.registro || !tarefasVisiveis(linha.registro)) continue;
+                if (!linha.registro || !podeReceberAcaoDaTarefa(linha.registro.suiri_finalizado_por)) continue;
                 adicionar('fim', 'tarefaFim', linha.id, linha.concluida_em,
                     `${pessoa(linha.registro.suiri_finalizado_por || linha.registro.assumido_por)} finalizou uma tarefa`, linha.registro.titulo,
-                    ir('operacao', 'secao-tarefas'));
+                    ir('operacao', 'secao-tarefas'), false, linha.registro.suiri_finalizado_por);
             }
         });
         const camposPonto = 'id,perfil_id,horario_entrada,horario_saida,data_registro,status_turno';
@@ -387,7 +419,7 @@
             } else fontesComErro.add(grupo);
         });
         erroConsulta = fontesComErro.size > 0;
-        const novas = registros.filter(item => preferencia(item.tipo).ativa && !estado.vistos.has(item.id) && !estado.lidos.has(item.id)
+        const novas = registros.filter(item => alertaPermitido(item) && preferencia(item.tipo).ativa && !estado.vistos.has(item.id) && !estado.lidos.has(item.id)
             && (estado.inicializadas.has(item.grupo) || ['atraso', 'vencimento'].includes(item.tipo)));
         for (const item of registros) estado.vistos.add(item.id);
         for (const grupo of atualizados) estado.inicializadas.add(grupo);
@@ -405,8 +437,10 @@
                 .catch(erro => console.warn('Notificações do Android:', erro.message));
         }
         const emEdicao = document.activeElement?.matches('input, textarea, select, [contenteditable]');
-        if (!emEdicao && !document.querySelector('dialog[open], .modal-overlay:not(.oculto)')
-            && novas.some(item => preferencia(item.tipo).janela)) abrirDialogo();
+        const selecionadas = novas.filter(item => preferencia(item.tipo).janela);
+        if (!emEdicao && selecionadas.length && !document.querySelector('dialog[open], .modal-overlay:not(.oculto)')) {
+            abrirDialogo(new Set(selecionadas.map(item => item.id)));
+        }
     }
 
     function sincronizar(grupos) {
@@ -455,7 +489,9 @@
         fontesComErro.clear();
         estado = null;
         eventos = [];
+        avisosDaJanela = null;
         erroConsulta = false;
+        if (dialogoPreferencias.open) dialogoPreferencias.close();
         if (dialogo.open) dialogo.close();
         el('alertas-preferencias').replaceChildren();
         el('alertas-permissao').textContent = '';
@@ -509,18 +545,30 @@
         sincronizar();
     };
     el('fechar-alertas').onclick = () => dialogo.close();
-    el('ajustar-alertas').onclick = () => {
-        dialogo.close();
-        window.alternarTelas('configuracoes');
-        document.querySelector('.suiri-alertas-ajustes').scrollIntoView({ block: 'start' });
+    el('abrir-preferencias-alertas').onclick = el('ajustar-alertas').onclick = () => {
+        if (!estado || dialogoPreferencias.open) return;
+        preferencias();
+        dialogoPreferencias.showModal();
+    };
+    el('fechar-preferencias-alertas').onclick = () => dialogoPreferencias.close();
+    el('ver-central-alertas').onclick = () => {
+        avisosDaJanela = null;
+        renderizar();
+        el('notificacoes-titulo').closest('.suiri-dialog-cabecalho').querySelector('button').focus();
     };
     el('ler-alertas').onclick = () => {
-        for (const item of eventos) if (item.aprovacaoTarefa || preferencia(item.tipo).ativa) estado.lidos.add(item.id);
+        if (!estado) return;
+        for (const item of alertasVisiveis()) {
+            if (!avisosDaJanela || avisosDaJanela.has(item.id)) estado.lidos.add(item.id);
+        }
         salvarEstado();
-        window.suiriAndroid?.limparNotificacoes?.().catch(() => {});
+        if (!avisosDaJanela) window.suiriAndroid?.limparNotificacoes?.().catch(() => {});
         renderizar();
     };
     dialogo.addEventListener('close', () => {
+        if (dialogo.open) return;
+        avisosDaJanela = null;
+        renderizar();
         if (identidade) foco?.focus();
     });
     window.atualizarNotificacoesSuiri = sincronizar;
