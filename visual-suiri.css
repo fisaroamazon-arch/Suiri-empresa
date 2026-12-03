@@ -1018,12 +1018,12 @@ html:has(#suiri-missao-rapida:not([hidden])) { scroll-padding-top: 182px; }
     display: grid;
     place-items: center;
     justify-self: center;
-    width: clamp(44px, 12vw, 60px);
+    width: 56px;
     aspect-ratio: 1;
     border: 1px solid #ffffff64;
     border-radius: 14px;
-    background: #ffffff21;
-    color: #fff;
+    background: var(--accent-soft);
+    color: var(--accent-text);
     font-size: 1rem;
     font-weight: 750;
 }
@@ -1054,9 +1054,9 @@ html:has(#suiri-missao-rapida:not([hidden])) { scroll-padding-top: 182px; }
     background: #203957;
     box-sizing: border-box;
 }
-#suiri-alterar-logo-empresa:focus-visible, #suiri-menu-fixo .suiri-trocar-usuario:focus-visible { outline-color: #fff; }
-#suiri-menu-fixo .suiri-trocar-usuario { color: #fff; justify-self: center; }
-.suiri-marca-titulos { min-width: 0; display: grid; gap: 2px; text-align: center; }
+#suiri-menu-fixo .suiri-trocar-usuario:focus-visible { outline-color: #fff; }
+#suiri-menu-fixo .suiri-trocar-usuario { grid-column: 3; color: #fff; justify-self: center; }
+.suiri-marca-titulos { grid-column: 2; min-width: 0; display: grid; gap: 2px; text-align: center; }
 .suiri-marca-titulos strong { font-size: clamp(16px, 4.4vw, 23px); line-height: 1.2; overflow-wrap: anywhere; }
 .suiri-marca-titulos span { font-size: 11px; }
 #suiri-menu-abrir {
@@ -1082,8 +1082,13 @@ html:has(#suiri-missao-rapida:not([hidden])) { scroll-padding-top: 182px; }
     padding: 0; border: 0; background: var(--vidro-bg); color: var(--cor-texto); overflow-y: auto; overscroll-behavior: contain;
 }
 .suiri-menu-conteudo { min-height: 100%; padding: 14px 12px; }
-.suiri-menu-conteudo header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 2px 12px; }
-.suiri-menu-conteudo header button { min-height: 44px; min-width: 44px; font-size: 19px; }
+.suiri-menu-cabecalho {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center; gap: 10px; padding: 3px 0 13px;
+    margin-bottom: 7px; border-bottom: 1px solid var(--line);
+}
+.suiri-menu-cabecalho h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+#suiri-menu-fechar { min-height: 44px; min-width: 44px; font-size: 19px; }
 #suiri-menu-lateral #suiri-nav { display: grid; gap: 4px; }
 #suiri-menu-lateral :is([data-tela-suiri], [data-suiri-menu-acao], [data-secao-config]) {
     display: flex; flex-direction: row; justify-content: start; align-items: center; gap: 11px;

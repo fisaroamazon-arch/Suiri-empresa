@@ -106,8 +106,7 @@ const dom = new JSDOM(ler('index.html'),{url:'https://suiri.test',runScripts:'ou
 const win = dom.window;
 const doc = win.document;
 const el = id => doc.getElementById(id);
-doc.body.insertAdjacentHTML('beforeend',`<button id="suiri-menu-ranking"><span>Ranking</span></button>
-    <div id="suiri-ranking-ajustes"><input type="checkbox" id="suiri-ranking-habilitado">
+doc.body.insertAdjacentHTML('beforeend',`<div id="suiri-ranking-ajustes"><input type="checkbox" id="suiri-ranking-habilitado">
     <p id="suiri-ranking-config-status"></p></div>`);
 win.HTMLDialogElement.prototype.showModal = function() { this.open = true; };
 win.HTMLDialogElement.prototype.close = function() { this.open = false; this.dispatchEvent(new win.Event('close')); };
@@ -118,7 +117,7 @@ win.cliente = {rpc: async nome => nome === 'suiri_modulos_v2' ?
     {data:[{modulo:'ranking', habilitado:false}]} : {data:exemplo}};
 win.eval(ler('app-ranking.js'));
 await win.suiriAtualizarRanking();
-assert.equal(el('suiri-menu-ranking').textContent,'Meu desempenho');
+assert.equal(el('suiri-menu-ranking').lastElementChild.textContent,'Meu desempenho');
 win.suiriAbrirRanking();
 await setImmediate();
 assert.equal(el('suiri-desempenho').open,true);

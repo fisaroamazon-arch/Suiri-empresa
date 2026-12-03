@@ -60,6 +60,15 @@ win.cliente = {rpc:async (nome,args) => {
 win.eval(ler('app-marca-empresa.js'));
 await win.suiriMarcaEmpresa.atualizar('Sabor da Costa');
 assert.equal(el('suiri-nome-empresa').textContent,'Sabor da Costa');
+assert.equal(el('suiri-menu-titulo').textContent,'Sabor da Costa');
+const menu = el('suiri-menu-lateral');
+assert.ok(menu.querySelector('header').contains(el('suiri-logo-empresa')));
+menu.open = true;
+menu.close = () => { menu.open = false; };
+let editorAberto = false;
+win.abrirModalPerfilEmpresa = () => { editorAberto = !menu.open; };
+el('suiri-alterar-logo-empresa').click();
+assert.ok(editorAberto);
 assert.equal(el('suiri-logo-empresa').src,logo);
 assert.equal(el('suiri-alterar-logo-empresa').hidden,false);
 el('suiri-remover-logo-empresa').click();
