@@ -793,6 +793,23 @@ button { font-family: 'Inter', sans-serif; outline: none; }
     gap: 8px;
     margin-bottom: 10px;
 }
+
+.linha-tempo-periodo {
+    margin-bottom: 12px;
+}
+
+.linha-tempo-periodo summary {
+    width: fit-content;
+    cursor: pointer;
+    color: var(--cor-texto);
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.linha-tempo-periodo form {
+    margin-top: 10px;
+}
+
 @media (max-width: 480px) {
     .linha-tempo-topo-filtro {
         flex-direction: column;

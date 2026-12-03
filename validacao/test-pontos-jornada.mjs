@@ -8,7 +8,7 @@ for (const tipo of ['uuid','bigint']) {
         const aplicar = nome => db.exec(readFileSync('banco/' + nome + '.sql','utf8'));
         for (const nome of ['06_PONTUACAO_TAREFAS','09_CONFIGURACAO_MODULOS','10_RANKING_POR_EMPRESA',
             '11_VINCULOS_E_ACESSO_POR_EMPRESA','12_DEPENDENCIAS_MODULOS','15_EXECUCAO_E_EDICAO_DE_TAREFAS',
-            '18_PROGRESSO_DAS_TAREFAS','19_CONFIGURACAO_RECOMPENSAS','20_MOMENTOS_DE_DESCANSO',
+            '17_HORARIOS_DA_EMPRESA','18_PROGRESSO_DAS_TAREFAS','19_CONFIGURACAO_RECOMPENSAS','20_MOMENTOS_DE_DESCANSO',
             '25_PONTUACAO_POR_JORNADA']) await aplicar(nome);
         await aplicar('25_PONTUACAO_POR_JORNADA');
         async function pessoa(cnpj, nome) {
@@ -54,6 +54,18 @@ for (const tipo of ['uuid','bigint']) {
         assert.equal(r.ranking.xp_acumulado,182.5);
         assert.equal((await como(db,c.id,'select public.suiri_campeoes_mes() as ranking')).rows[0].ranking.xp_acumulado,0);
         await assert.rejects(() => como(db,b.id,'select * from suiri_private.atividade_pontos'),{code:'42501'});
+
+        await db.query("update empresas set suiri_historico_fim='22:00' where id=$1",[c.empresa]);
+        await aplicar('34_TAXAS_XP_E_HISTORICO');
+        assert.deepEqual(await totais(a),{[a.id]:18000,[b.id]:15000});
+        await db.query('update suiri_private.vigencia_pontos_jornada set taxa_atual_desde=$1',[hora('10:00')]);
+        await aplicar('34_TAXAS_XP_E_HISTORICO');
+        assert.deepEqual(await totais(a),{[a.id]:20700,[b.id]:21000});
+        await db.query('update suiri_private.vigencia_pontos_jornada set taxa_atual_desde=$1',[inicio]);
+        assert.deepEqual(await totais(a),{[a.id]:24000,[b.id]:25200});
+        assert.deepEqual(await totais(c),{});
+        const horarios = await db.query('select suiri_historico_fim from empresas order by suiri_historico_fim');
+        assert.deepEqual(horarios.rows.map(linha => linha.suiri_historico_fim),['20:00:00','22:00:00']);
 
         // A tarefa não tem histórico. Cada participante começa e interrompe sua própria janela.
         const {rows:[t]} = await como(db,a.id,`

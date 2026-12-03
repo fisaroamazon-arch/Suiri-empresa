@@ -1704,6 +1704,59 @@ window.setInterval(() => {
     }
 }, 1000);
 
+const periodoHistorico = document.getElementById('suiri-historico-periodo');
+const formularioHistorico = document.getElementById('suiri-historico-form');
+const statusHistorico = formularioHistorico.querySelector('[role="status"]');
+const formatoHoraHistorico = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+const intervaloHistoricoValido = (inicio, fim) =>
+    formatoHoraHistorico.test(inicio) && formatoHoraHistorico.test(fim) && inicio < fim;
+const chaveHistorico = () => usuarioAtual && empresaAtualId
+    ? `suiri-historico-ao-vivo:${empresaAtualId}:${usuarioAtual.id}` : '';
+
+function horariosHistorico(padrao) {
+    try {
+        const salvo = JSON.parse(localStorage.getItem(chaveHistorico()));
+        if (intervaloHistoricoValido(salvo?.inicio, salvo?.fim)) return salvo;
+    } catch { /* Usa o padrão quando a preferência local está indisponível. */ }
+    return {inicio: padrao.suiri_historico_inicio, fim: padrao.suiri_historico_fim};
+}
+
+function atualizarCamposHistorico({inicio, fim}) {
+    formularioHistorico.elements.inicio.value = inicio;
+    formularioHistorico.elements.fim.value = fim;
+}
+
+formularioHistorico.addEventListener('submit', evento => {
+    evento.preventDefault();
+    const chave = chaveHistorico();
+    if (!chave || !window.podeSuiri('inspecao')) return;
+    const {inicio, fim} = Object.fromEntries(new FormData(formularioHistorico));
+    if (!intervaloHistoricoValido(inicio, fim)) {
+        statusHistorico.textContent = 'Escolha o início e o fim no mesmo dia, com o início antes do fim.';
+        return;
+    }
+    try {
+        localStorage.setItem(chave, JSON.stringify({inicio, fim}));
+        statusHistorico.textContent = 'Seu período foi salvo neste aparelho.';
+        void window.carregarPainelAoVivo();
+    } catch {
+        statusHistorico.textContent = 'Não foi possível guardar a preferência neste aparelho.';
+    }
+});
+
+document.getElementById('suiri-historico-restaurar').addEventListener('click', () => {
+    const chave = chaveHistorico();
+    if (!chave || !window.podeSuiri('inspecao')) return;
+    try {
+        localStorage.removeItem(chave);
+        atualizarCamposHistorico(horariosHistorico(window.suiriConfiguracoes.horarios()));
+        statusHistorico.textContent = 'Período padrão da empresa restaurado.';
+        void window.carregarPainelAoVivo();
+    } catch {
+        statusHistorico.textContent = 'Não foi possível restaurar o período neste aparelho.';
+    }
+});
+
 let consultaPainelAoVivo = 0;
 window.carregarPainelAoVivo = async function() {
     if (!usuarioAtual || !empresaAtualId || !window.podeSuiri('inspecao')) return;
@@ -1724,10 +1777,16 @@ window.carregarPainelAoVivo = async function() {
     if (empresaAtualId) {
         queryPontos = queryPontos.eq('empresa_id', empresaAtualId);
     }
-    const {
-        suiri_historico_inicio: inicio, suiri_historico_fim: fim,
-        suiri_entrada_prevista: entrada, suiri_falta_a_partir: falta
-    } = window.suiriConfiguracoes.horarios();
+    const horarios = window.suiriConfiguracoes.horarios();
+    const {suiri_entrada_prevista: entrada, suiri_falta_a_partir: falta} = horarios;
+    const {inicio, fim} = horariosHistorico(horarios);
+    const chavePeriodo = chaveHistorico();
+    if (periodoHistorico.dataset.conta !== chavePeriodo) {
+        periodoHistorico.dataset.conta = chavePeriodo;
+        periodoHistorico.open = false;
+        statusHistorico.textContent = '';
+    }
+    if (!periodoHistorico.open) atualizarCamposHistorico({inicio, fim});
     const titulo = document.getElementById('suiri-titulo-janela');
     if (titulo) titulo.textContent = `Histórico do dia (${inicio} às ${fim})`;
     const inicioJanelaHoje = new Date(`${hojeStr}T${inicio}:00`);
