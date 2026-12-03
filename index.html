@@ -122,12 +122,15 @@
 
     <!-- TELA PRINCIPAL DO APP -->
     <div id="tela-app" class="container oculto">
-        <header id="suiri-menu-fixo">
-            <div class="suiri-acoes-topo">
-                <button type="button" id="suiri-menu-abrir" aria-controls="suiri-menu-lateral" aria-expanded="false"><span class="suiri-menu-icone" aria-hidden="true"></span>Menu</button>
-                <button id="suiri-atualizar-dados" type="button" class="btn-atualizar-topo" onclick="window.atualizarDadosGeral()" aria-label="Atualizar dados agora"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg></button>
-            </div>
+        <header id="suiri-cabecalho">
             <div class="faixa-marca suiri-marca-app">
+                <div id="suiri-marca-empresa">
+                    <span id="suiri-iniciais-empresa" aria-hidden="true"></span>
+                    <img id="suiri-logo-empresa" alt="" width="60" height="60" hidden>
+                    <button type="button" id="suiri-alterar-logo-empresa" aria-label="Alterar logo da empresa" hidden>
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m4 20 4-.8L20 7l-3-3L5 16l-1 4zM15 6l3 3"/></svg>
+                    </button>
+                </div>
                 <div class="suiri-marca-titulos">
                     <strong id="suiri-nome-empresa" aria-live="polite">Sua empresa</strong>
                     <span id="suiri-tela-nome">Missão</span>
@@ -135,6 +138,10 @@
                 <button type="button" id="suiri-trocar-usuario" class="suiri-trocar-usuario" aria-label="Trocar usuário">
                     <span id="suiri-foto-usuario" aria-hidden="true">?</span><small>Trocar usuário</small>
                 </button>
+            </div>
+            <div class="suiri-acoes-topo">
+                <button type="button" id="suiri-menu-abrir" aria-controls="suiri-menu-lateral" aria-expanded="false" aria-label="Abrir menu"><span class="suiri-menu-icone" aria-hidden="true"></span></button>
+                <button id="suiri-atualizar-dados" type="button" class="btn-atualizar-topo" onclick="window.atualizarDadosGeral()" aria-label="Atualizar dados agora"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg></button>
             </div>
             <button type="button" id="suiri-missao-rapida" class="btn-secundario" hidden>
                 <span class="suiri-missao-avatar" aria-hidden="true"></span>
@@ -1618,14 +1625,8 @@
     <dialog id="suiri-menu-lateral" aria-labelledby="suiri-menu-titulo">
         <div class="suiri-menu-conteudo">
             <header class="suiri-menu-cabecalho">
-                <div id="suiri-marca-empresa">
-                    <span id="suiri-iniciais-empresa" aria-hidden="true"></span>
-                    <img id="suiri-logo-empresa" alt="" width="60" height="60" hidden>
-                    <button type="button" id="suiri-alterar-logo-empresa" aria-label="Alterar logo da empresa" hidden>
-                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m4 20 4-.8L20 7l-3-3L5 16l-1 4zM15 6l3 3"/></svg>
-                    </button>
-                </div>
-                <h2 id="suiri-menu-titulo">Sua empresa</h2>
+                <span class="suiri-menu-logo"><img src="marca-suiri.png" width="1774" height="887" alt=""></span>
+                <h2 id="suiri-menu-titulo">Suíri Empresas</h2>
                 <button type="button" id="suiri-menu-fechar" class="btn-secundario" aria-label="Fechar menu" autofocus>×</button>
             </header>
             <nav id="suiri-nav" aria-label="Navegação principal"></nav>
