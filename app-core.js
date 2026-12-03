@@ -268,16 +268,6 @@ window.toggleFormAviso = function() {
     btn.classList.toggle('btn-toggle-aberto', aberto);
 };
 
-window.toggleSanfonaPerfil = function(idCorpo, btnEl) {
-    window.somPop();
-    const corpo = document.getElementById(idCorpo);
-    if (corpo) {
-        corpo.classList.toggle('oculto');
-        const seta = btnEl.querySelector('span.icone-expandir') || btnEl.querySelector('span:last-child');
-        if (seta) seta.textContent = corpo.classList.contains('oculto') ? '+' : '−';
-    }
-};
-
 window.toggleCategoriaTarefas = function(idLista, cabecalhoEl) {
     window.somPop();
     const lista = document.getElementById(idLista);
@@ -1005,7 +995,6 @@ window.inspecionarColaborador = async function(colabId) {
     card?.classList.add('oculto');
     if (!colabId) return;
     window.suiriConfiguracoes?.atualizarPontoRelatorio(colabId);
-    document.getElementById('suiri-atalho-editar-colab')?.classList.toggle('oculto', !window.suiriConfiguracoes?.podeEditarEquipe());
 
     const { data: valesPendentes } = await cliente.from('vales')
         .select('*')
@@ -1668,138 +1657,70 @@ window.aplicarDadosEmpresaNaTela = function() {
 };
 
 // =========================================================================
-// DOSSIÊ DO COLABORADOR
+// EXTRATO DO PERFIL
 // =========================================================================
+let consultaFinanceiroPerfil = 0;
+let sessaoFinanceiroPerfil;
 window.renderizarPainelPerfilCompleto = async function() {
-    const contAbertas = document.getElementById('lista-perfil-tarefas-abertas');
-    const contConcluidas = document.getElementById('lista-perfil-tarefas-concluidas');
-    if (!contAbertas || !contConcluidas || !usuarioAtual) return;
+    const tela = document.getElementById('conteudo-perfil');
+    const usuario = usuarioAtual?.id;
+    const empresa = empresaAtualId;
+    if (tela?.classList.contains('oculto') || !usuario || !empresa || !perfilAtual) return;
 
-    contAbertas.innerHTML = '';
-    contConcluidas.innerHTML = '';
-    let numAbertas = 0, numConcluidas = 0;
-
-    cacheTarefas.forEach(t => {
-        const souDono = t.assumido_por === usuarioAtual.id;
-        const souAjudante = Array.isArray(t.ajudantes) && t.ajudantes.includes(usuarioAtual.id);
-        const atribuidaAMim = t.destinado_a === usuarioAtual.id || (!t.destinado_a && (!t.setor_destinado || t.setor_destinado === perfilAtual?.setor));
-
-        if (t.status === 'concluida' && (souDono || souAjudante)) {
-            numConcluidas++;
-            const item = document.createElement('div');
-            item.style.cssText = "background:var(--vidro-bg); padding:8px; border-radius:6px; font-size:12px; margin-bottom:4px; border:var(--vidro-borda);";
-            item.innerHTML = `<strong>${esc(t.titulo)}</strong> - <span style="color:var(--cor-sucesso); font-weight:700;">Concluída</span>`;
-            contConcluidas.appendChild(item);
-        } else if ((t.status === 'pendente' || t.status === 'em_andamento') && (souDono || souAjudante || atribuidaAMim)) {
-            numAbertas++;
-            const item = document.createElement('div');
-            item.style.cssText = "background:var(--vidro-bg); padding:8px; border-radius:6px; font-size:12px; margin-bottom:4px; border:var(--vidro-borda);";
-            item.innerHTML = `<strong>${esc(t.titulo)}</strong> - <span style="color:var(--cor-alerta); font-weight:700;">Em Andamento/Pendente</span>`;
-            contAbertas.appendChild(item);
-        }
-    });
-
-    const totalTarefas = numAbertas + numConcluidas;
-    const porcentagem = totalTarefas > 0 ? Math.round((numConcluidas / totalTarefas) * 100) : 0;
-
-    const elPct = document.getElementById('perfil-texto-porcentagem');
-    const elQtd = document.getElementById('perfil-qtd-tarefas');
-    const elBarra = document.getElementById('perfil-barra-progresso');
-    const elStatusMeta = document.getElementById('perfil-status-meta');
-
-    if (elPct) elPct.textContent = `${porcentagem}%`;
-    if (elQtd) elQtd.textContent = `${numConcluidas}/${totalTarefas}`;
-    if (elBarra) {
-        elBarra.style.width = `${porcentagem}%`;
-        elBarra.style.background = porcentagem >= 60 ? 'var(--cor-sucesso)' : 'var(--cor-alerta)';
+    const el = id => document.getElementById(id);
+    const consulta = ++consultaFinanceiroPerfil;
+    const proprio = (tabela, campos) => cliente.from(tabela).select(campos).eq('perfil_id', usuario);
+    const freelance = perfilAtual.tipo_contrato === 'freelance';
+    const status = el('perfil-financeiro-status');
+    const valores = ['vales', 'compras', 'descontos', 'remuneracao', 'liquido'];
+    const moeda = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'});
+    const sessao = usuario + ':' + empresa;
+    if (sessao !== sessaoFinanceiroPerfil) {
+        sessaoFinanceiroPerfil = sessao;
+        valores.forEach(chave => { el('perfil-resumo-' + chave).textContent = '—'; });
+        el('perfil-tag-contrato').textContent = '';
+        el('lista-perfil-financeiro').replaceChildren();
+        status.textContent = 'Carregando seus dados financeiros…';
     }
-    if (elStatusMeta) {
-        if (porcentagem >= 60) {
-            elStatusMeta.innerHTML = `<strong style="color:var(--cor-sucesso);">🎉 Meta de 60% atingida com sucesso!</strong>`;
-        } else {
-            elStatusMeta.textContent = `Faltam ${Math.max(0, Math.ceil(totalTarefas * 0.6) - numConcluidas)} tarefa(s) para atingir a meta mínima.`;
-        }
+    const aindaAtual = () => consulta === consultaFinanceiroPerfil
+        && usuario === usuarioAtual?.id && empresa === empresaAtualId && !tela.classList.contains('oculto');
+
+    try {
+        const [vales, compras, pontos] = await Promise.all([
+            window.todosRegistrosSuiri(proprio('vales', '*')
+                .order('data_vale', {ascending:false}).order('id')),
+            window.todosRegistrosSuiri(proprio('itens_comprados', 'id,descricao_item,valor_final,data_compra')
+                .order('data_compra', {ascending:false}).order('id')),
+            freelance ? window.todosRegistrosSuiri(proprio('livro_ponto', 'id,horario_saida,status_turno')
+                .gte('data_registro', window.dataLocal().slice(0, 7) + '-01')
+                .or('status_turno.eq.presente,status_turno.eq.diaria_aprovada').order('id')) : {data:[]}
+        ]);
+        if (!aindaAtual()) return;
+        if (vales.error || compras.error || pontos.error) throw vales.error || compras.error || pontos.error;
+        const totalVales = vales.data.filter(v => !v.pago).reduce((acc,v) => acc + (Number(v.valor) || 0), 0);
+        const totalCompras = compras.data.reduce((acc,c) => acc + (Number(c.valor_final) || 0), 0);
+        const descontos = totalVales + totalCompras;
+        const dias = pontos.data.filter(p => p.horario_saida || p.status_turno === 'diaria_aprovada').length;
+        const ganhos = freelance ? dias * (Number(perfilAtual.valor_diaria) || 0) : Number(perfilAtual.salario_base) || 0;
+        el('perfil-tag-contrato').textContent = freelance ? 'Freelancer' : 'Fixo';
+        el('perfil-label-remuneracao').textContent = freelance ? 'Diárias acumuladas no mês' : 'Salário base';
+        const resumo = [totalVales, totalCompras, descontos, ganhos, Math.max(0, ganhos - descontos)];
+        valores.forEach((chave, i) => {
+            el('perfil-resumo-' + chave).textContent = moeda.format(resumo[i])
+                + (chave === 'remuneracao' && freelance ? ` (${dias} d)` : '');
+        });
+        status.textContent = '';
+        renderizarExtratoPerfil(el('lista-perfil-financeiro'), vales.data, compras.data);
+    } catch {
+        if (!aindaAtual()) return;
+        valores.forEach(chave => { el('perfil-resumo-' + chave).textContent = '—'; });
+        status.textContent = 'Não foi possível carregar os dados financeiros. Confira a conexão e atualize o app.';
+        el('lista-perfil-financeiro').replaceChildren();
     }
-
-    const cAbertaPerfil = document.getElementById('contador-abertas-perfil');
-    const cConclPerfil = document.getElementById('contador-concluidas-perfil');
-    if (cAbertaPerfil) cAbertaPerfil.textContent = numAbertas;
-    if (cConclPerfil) cConclPerfil.textContent = numConcluidas;
-
-    const { data: vales } = await cliente.from('vales').select('valor').eq('perfil_id', usuarioAtual.id).or('pago.is.null,pago.eq.false');
-    const totalVales = vales?.reduce((acc, v) => acc + Number(v.valor), 0) || 0;
-    const elResumoVales = document.getElementById('perfil-resumo-vales');
-    if (elResumoVales) elResumoVales.textContent = totalVales.toLocaleString('pt-BR', {style:'currency',currency:'BRL'});
-
-    const { data: compras } = await cliente.from('itens_comprados').select('valor_final').eq('perfil_id', usuarioAtual.id);
-    const totalCompras = compras?.reduce((acc, c) => acc + Number(c.valor_final), 0) || 0;
-    const elResumoCompras = document.getElementById('perfil-resumo-compras');
-    if (elResumoCompras) elResumoCompras.textContent = totalCompras.toLocaleString('pt-BR', {style:'currency',currency:'BRL'});
-
-    const totalDescontos = totalVales + totalCompras;
-    const elResumoDescontos = document.getElementById('perfil-resumo-descontos');
-    if (elResumoDescontos) elResumoDescontos.textContent = `R$ ${totalDescontos.toFixed(2)}`;
-
-    const tipoContrato = perfilAtual?.tipo_contrato || 'fixo';
-    const elTagContrato = document.getElementById('perfil-tag-contrato');
-    const elLabelRemuneracao = document.getElementById('perfil-label-remuneracao');
-    const elResumoRemuneracao = document.getElementById('perfil-resumo-remuneracao');
-    const elResumoLiquido = document.getElementById('perfil-resumo-liquido');
-
-    let totalGanhos = 0;
-
-    if (tipoContrato === 'freelance') {
-        if (elTagContrato) elTagContrato.textContent = 'Freelancer';
-        if (elLabelRemuneracao) elLabelRemuneracao.textContent = 'Diárias Acumuladas (Mês)';
-
-        const inicioMesStr = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0];
-        
-        const { data: pontosMes } = await cliente.from('livro_ponto')
-            .select('*')
-            .eq('perfil_id', usuarioAtual.id)
-            .gte('data_registro', inicioMesStr)
-            .or('status_turno.eq.presente,status_turno.eq.diaria_aprovada');
-
-        const diasValidados = pontosMes?.filter(p => p.horario_saida || p.status_turno === 'diaria_aprovada')?.length || 0;
-        const valorDiaria = Number(perfilAtual?.valor_diaria) || 0;
-        totalGanhos = diasValidados * valorDiaria;
-
-        if (elResumoRemuneracao) elResumoRemuneracao.textContent = `R$ ${totalGanhos.toFixed(2)} (${diasValidados} d)`;
-    } else {
-        if (elTagContrato) elTagContrato.textContent = 'Fixo';
-        if (elLabelRemuneracao) elLabelRemuneracao.textContent = 'Salário Base';
-        totalGanhos = Number(perfilAtual?.salario_base) || 0;
-        if (elResumoRemuneracao) elResumoRemuneracao.textContent = `R$ ${totalGanhos.toFixed(2)}`;
-    }
-
-    const liquidoReceber = Math.max(0, totalGanhos - totalDescontos);
-    if (elResumoLiquido) elResumoLiquido.textContent = `R$ ${liquidoReceber.toFixed(2)}`;
-
-    const boxEnvioFoto = document.getElementById('box-envio-foto-perfil');
-    if (boxEnvioFoto) {
-        boxEnvioFoto.classList.toggle('oculto', !!perfilAtual?.avatar_url);
-    }
-
-    window.carregarFinanceiroSeparado();
 };
 
-window.carregarFinanceiroSeparado = async function() {
-    const contFin = document.getElementById('lista-perfil-financeiro');
-    if (!contFin || !usuarioAtual || !empresaAtualId) return;
-
-    const usuario = usuarioAtual.id;
-    const empresa = empresaAtualId;
-    const [{ data: vales, error: erroVales }, { data: compras, error: erroCompras }] = await Promise.all([
-        cliente.from('vales').select('*').eq('perfil_id', usuario).order('data_vale', { ascending: false }),
-        cliente.from('itens_comprados').select('*').eq('perfil_id', usuario).order('data_compra', { ascending: false })
-    ]);
-    if (usuarioAtual?.id !== usuario || empresaAtualId !== empresa) return;
-    if (erroVales || erroCompras) {
-        contFin.textContent = 'Não foi possível carregar o extrato. Atualize a página e tente novamente.';
-        return;
-    }
-
-    let listaUnificada = [];
+function renderizarExtratoPerfil(contFin, vales, compras) {
+    const listaUnificada = [];
 
     (vales || []).forEach(v => {
         listaUnificada.push({
@@ -1848,14 +1769,13 @@ window.carregarFinanceiroSeparado = async function() {
                 </div>
                 <div style="text-align:right;">
                     <strong style="color:${corValor}; font-size:12px; display:block; margin-bottom:2px;">R$ ${item.valor.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2})}</strong>
-                    ${window.podeSuiri?.('financeiro') ? `<button class="btn-editar-consumo" onclick="window.abrirModalEditarItem('${item.id}', ${window.atributoJS(item.descricao)}, ${item.valor}, 0, '${item.tipo}', '${item.data}')">Editar</button>` : ''}
                 </div>
             </div>
         `;
     });
 
     contFin.innerHTML = html;
-};
+}
 
 window.abrirModalEditarItem = function(id, desc, valor, pct_desc, tipo = 'compra', dataReg = '') {
     window.somPop();

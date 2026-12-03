@@ -281,7 +281,6 @@ html[data-tema="escuro"] .dropdown-item:hover {background:var(--accent-soft)!imp
 html[data-tema="escuro"] .autocomplete-dropdown,html[data-tema="escuro"] .consumo-item-linha,
 html[data-tema="escuro"] .cartao-conta-item,html[data-tema="escuro"] .perfil-item-financeiro-linha,
 html[data-tema="escuro"] .linha-tempo-item {background:var(--surface-subtle)!important;border-color:var(--line)!important;color:var(--cor-texto)!important;}
-html[data-tema="escuro"] .btn-acordeao-perfil {background:var(--vidro-bg)!important;color:var(--cor-texto)!important;border-color:var(--line)!important;}
 html[data-tema="escuro"] .situacao-atrasada {background:#4c3022;color:#ffd0a9;}
 html[data-tema="escuro"] .situacao-paga {background:#1d3f37;color:#98dec2;}
 html[data-tema="escuro"] .situacao-cancelada {background:#482738;color:#f0adc4;}
@@ -552,7 +551,13 @@ html[data-tema="escuro"] .tag-setor {background:var(--accent-soft)!important;col
 .linha-tempo-tarefa-corpo span:empty { display: none; }
 .linha-tempo-tarefa-status { color: var(--texto-suave); font-size: .8125rem; }
 
-.perfil-abrir-configuracoes { min-height: 44px; margin-bottom: 14px; }
+.suiri-editar-perfil { margin-bottom: 14px; }
+.suiri-campos-perfil, .suiri-campos-perfil .suiri-form { display: grid; gap: 10px; }
+.suiri-campos-perfil { padding-block: 8px 14px; }
+.suiri-campos-perfil label { min-width: 0; font-weight: 600; }
+.suiri-campos-perfil input { max-width: 100%; }
+.suiri-campos-perfil button { justify-self: start; margin: 0; min-height: 44px; }
+#perfil-financeiro-status:empty { display: none; }
 .tarefa-tempo-medio { line-height: 1.45; }
 
 
@@ -933,7 +938,7 @@ html[data-visual="leve"] :is(.cartao-geral, .cartao-lista, .feed-item, .bloco-ca
     animation: none;
 }
 html[data-visual="leve"] .bloco-categoria-tarefas { background: var(--surface-subtle); }
-html[data-visual="leve"] :is(.progresso-nivel-categoria, .progresso-barra) { transition: none; }
+html[data-visual="leve"] .progresso-nivel-categoria { transition: none; }
 html[data-visual="leve"] :is(.btn-principal, .btn-admin-roxo, .btn-socio-verde):hover {
     filter: none;
     box-shadow: none;
@@ -955,7 +960,7 @@ html[data-visual="leve"] :is(.btn-principal, .btn-admin-roxo, .btn-socio-verde):
         transform: scale(var(--escala-toque));
     }
     html:is([data-visual="elegante-1"], [data-visual="elegante-2"])
-        :is(.progresso-nivel-categoria, .progresso-barra)::after {
+        .progresso-nivel-categoria::after {
         content: '';
         position: absolute;
         inset: 0 auto 0 0;
@@ -998,8 +1003,14 @@ html:has(#suiri-missao-rapida:not([hidden])) { scroll-padding-top: 182px; }
     border-radius: 12px;
     background: var(--vidro-bg);
 }
+#suiri-atualizar-dados {
+    margin-inline-start: auto;
+    min-width: 44px;
+    min-height: 44px;
+    color: var(--accent-text);
+}
 .suiri-acoes-topo .suiri-alertas-sino {
-    margin-inline: auto 0;
+    margin-inline: 0;
     color: var(--accent-text);
 }
 #suiri-menu-fixo .suiri-marca-app {
@@ -1417,7 +1428,11 @@ html[data-suiri-deslize]::view-transition-new(root) { animation: suiri-tela-entr
 .suiri-desempenho-totais > div { padding: 10px 0; border-block-end: 1px solid var(--line); }
 .suiri-desempenho-totais dt { color: var(--texto-suave); font-size: .85rem; }
 .suiri-desempenho-totais dd { margin: 2px 0 0; color: var(--accent-text); font-weight: 750; font-size: 1.1rem; }
-#suiri-desempenho-nota, #suiri-desempenho-participacao { color: var(--texto-suave); font-size: .83rem; }
+#suiri-desempenho-periodo, #suiri-desempenho-nota, #suiri-desempenho-participacao { color: var(--texto-suave); font-size: .83rem; }
+#suiri-desempenho-participacao:empty { display: none; }
+#suiri-desempenho-filtro:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 0 6px; }
+#suiri-desempenho-filtro button { min-height: 44px; width: auto; margin: 0; }
+#suiri-desempenho-filtro button[aria-pressed="true"] { border-color: var(--accent-text); background: var(--accent-soft); color: var(--accent-text); }
 .suiri-desempenho-detalhes { border-block-end: 1px solid var(--line); }
 .suiri-desempenho-detalhes summary { min-height: 44px; padding: 10px 0; font-weight: 650; cursor: pointer; }
 .suiri-desempenho-detalhes ul { margin: 0 0 10px; padding: 0; list-style: none; }
