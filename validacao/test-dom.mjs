@@ -737,7 +737,7 @@ win.open = (url, alvo) => {
     linkWhatsapp = new URL(url);
 };
 click('#relatorios-whatsapp');
-assert.equal(linkWhatsapp.origin + linkWhatsapp.pathname, 'https://api.whatsapp.com/send');
+assert.equal(linkWhatsapp.origin + linkWhatsapp.pathname, 'https://wa.me/');
 assert.deepEqual([...linkWhatsapp.searchParams.keys()], ['text']);
 const mensagemConsumo = linkWhatsapp.searchParams.get('text');
 assert.match(mensagemConsumo,/Relatório de consumo/);

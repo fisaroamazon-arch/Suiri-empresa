@@ -245,7 +245,7 @@
             const abriu = await window.suiriAndroid.compartilharWhatsApp(text);
             if (abriu || atual() !== res) return;
         }
-        const url = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(text);
+        const url = 'https://wa.me/?text=' + encodeURIComponent(text);
         if (url.length <= 8000) {
             window.open(url,'_blank','noopener,noreferrer');
             return;
