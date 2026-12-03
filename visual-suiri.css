@@ -40,15 +40,23 @@ html[data-visual="leve"] {
 }
 html[data-visual="elegante-1"] {
     --desfoque-interface:blur(3px);
-    --desfoque-janela:blur(4px);
+    --desfoque-janela:blur(6px);
     --deslize-tela:20px;
-    --duracao-tela:190ms;
+    --duracao-tela:220ms;
+    --suiri-recolher:220ms;
+    --suiri-janela-y:10px;
+    --suiri-janela-escala:.985;
+    --suiri-ease:cubic-bezier(.22,.72,.24,1);
 }
 html[data-visual="elegante-2"] {
     --desfoque-interface:blur(5px);
-    --desfoque-janela:blur(10px) saturate(1.12);
+    --desfoque-janela:blur(12px) saturate(1.18);
     --deslize-tela:36px;
-    --duracao-tela:260ms;
+    --duracao-tela:320ms;
+    --suiri-recolher:320ms;
+    --suiri-janela-y:20px;
+    --suiri-janela-escala:.96;
+    --suiri-ease:cubic-bezier(.18,.78,.2,1);
     --janela-sombra:0 28px 78px #070d1bb0, 0 0 26px #6a75b52e;
 }
 html[data-visual="elegante-1"] {
@@ -57,7 +65,12 @@ html[data-visual="elegante-1"] {
     --cor-primaria:#17616a;--cor-botao:#17616a;--cor-admin:#17616a;
     --accent-text:#15525a;--accent-soft:#d6eded;
     --nevoa:#d9eef2;--lilas:#e4eef8;--vinheta:#15525a;
-    --fundo-visual:linear-gradient(150deg,#edf7f7,#e3f2f5);
+    --fundo-visual:radial-gradient(ellipse at 12% 0,#caeaf2,transparent 64%),
+        linear-gradient(180deg,#f3fdff,transparent);
+    --suiri-cartao-ponto:linear-gradient(130deg,#123b51,#155d69);
+    --suiri-sombra-cartao:0 10px 26px #18515a17;
+    --suiri-grafico-0:linear-gradient(90deg,#16636a,#188379);
+    --suiri-grafico-1:linear-gradient(90deg,#315b9b,#506fbb);
     --painel-degrade:linear-gradient(140deg,#fcfefe,#ecf5f8);
     --nav-selecao:linear-gradient(115deg,#d6eded,#e4eef8);
     --suiri-topo-degrade:linear-gradient(125deg,#104e5b,#206970);
@@ -69,7 +82,12 @@ html[data-visual="elegante-1"][data-tema="escuro"] {
     --cor-primaria:#7bdaca;--cor-botao:#17616a;--cor-admin:#7bdaca;
     --accent-text:#c0f6ed;--accent-soft:#244c56;
     --nevoa:#244c56;--lilas:#263f5a;--vinheta:#a1d6f5;
-    --fundo-visual:linear-gradient(150deg,#101f2b,#183238);
+    --fundo-visual:radial-gradient(ellipse at 12% 0,#214955,transparent 64%),
+        linear-gradient(180deg,#152940,transparent);
+    --suiri-cartao-ponto:linear-gradient(130deg,#17334c,#174d59);
+    --suiri-sombra-cartao:0 12px 32px #080f1c70;
+    --suiri-grafico-0:linear-gradient(90deg,#59c4b0,#83e0d2);
+    --suiri-grafico-1:linear-gradient(90deg,#7eaae8,#b5d4ff);
     --painel-degrade:linear-gradient(140deg,#192d39,#1c3945);
     --nav-selecao:linear-gradient(115deg,#244c56,#263f5a);
     --suiri-topo-degrade:linear-gradient(125deg,#162c40,#1f5961);
@@ -81,7 +99,12 @@ html[data-visual="elegante-2"] {
     --cor-primaria:#8d382c;--cor-botao:#8d382c;--cor-admin:#772a46;
     --accent-text:#742d24;--accent-soft:#f9e0c5;
     --nevoa:#f9e0c5;--lilas:#f9d8cf;--vinheta:#772a46;
-    --fundo-visual:radial-gradient(ellipse at 92% 10%,#f5d5c8,transparent 55%),linear-gradient(150deg,#fff3e4,#f8e5d9);
+    --fundo-visual:radial-gradient(ellipse at 95% 0,#f2c3c5,transparent 60%),
+        radial-gradient(ellipse at 4% 0,#ffd7aa,transparent 60%),linear-gradient(180deg,#fff7ee,transparent);
+    --suiri-cartao-ponto:linear-gradient(130deg,#623043,#8f452c);
+    --suiri-sombra-cartao:0 16px 38px #9d534029, 0 2px 8px #a05b3614;
+    --suiri-grafico-0:linear-gradient(90deg,#963d2b,#b64b25);
+    --suiri-grafico-1:linear-gradient(90deg,#813570,#a34b83);
     --painel-degrade:linear-gradient(140deg,#fff9f0,#f9e9dd);
     --nav-selecao:linear-gradient(115deg,#f9e0c5,#f9d8cf);
     --suiri-topo-degrade:linear-gradient(125deg,#682634,#9a462b);
@@ -93,7 +116,12 @@ html[data-visual="elegante-2"][data-tema="escuro"] {
     --cor-primaria:#ffb876;--cor-botao:#8d382c;--cor-admin:#ffb876;
     --accent-text:#ffe0b4;--accent-soft:#5c3039;
     --nevoa:#5c3039;--lilas:#543542;--vinheta:#f6a894;
-    --fundo-visual:radial-gradient(ellipse at 96% 12%,#4e2938,transparent 56%),linear-gradient(150deg,#26171d,#392125);
+    --fundo-visual:radial-gradient(ellipse at 96% 0,#563246,transparent 60%),
+        radial-gradient(ellipse at 4% 0,#492c25,transparent 60%),linear-gradient(180deg,#321d27,transparent);
+    --suiri-cartao-ponto:linear-gradient(130deg,#43263b,#73382c);
+    --suiri-sombra-cartao:0 18px 44px #150910a0, 0 0 20px #c4696010;
+    --suiri-grafico-0:linear-gradient(90deg,#e88354,#ffbb7c);
+    --suiri-grafico-1:linear-gradient(90deg,#bb82c7,#e5a8ca);
     --painel-degrade:linear-gradient(140deg,#372329,#442a32);
     --nav-selecao:linear-gradient(115deg,#5c3039,#543542);
     --suiri-topo-degrade:linear-gradient(125deg,#3d2032,#74352c);
@@ -168,11 +196,20 @@ html:is([data-visual="elegante-1"],[data-visual="elegante-2"]) :is(.btn-principa
 .pictograma svg {width:19px;height:19px;display:block;}
 .cartao-geral.cartao-ponto {
     isolation:isolate;overflow:hidden;position:relative;border:0;
-    background:radial-gradient(ellipse at 0 110%,#126775,transparent 65%),linear-gradient(118deg,#143351 5%,#2b3568 68%,#553e86);
+    background:var(--suiri-cartao-ponto,
+        radial-gradient(ellipse at 0 110%,#126775,transparent 65%),linear-gradient(118deg,#143351 5%,#2b3568 68%,#553e86));
     color:#fff;border-radius:24px;padding:20px;
 }
 .cartao-ponto h3,.cartao-ponto #status-ponto,.cartao-ponto #status-ponto * {color:#fff!important;}
 .cartao-ponto h3 {font-size:16px;margin-bottom:12px;}
+.cartao-ponto #ponto-localizacao-indicacao {color:#fff;}
+.cartao-ponto #btn-ponto-descanso {
+    min-height:44px;
+    margin-block:4px 8px;
+    color:#fff;
+    border:1px solid #ffffff6b;
+    background:#00000036;
+}
 .cartao-ponto .pictograma {background:#ffffff17;color:#dbf9ff;}
 .cartao-ponto #status-ponto {font-size:13px;margin-bottom:16px;}
 .cartao-ponto #btn-ponto-entrada {background:linear-gradient(105deg,#9af4e4,#b5ddff);color:#103540;border:0;border-radius:14px;font-size:13px;min-height:43px;}
@@ -234,7 +271,7 @@ html:is([data-visual="elegante-1"],[data-visual="elegante-2"]) :is(.btn-principa
 .contato-acoes button {border-radius:9px;font-size:11px;}
 .modal-overlay { background: var(--janela-fundo); }
 .modal-overlay .modal-conteudo {max-height:calc(100dvh - 32px);box-shadow:var(--janela-sombra);padding:20px;}
-dialog[open] {
+dialog {
     position: fixed;
     inset: 0;
     margin: auto;
@@ -1087,7 +1124,7 @@ html:has(#tela-app:not(.oculto)) { scroll-padding-block: 12px 24px; }
     #suiri-config-aparencia .suiri-visual-ajustes .suiri-ajuste { flex-wrap: wrap; gap: 8px; }
     #suiri-config-aparencia #suiri-visual { width: 100%; max-width: none; }
 }
-#suiri-menu-lateral[open] {
+#suiri-menu-lateral {
     inset: 0 auto 0 0; width: min(86vw, 310px); height: 100%; max-width: none; max-height: none; margin: 0;
     padding: 0; border: 0; background: var(--vidro-bg); color: var(--cor-texto); overflow-y: auto; overscroll-behavior: contain;
 }
@@ -1455,3 +1492,94 @@ html[data-suiri-deslize]::view-transition-new(root) { animation: suiri-tela-entr
 .suiri-desempenho-detalhes li + li { border-block-start: 1px solid var(--line); }
 .suiri-desempenho-detalhes li span { color: var(--texto-suave); font-size: .82rem; }
 #suiri-desempenho .suiri-ranking { padding-top: 12px; }
+
+/* Superfícies e interação dos estilos elegantes. */
+html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) #tela-app :is(.cartao-geral,.painel-unificado-bloco):not(.cartao-ponto) {
+    background:var(--painel-degrade);
+    border-color:var(--line);
+    box-shadow:var(--suiri-sombra-cartao), inset 0 1px color-mix(in srgb,var(--cor-texto) 7%,transparent);
+}
+html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) #tela-app :is(.cartao-ponto,.faixa-marca) {
+    box-shadow:var(--suiri-sombra-cartao);
+}
+html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) #tela-app .suiri-detalhes summary:focus-visible {
+    outline:2px solid var(--accent-text);
+    outline-offset:3px;
+}
+
+@supports (backdrop-filter: blur(1px)) {
+    html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) #suiri-menu-lateral {
+        background:color-mix(in srgb,var(--vidro-bg) 94%,transparent);
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) :is(#tela-app,dialog,.modal-overlay) button:not(:disabled,[aria-disabled="true"]) {
+        transition:filter 140ms ease, scale 140ms var(--suiri-ease), box-shadow 180ms ease;
+    }
+    html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) :is(#tela-app,dialog,.modal-overlay) button:not(:disabled,[aria-disabled="true"]):active {
+        scale:.97;
+        filter:brightness(.92);
+    }
+    html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) :is(.relatorios-trilho > span,.suiri-missao-faixa > span,#suiri-barra-xp) {
+        transform-origin:left;
+        animation:suiri-preencher-barra var(--suiri-recolher) var(--suiri-ease) backwards;
+    }
+    @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+        html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) :is(#tela-app,dialog) details:not([hidden])::details-content {
+            interpolate-size:allow-keywords;
+            block-size:0;
+            overflow:clip;
+            opacity:0;
+            transition:block-size var(--suiri-recolher) var(--suiri-ease),opacity var(--suiri-recolher) ease,
+                content-visibility var(--suiri-recolher) allow-discrete;
+        }
+        html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) :is(#tela-app,dialog) details[open]:not([hidden])::details-content {
+            block-size:auto;
+            opacity:1;
+        }
+    }
+    @supports not ((interpolate-size: allow-keywords) and selector(details::details-content)) {
+        html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) :is(#tela-app,dialog) details[open] > :not(summary) {
+            animation:suiri-checklist-entra var(--suiri-recolher) var(--suiri-ease) backwards;
+        }
+    }
+    @supports (overlay: auto) and (transition-behavior: allow-discrete) {
+        html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) dialog:not(.suiri-dialog-fallback) {
+            opacity:0;
+            translate:var(--suiri-janela-x,0) var(--suiri-janela-y);
+            scale:var(--suiri-janela-escala);
+            transition:opacity var(--duracao-tela) ease,translate var(--duracao-tela) var(--suiri-ease),
+                scale var(--duracao-tela) var(--suiri-ease),overlay var(--duracao-tela) allow-discrete,
+                display var(--duracao-tela) allow-discrete;
+        }
+        html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) dialog[open]:not(.suiri-dialog-fallback) {
+            opacity:1;
+            translate:0 0;
+            scale:1;
+            animation:none;
+        }
+        html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) .modal-overlay {
+            opacity:1;
+            transition:opacity var(--duracao-tela) ease,display var(--duracao-tela) allow-discrete;
+        }
+        html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) .modal-overlay.oculto {
+            opacity:0;
+            pointer-events:none;
+        }
+        html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) #suiri-menu-lateral {
+            --suiri-janela-x:-100%;
+            --suiri-janela-y:0;
+            --suiri-janela-escala:1;
+        }
+        @starting-style {
+            html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) .modal-overlay:not(.oculto) { opacity:0; }
+            html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) dialog[open]:not(.suiri-dialog-fallback) {
+                opacity:0;
+                translate:var(--suiri-janela-x,0) var(--suiri-janela-y);
+                scale:var(--suiri-janela-escala);
+            }
+        }
+    }
+}
+
+@keyframes suiri-preencher-barra { from { transform:scaleX(0); } }

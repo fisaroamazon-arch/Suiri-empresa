@@ -490,7 +490,7 @@
                     </div>
                 </div>
 
-                <details class="suiri-detalhes suiri-editar-perfil" open>
+                <details class="suiri-detalhes suiri-editar-perfil">
                     <summary>Editar perfil</summary>
                     <div class="suiri-campos-perfil">
                         <div class="suiri-form">
@@ -508,43 +508,20 @@
                     </div>
                 </details>
 
-                <p id="perfil-financeiro-status" role="status"></p>
-                <!-- BALANÇO FINANCEIRO DO COLABORADOR -->
-                <div style="background: var(--input-bg); padding: 12px; border-radius: 10px; border: var(--vidro-borda); margin-bottom: 14px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                        <span style="font-size: 12px; font-weight: 700; color: var(--cor-texto);">💵 Resumo financeiro</span>
-                        <span id="perfil-tag-contrato" class="tag-setor" style="font-size: 10px;">Fixo</span>
+                <section class="suiri-financas-perfil" aria-labelledby="perfil-financeiro-titulo">
+                    <div class="suiri-financas-cabecalho">
+                        <h4 id="perfil-financeiro-titulo">Vales, consumo e acerto</h4>
+                        <label for="perfil-financeiro-mes">Mês do relatório</label>
+                        <input type="month" id="perfil-financeiro-mes" required>
                     </div>
-                    
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
-                        <div style="background: var(--vidro-bg); padding: 8px; border-radius: 8px; text-align: center; border: var(--vidro-borda);">
-                            <span id="perfil-label-remuneracao" style="font-size: 10px; color: var(--texto-suave); display: block;">Salário Base</span>
-                            <strong id="perfil-resumo-remuneracao" style="font-size: 13px; color: var(--cor-texto);">R$ 0,00</strong>
-                        </div>
-                        <div style="background: var(--vidro-bg); padding: 8px; border-radius: 8px; text-align: center; border: var(--vidro-borda);">
-                            <span style="font-size: 10px; color: var(--texto-suave); display: block;">Total Descontos</span>
-                            <strong id="perfil-resumo-descontos" style="font-size: 13px; color: var(--cor-erro);">R$ 0,00</strong>
-                        </div>
-                    </div>
-
-                    <div style="background: rgba(15, 76, 92, 0.08); padding: 10px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--cor-primaria);">
-                        <div>
-                            <span style="font-size: 11px; font-weight: 700; color: var(--cor-primaria); display: block;">Líquido a Receber</span>
-                            <span style="font-size: 10px; color: var(--texto-suave);">(Salário/Diárias − Descontos)</span>
-                        </div>
-                        <strong id="perfil-resumo-liquido" style="font-size: 16px; color: var(--cor-sucesso);">R$ 0,00</strong>
-                    </div>
-
-                    <div class="flex-linha-mobile" style="margin-top: 8px; font-size: 10px; color: var(--texto-suave); justify-content: space-between;">
-                        <span>Vales: <strong id="perfil-resumo-vales" style="color:var(--cor-erro);">R$ 0,00</strong></span>
-                        <span>Consumo (-30%): <strong id="perfil-resumo-compras" style="color:var(--cor-primaria);">R$ 0,00</strong></span>
-                    </div>
-                </div>
-
-                <details class="suiri-detalhes" id="corpo-sanfona-financeiro">
-                    <summary id="titulo-sanfona-financeiro">Vales e consumos</summary>
-                    <div id="lista-perfil-financeiro" role="region" aria-label="Extrato de vales e consumos"></div>
-                </details>
+                    <p id="perfil-financeiro-status" role="status"></p>
+                    <p id="perfil-financeiro-periodo" class="relatorios-nota" hidden></p>
+                    <div id="perfil-financeiro-resultado" hidden></div>
+                    <details class="suiri-detalhes" id="corpo-sanfona-financeiro" hidden>
+                        <summary id="titulo-sanfona-financeiro">Extrato do período</summary>
+                        <div id="lista-perfil-financeiro" role="region" aria-label="Extrato de vales e consumos"></div>
+                    </details>
+                </section>
             </section>
         </main>
 
