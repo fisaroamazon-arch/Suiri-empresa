@@ -115,6 +115,22 @@
 .relatorios-exportar { display: grid; gap: 10px; }
 .relatorios-acoes { display: flex; flex-wrap: wrap; gap: 6px; }
 .relatorios-acoes button { flex: 1 1 auto; }
+#relatorios-whatsapp { background: #146449; color: #fff; border-color: #146449; }
+#relatorios-whatsapp:disabled { opacity: .6; }
+
+#relatorios-resumo-whatsapp {
+    box-sizing: border-box;
+    width: min(480px, calc(100% - 28px));
+    max-height: calc(100dvh - 28px);
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--vidro-bg);
+    color: var(--cor-texto);
+}
+#relatorios-resumo-whatsapp::backdrop { background: #10172699; }
+#relatorios-resumo-whatsapp textarea { resize: vertical; }
+#relatorios-resumo-status:empty { display: none; }
 
 .relatorios-indicadores { margin: 12px 0; }
 .relatorios-indicadores > div {

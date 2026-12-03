@@ -188,7 +188,17 @@ function suiriTelasPermitidas() {
 const suiriAbrirPerfilAntigo = window.abrirPainelPerfil;
 const suiriAbrirEquipeAntigo = window.abrirPainelAoVivo;
 const suiriAlternarAntigo = window.alternarTelas;
+let suiriTransicaoTela;
+
+function suiriCancelarTransicaoTela() {
+    const estado = suiriTransicaoTela;
+    suiriTransicaoTela = undefined;
+    delete document.documentElement.dataset.suiriDeslize;
+    estado?.transicao?.skipTransition();
+}
+
 window.alternarTelas = function(tela, secaoGestao) {
+    if (!suiriTransicaoTela?.atualizando) suiriCancelarTransicaoTela();
     if (!suiriTelasPermitidas().some(t => t[0] === tela)) { window.mostrarToast('Seu acesso não permite abrir esta tela.', 'erro'); return; }
     suiriTelas.forEach(([,id]) => suiriEl(id)?.classList.add('oculto'));
     if (tela === 'perfil') suiriAbrirPerfilAntigo();
@@ -213,6 +223,59 @@ window.alternarTelas = function(tela, secaoGestao) {
     if (tela === 'perfil' || tela === 'configuracoes') window.suiriAtualizarRanking?.();
     window.scrollTo({top:0,behavior:'instant'});
 };
+
+function suiriNavegarComMovimento(tela) {
+    const atualmente = suiriTelaAtual;
+    const raiz = document.documentElement;
+    const modo = raiz.dataset.visual;
+    const menu = suiriTelasNoMenu();
+    const origem = menu.findIndex(([id]) => id === atualmente);
+    const destino = menu.findIndex(([id]) => id === tela);
+    if (origem < 0 || destino < 0 || origem === destino || matchMedia('(prefers-reduced-motion: reduce)').matches
+        || document.visibilityState === 'hidden' || document.querySelector('dialog[open], .modal-overlay:not(.oculto)')) {
+        return window.alternarTelas(tela);
+    }
+
+    const direcao = destino > origem ? 1 : -1;
+    if (!document.startViewTransition || modo === 'leve') {
+        window.alternarTelas(tela);
+        if (suiriTelaAtual === tela) {
+            const leve = modo === 'leve';
+            suiriEl(menu[destino][1])?.animate?.(
+                [{transform: `translateX(${direcao * (leve ? 6 : 14)}px)`}, {transform: 'none'}],
+                {duration: leve ? 110 : 180, easing: 'ease-out'});
+        }
+        return;
+    }
+
+    suiriCancelarTransicaoTela();
+    const estado = {uid: usuarioAtual?.id, empresa: empresaAtualId};
+    suiriTransicaoTela = estado;
+    raiz.dataset.suiriDeslize = direcao > 0 ? 'avancar' : 'voltar';
+    const concluir = () => {
+        if (suiriTransicaoTela !== estado) return;
+        suiriTransicaoTela = undefined;
+        delete raiz.dataset.suiriDeslize;
+    };
+    try {
+        estado.transicao = document.startViewTransition(() => {
+            if (suiriTransicaoTela !== estado || usuarioAtual?.id !== estado.uid || empresaAtualId !== estado.empresa
+                || document.querySelector('dialog[open], .modal-overlay:not(.oculto)')) {
+                estado.transicao?.skipTransition();
+                return;
+            }
+            estado.atualizando = true;
+            try { window.alternarTelas(tela); }
+            finally { estado.atualizando = false; }
+        });
+        estado.transicao.ready.catch(() => {});
+        estado.transicao.finished.then(concluir, concluir);
+    } catch {
+        concluir();
+        window.alternarTelas(tela);
+    }
+}
+
 window.abrirPainelPerfil = () => window.alternarTelas('perfil');
 window.abrirPainelAoVivo = () => window.alternarTelas('painel');
 window.fecharPainelPerfil = window.fecharPainelAoVivo = () => window.alternarTelas('operacao');
@@ -680,7 +743,7 @@ function suiriMontarUI() {
     let inicio=null;
     const ignora='input,textarea,select,button,a,summary,canvas,video,dialog,.modal-overlay,.autocomplete-container,#suiri-nav,.suiri-tabs,[draggable="true"]';
     document.addEventListener('touchstart',e=>{
-        if(e.touches.length!==1 || e.target.closest(ignora) || localStorage.getItem('suiri_gestos')==='nao' || !perfilAtual || document.querySelector('.modal-overlay:not(.oculto)')){inicio=null;return;}
+        if(e.touches.length!==1 || e.target.closest(ignora) || localStorage.getItem('suiri_gestos')==='nao' || !perfilAtual || document.querySelector('dialog[open], .modal-overlay:not(.oculto)')){inicio=null;return;}
         let el=e.target;while(el&&el!==document.body){if(el.scrollWidth>el.clientWidth+4 && getComputedStyle(el).overflowX!=='visible'){inicio=null;return;}el=el.parentElement;}
         inicio={x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()};
     },{passive:true});
@@ -688,19 +751,19 @@ function suiriMontarUI() {
         if(!inicio||!e.changedTouches.length)return;
         const dx=e.changedTouches[0].clientX-inicio.x,dy=e.changedTouches[0].clientY-inicio.y,dt=Date.now()-inicio.t;inicio=null;
         if(Math.abs(dx)<85||Math.abs(dx)<Math.abs(dy)*1.8||dt>850)return;
-        if (suiriTelaAtual === 'configuracoes') return;
+        if (suiriTelaAtual === 'configuracoes' || document.querySelector('dialog[open], .modal-overlay:not(.oculto)')) return;
         const telas = suiriTelasNoMenu();
         const atual = telas.findIndex(([id]) => id === suiriTelaAtual);
         if (atual < 0) return;
         const destino = telas[atual + (dx < 0 ? 1 : -1)];
-        if (destino) window.alternarTelas(destino[0]);
+        if (destino) suiriNavegarComMovimento(destino[0]);
     },{passive:true});
     document.addEventListener('touchcancel',()=>inicio=null,{passive:true});
 }
 suiriMontarUI();
 
 document.addEventListener('click',e=>{
-    const nav=e.target.closest('[data-tela-suiri]');if(nav)return window.alternarTelas(nav.dataset.telaSuiri);
+    const nav=e.target.closest('[data-tela-suiri]');if(nav)return suiriNavegarComMovimento(nav.dataset.telaSuiri);
     const close=e.target.closest('[data-fechar-suiri]');if(close){suiriEl(close.dataset.fecharSuiri).classList.add('oculto');return;}
     const tab=e.target.closest('[data-comercial-tab]');if(tab)return suiriTab(tab.dataset.comercialTab);
     const atalho=e.target.closest('[data-atalho-suiri]');if(atalho)return suiriMostrarBlocoGestao(atalho.dataset.atalhoSuiri);

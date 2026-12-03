@@ -13,6 +13,7 @@ const ajustes = [];
 const pedidos = [];
 const canceladas = [];
 const notificacoes = [];
+const compartilhamentos = [];
 let avisos = 0;
 let online = false;
 const estado = {
@@ -44,10 +45,16 @@ win.SuiriAndroidNative = {
         win.suiriResultadoNativo(id, true);
     },
     clearNotifications() {},
+    shareWhatsApp(id, text) {
+        compartilhamentos.push(text);
+        win.suiriResultadoNativo(id, true);
+    },
     notifyDetails: dados => notificacoes.push(...JSON.parse(dados)),
     cancelNotificationCategory: tipo => canceladas.push(tipo)
 };
 win.eval(ler('android/android-web.js'));
+assert.equal(await win.suiriAndroid.compartilharWhatsApp('Consumo · Água de coco'), true);
+assert.deepEqual(compartilhamentos, ['Consumo · Água de coco']);
 el('#config-visual').showModal();
 el('#config-visual > button:last-child').click();
 const painel = el('#suiri-android-permissoes');

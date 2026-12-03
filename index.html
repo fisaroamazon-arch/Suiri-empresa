@@ -10,16 +10,16 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     
     <!-- Supabase, Biblioteca de PDF e Leitor de Código de Barras / QR Code -->
-    <script src="vendor/supabase.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="vendor/html2pdf.bundle.min.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="vendor/zxing.min.js?v=9e4066f0f0d6-c35c87659641"></script>
+    <script src="vendor/supabase.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="vendor/html2pdf.bundle.min.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="vendor/zxing.min.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
     
     <!-- Conexão com o CSS -->
-    <link rel="stylesheet" href="style.css?v=9e4066f0f0d6-c35c87659641">
-    <link rel="stylesheet" href="marca.css?v=9e4066f0f0d6-c35c87659641">
-    <link rel="stylesheet" href="visual-suiri.css?v=9e4066f0f0d6-c35c87659641">
-    <link rel="stylesheet" href="relatorios.css?v=9e4066f0f0d6-c35c87659641">
-    <link rel="stylesheet" href="android/android-web.css?v=9e4066f0f0d6-c35c87659641">
+    <link rel="stylesheet" href="style.css?v=9b6dbe7b8ccd-0354ca11ea02">
+    <link rel="stylesheet" href="marca.css?v=9b6dbe7b8ccd-0354ca11ea02">
+    <link rel="stylesheet" href="visual-suiri.css?v=9b6dbe7b8ccd-0354ca11ea02">
+    <link rel="stylesheet" href="relatorios.css?v=9b6dbe7b8ccd-0354ca11ea02">
+    <link rel="stylesheet" href="android/android-web.css?v=9b6dbe7b8ccd-0354ca11ea02">
 </head>
 <body>
     <dialog id="config-visual" aria-labelledby="config-visual-titulo"><div class="suiri-dialog-cabecalho"><h2 id="config-visual-titulo">Configurações</h2><button type="button" id="fechar-aparencia-login" aria-label="Fechar configurações">×</button></div><label class="opcao-tema" for="tema-interface"><span>Tema</span><select id="tema-interface"><option value="sistema">Automático</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>
@@ -62,7 +62,7 @@
             </div>
         </div>
     </dialog>
-    <dialog id="confirmar-operacao-suiri" aria-labelledby="confirmar-operacao-titulo">
+    <dialog id="confirmar-operacao-suiri" aria-labelledby="confirmar-operacao-titulo" aria-describedby="confirmar-operacao-detalhe">
         <h2 id="confirmar-operacao-titulo"></h2>
         <p id="confirmar-operacao-detalhe"></p>
         <ul id="confirmar-operacao-itens"></ul>
@@ -1002,15 +1002,50 @@
                         <option value="">Qualquer Pessoa</option>
                     </select>
 
-                    <!-- RECORRÊNCIA DIÁRIA -->
+                    <!-- RECORRÊNCIA -->
                     <div style="background: var(--input-bg); padding: 10px; border-radius: 8px; border: var(--vidro-borda); margin-bottom: 10px;">
                         <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; cursor: pointer; color: var(--cor-texto);">
                             <input type="checkbox" id="check-tarefa-recorrente" onchange="document.getElementById('box-horario-reinicio').classList.toggle('oculto', !this.checked)" checked style="width: 16px; height: 16px; accent-color: var(--cor-primaria);">
-                            <span>🔁 Tarefa Recorrente Diária</span>
+                            <span>Tarefa recorrente</span>
                         </label>
-                        <div id="box-horario-reinicio" style="margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-                            <span style="font-size: 11px; color: var(--texto-suave);">Horário de reinício diário:</span>
-                            <input type="time" id="input-hora-reinicio" value="01:00" style="width: 110px; padding: 4px 8px; font-size: 12px;">
+                        <div id="box-horario-reinicio" class="missao-horarios" style="margin-top: 8px;">
+                            <label for="select-intervalo-reinicio">Reabrir após a conclusão
+                                <select id="select-intervalo-reinicio">
+                                    <option value="1">No dia seguinte</option>
+                                    <option value="2">Em 2 dias</option>
+                                    <option value="3">Em 3 dias</option>
+                                    <option value="4">Em 4 dias</option>
+                                    <option value="5">Em 5 dias</option>
+                                    <option value="6">Em 6 dias</option>
+                                    <option value="7">Em 7 dias</option>
+                                    <option value="8">Em 8 dias</option>
+                                    <option value="9">Em 9 dias</option>
+                                    <option value="10">Em 10 dias</option>
+                                    <option value="11">Em 11 dias</option>
+                                    <option value="12">Em 12 dias</option>
+                                    <option value="13">Em 13 dias</option>
+                                    <option value="14">Em 14 dias</option>
+                                    <option value="15">Em 15 dias</option>
+                                    <option value="16">Em 16 dias</option>
+                                    <option value="17">Em 17 dias</option>
+                                    <option value="18">Em 18 dias</option>
+                                    <option value="19">Em 19 dias</option>
+                                    <option value="20">Em 20 dias</option>
+                                    <option value="21">Em 21 dias</option>
+                                    <option value="22">Em 22 dias</option>
+                                    <option value="23">Em 23 dias</option>
+                                    <option value="24">Em 24 dias</option>
+                                    <option value="25">Em 25 dias</option>
+                                    <option value="26">Em 26 dias</option>
+                                    <option value="27">Em 27 dias</option>
+                                    <option value="28">Em 28 dias</option>
+                                    <option value="29">Em 29 dias</option>
+                                    <option value="30">Em 30 dias</option>
+                                </select>
+                            </label>
+                            <label for="input-hora-reinicio">Horário de reabertura
+                                <input type="time" id="input-hora-reinicio" value="01:00">
+                            </label>
                         </div>
                     </div>
 
@@ -1039,10 +1074,10 @@
                         </div>
                         <div id="lista-tarefas-em-servico"></div>
                     </section>
-                    <section class="bloco-categoria-tarefas">
+                    <section class="bloco-categoria-tarefas missao-turno">
                         <div class="missao-categoria-cabecalho">
                             <h4><button type="button" class="missao-categoria-toggle" aria-expanded="false" aria-controls="lista-tarefas-abertura" onclick="toggleCategoriaTarefas('lista-tarefas-abertura', this)">
-                                <span>Rotina de abertura</span><span id="contador-abertura" class="missao-contador">0</span>
+                                <span>Abertura</span><span id="contador-abertura" class="missao-contador">0</span>
                             </button></h4>
                             <button type="button" class="missao-reordenar btn-admin-only" onclick="abrirModalReordenar('abertura')" aria-label="Reordenar tarefas de rotina de abertura" title="Reordenar tarefas">
                                 <span aria-hidden="true">↕</span>
@@ -1050,7 +1085,7 @@
                         </div>
                         <div id="lista-tarefas-abertura" class="oculto"></div>
                     </section>
-                    <section class="bloco-categoria-tarefas">
+                    <section class="bloco-categoria-tarefas missao-turno">
                         <div class="missao-categoria-cabecalho">
                             <h4><button type="button" class="missao-categoria-toggle" aria-expanded="false" aria-controls="lista-tarefas-bonus" onclick="toggleCategoriaTarefas('lista-tarefas-bonus', this)">
                                 <span>Manutenção do turno</span><span id="contador-bonus" class="missao-contador">0</span>
@@ -1061,10 +1096,10 @@
                         </div>
                         <div id="lista-tarefas-bonus" class="oculto"></div>
                     </section>
-                    <section class="bloco-categoria-tarefas">
+                    <section class="bloco-categoria-tarefas missao-turno">
                         <div class="missao-categoria-cabecalho">
                             <h4><button type="button" class="missao-categoria-toggle" aria-expanded="false" aria-controls="lista-tarefas-fechamento" onclick="toggleCategoriaTarefas('lista-tarefas-fechamento', this)">
-                                <span>Rotina de fechamento</span><span id="contador-fechamento" class="missao-contador">0</span>
+                                <span>Fechamento</span><span id="contador-fechamento" class="missao-contador">0</span>
                             </button></h4>
                             <button type="button" class="missao-reordenar btn-admin-only" onclick="abrirModalReordenar('fechamento')" aria-label="Reordenar tarefas de rotina de fechamento" title="Reordenar tarefas">
                                 <span aria-hidden="true">↕</span>
@@ -1165,6 +1200,7 @@
                             <option value="produtividade">Produtividade de tarefas</option>
                             <option value="frequencia">Frequência e ponto</option>
                             <option value="financeiro" selected>Vales, consumo e acerto</option>
+                            <option value="consumo">Consumo</option>
                             <option value="fechamento_caixa">Fechamento de caixa</option>
                             <option value="pedidos">Pedidos de reposição</option>
                             <option value="contas">Contas a pagar</option>
@@ -1225,13 +1261,29 @@
                         <button type="button" class="btn-secundario" id="btn-imprimir-pdf">Baixar PDF</button>
                         <button type="button" class="btn-secundario" id="relatorios-excel">Baixar Excel</button>
                         <button type="button" class="btn-secundario" id="relatorios-imprimir">Imprimir</button>
+                        <button type="button" class="btn-secundario" id="relatorios-whatsapp">Compartilhar no WhatsApp</button>
                     </div>
-                    <button type="button" class="btn-whats oculto" id="btn-whatsapp-fechamento">Abrir resumo no WhatsApp</button>
+                    <button type="button" class="btn-whats oculto" id="btn-whatsapp-fechamento">Enviar acerto ao colaborador</button>
                 </div>
                 <div id="area-resultados-relatorio"></div>
             </section>
         </main>
     </div>
+
+    <dialog id="relatorios-resumo-whatsapp" aria-labelledby="relatorios-resumo-whatsapp-titulo">
+        <div class="suiri-dialog-cabecalho">
+            <h2 id="relatorios-resumo-whatsapp-titulo">Resumo para WhatsApp</h2>
+            <button type="button" class="btn-secundario" id="relatorios-resumo-fechar" aria-label="Fechar resumo do WhatsApp">×</button>
+        </div>
+        <label class="relatorios-campo">Copie o resumo e cole na conversa escolhida.
+            <textarea id="relatorios-resumo-texto" rows="8" readonly></textarea>
+        </label>
+        <div class="relatorios-acoes">
+            <button type="button" class="btn-secundario" id="relatorios-resumo-copiar">Copiar resumo</button>
+            <button type="button" class="btn-secundario" id="relatorios-resumo-abrir">Abrir WhatsApp Web</button>
+        </div>
+        <p id="relatorios-resumo-status" role="status"></p>
+    </dialog>
 
     <!-- MODAL EXCLUSIVO: CONFERÊNCIA DE FECHAMENTO DE CAIXA ANTES DE SALVAR -->
     <div id="modal-conferencia-caixa" class="modal-overlay oculto">
@@ -1582,30 +1634,30 @@
     </div>
 
     <!-- CONEXÃO COM OS ARQUIVOS JAVASCRIPT DIVIDIDOS (ARQUITETURA SUIRI 2.0) -->
-    <script src="suiri-config.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="android/android-web.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="app-core.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="app-operacional.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="app-gestao.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="cardapio-original.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="app-empresa.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="app-missao-foco.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="app-categorias.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="app-avatares.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="app-realtime.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="app-interface.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="app-segmentos.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="app-navegacao.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="app-ranking.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="app-notificacoes.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="app-consumo.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="app-relatorios-exportacao.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="app-relatorios-dados.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="app-relatorios.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="visual-suiri.js?v=9e4066f0f0d6-c35c87659641"></script>
+    <script src="suiri-config.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="android/android-web.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="app-core.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="app-operacional.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="app-gestao.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="cardapio-original.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="app-empresa.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="app-missao-foco.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="app-categorias.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="app-avatares.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="app-realtime.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="app-interface.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="app-segmentos.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="app-navegacao.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="app-ranking.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="app-notificacoes.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="app-consumo.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="app-relatorios-exportacao.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="app-relatorios-dados.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="app-relatorios.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="visual-suiri.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
 
-    <script src="app-recompensas.js?v=9e4066f0f0d6-c35c87659641"></script>
-    <script src="app-configuracoes.js?v=9e4066f0f0d6-c35c87659641"></script>
+    <script src="app-recompensas.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
+    <script src="app-configuracoes.js?v=9b6dbe7b8ccd-0354ca11ea02"></script>
 
     <!-- REGISTRO DO SERVICE WORKER (PWA) PROTEGIDO CONTRA ERRO FILE:// -->
     <script>
