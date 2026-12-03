@@ -88,6 +88,16 @@
             <div class="faixa-marca suiri-marca-login"><div class="assinatura"><span class="marca-recorte"><img src="marca-suiri.png" alt="Suiri" width="154" height="77"></span><span class="empresa">Empresa</span></div><button type="button" class="config-marca" id="abrir-aparencia-login" aria-label="Configurações de aparência"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h5m4 0h9M3 17h11m4 0h3"/><circle cx="10" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></svg></button></div>
             <h1 class="logo-estilizada" id="login-logo-titulo">Suiri</h1>
             <p class="subtitulo">Acesso da Equipe</p>
+            <section id="suiri-convite-receber" hidden aria-labelledby="suiri-convite-titulo">
+                <h2 id="suiri-convite-titulo">Convite para a equipe</h2>
+                <p id="suiri-convite-info" role="status"></p>
+                <div id="suiri-convite-conta" hidden>
+                    <p id="suiri-convite-usuario"></p>
+                    <button type="button" class="btn-principal" id="suiri-convite-aceitar">Aceitar convite</button>
+                    <button type="button" class="btn-secundario" id="suiri-convite-trocar">Entrar com outra conta</button>
+                </div>
+                <button type="button" class="btn-secundario" id="suiri-convite-sair">Voltar ao acesso normal</button>
+            </section>
             <form id="form-login">
                 <div class="input-group oculto" id="grupo-nome">
                     <label for="nome-cadastro">Seu nome</label>
@@ -1674,6 +1684,8 @@
 
     <script src="app-recompensas.js?v=fe797307ab65-48720029c984"></script>
     <script src="app-configuracoes.js?v=fe797307ab65-48720029c984"></script>
+
+    <script src="app-convites.js"></script>
 
     <!-- REGISTRO DO SERVICE WORKER (PWA) PROTEGIDO CONTRA ERRO FILE:// -->
     <script>

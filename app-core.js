@@ -2138,6 +2138,7 @@ window.iniciarAppSeguro = async function() {
     const usuarioId = usuarioAtual.id;
     const telaLogin = document.getElementById('tela-login');
     const telaApp = document.getElementById('tela-app');
+    if (window.suiriConvites?.interceptarSessao()) return;
     try {
         if (!navigator.onLine) throw new Error('Conecte-se à internet para abrir sua sessão.');
         const {data:versaoBanco,error:erroVersao}=await cliente.rpc('suiri_versao');
@@ -2479,6 +2480,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     return;
                 }
                 
+                if (window.suiriConvites?.ativo()) {
+                    await window.suiriConvites.cadastrar({email, senha, nome});
+                    return;
+                }
+
                 // Segura os dados na memória e abre o modal de CNPJ antes de criar no banco
                 dadosPreCadastroTemporario = { email, senha, nome, setor };
                 abrirModalValidacaoCNPJ();
@@ -2500,5 +2506,6 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    window.suiriConvites?.iniciar();
     window.verificarSessao();
 });

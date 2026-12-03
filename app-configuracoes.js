@@ -260,6 +260,7 @@
     let salvando = false;
     function atualizar() {
         equipe.hidden = !podeEditarEquipe();
+        window.suiriConvites?.atualizarAdmin();
         recompensas.atualizarSessao();
         if (gamificacao.open) recompensas.abrir();
         const empresa = empresaDaSessao();
