@@ -62,7 +62,7 @@
             </div>
         </div>
     </dialog>
-    <dialog id="confirmar-operacao-suiri" aria-labelledby="confirmar-operacao-titulo">
+    <dialog id="confirmar-operacao-suiri" aria-labelledby="confirmar-operacao-titulo" aria-describedby="confirmar-operacao-detalhe">
         <h2 id="confirmar-operacao-titulo"></h2>
         <p id="confirmar-operacao-detalhe"></p>
         <ul id="confirmar-operacao-itens"></ul>
@@ -1039,10 +1039,10 @@
                         </div>
                         <div id="lista-tarefas-em-servico"></div>
                     </section>
-                    <section class="bloco-categoria-tarefas">
+                    <section class="bloco-categoria-tarefas missao-turno">
                         <div class="missao-categoria-cabecalho">
                             <h4><button type="button" class="missao-categoria-toggle" aria-expanded="false" aria-controls="lista-tarefas-abertura" onclick="toggleCategoriaTarefas('lista-tarefas-abertura', this)">
-                                <span>Rotina de abertura</span><span id="contador-abertura" class="missao-contador">0</span>
+                                <span>Abertura</span><span id="contador-abertura" class="missao-contador">0</span>
                             </button></h4>
                             <button type="button" class="missao-reordenar btn-admin-only" onclick="abrirModalReordenar('abertura')" aria-label="Reordenar tarefas de rotina de abertura" title="Reordenar tarefas">
                                 <span aria-hidden="true">↕</span>
@@ -1050,7 +1050,7 @@
                         </div>
                         <div id="lista-tarefas-abertura" class="oculto"></div>
                     </section>
-                    <section class="bloco-categoria-tarefas">
+                    <section class="bloco-categoria-tarefas missao-turno">
                         <div class="missao-categoria-cabecalho">
                             <h4><button type="button" class="missao-categoria-toggle" aria-expanded="false" aria-controls="lista-tarefas-bonus" onclick="toggleCategoriaTarefas('lista-tarefas-bonus', this)">
                                 <span>Manutenção do turno</span><span id="contador-bonus" class="missao-contador">0</span>
@@ -1061,10 +1061,10 @@
                         </div>
                         <div id="lista-tarefas-bonus" class="oculto"></div>
                     </section>
-                    <section class="bloco-categoria-tarefas">
+                    <section class="bloco-categoria-tarefas missao-turno">
                         <div class="missao-categoria-cabecalho">
                             <h4><button type="button" class="missao-categoria-toggle" aria-expanded="false" aria-controls="lista-tarefas-fechamento" onclick="toggleCategoriaTarefas('lista-tarefas-fechamento', this)">
-                                <span>Rotina de fechamento</span><span id="contador-fechamento" class="missao-contador">0</span>
+                                <span>Fechamento</span><span id="contador-fechamento" class="missao-contador">0</span>
                             </button></h4>
                             <button type="button" class="missao-reordenar btn-admin-only" onclick="abrirModalReordenar('fechamento')" aria-label="Reordenar tarefas de rotina de fechamento" title="Reordenar tarefas">
                                 <span aria-hidden="true">↕</span>

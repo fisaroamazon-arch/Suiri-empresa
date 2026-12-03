@@ -21,6 +21,7 @@
     let idSelecionado;
     let origem;
     let checklistAnterior;
+    let tarefaDoChecklist;
     let listaAnterior;
     let finalizando;
     const barrasRenderizadas = new WeakMap();
@@ -62,24 +63,48 @@
         </span>`;
     }
 
+    function permiteAnimar() {
+        return document.documentElement.dataset.visual?.startsWith('elegante-')
+            && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    function chaveDaFaixa(faixa) {
+        return faixa.closest('[data-progresso-tarefa]')?.dataset.progressoTarefa + '/' + faixa.className;
+    }
+
+    function capturarProgresso(container) {
+        const estado = new Map();
+        if (!permiteAnimar()) return estado;
+        for (const faixa of container.querySelectorAll('.suiri-missao-faixa')) {
+            estado.set(chaveDaFaixa(faixa), faixa.firstElementChild.style.getPropertyValue('--fracao'));
+        }
+        return estado;
+    }
+
+    function animarProgresso(container, anteriores) {
+        if (!anteriores?.size || !permiteAnimar()) return;
+        const elegante2 = document.documentElement.dataset.visual === 'elegante-2';
+        for (const faixa of container.querySelectorAll('.suiri-missao-faixa')) {
+            const preenchimento = faixa.firstElementChild;
+            const anterior = anteriores.get(chaveDaFaixa(faixa));
+            const atual = preenchimento.style.getPropertyValue('--fracao');
+            if (anterior !== undefined && anterior !== atual) {
+                preenchimento.animate?.([{transform: `scaleX(${anterior})`}, {transform: `scaleX(${atual})`}],
+                    {duration: elegante2 ? 320 : 220, easing: 'ease-out'});
+            }
+        }
+    }
+
     function atualizarBarra(elemento, tarefa) {
         const html = progresso(tarefa);
-        if (barrasRenderizadas.get(elemento) === html) return;
-        const anteriores = [...elemento.querySelectorAll('.suiri-missao-faixa > span')].map(faixa => ({
-            classe: faixa.parentElement.className, fracao: faixa.style.getPropertyValue('--fracao')
-        }));
+        const id = String(tarefa.id);
+        const idAnterior = elemento.dataset.progressoTarefa;
+        if (idAnterior === id && barrasRenderizadas.get(elemento) === html) return;
+        const anteriores = idAnterior === id ? capturarProgresso(elemento) : null;
+        elemento.dataset.progressoTarefa = id;
         elemento.innerHTML = html;
         barrasRenderizadas.set(elemento, html);
-        if (!document.documentElement.dataset.visual?.startsWith('elegante-')
-            || !matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
-        elemento.querySelectorAll('.suiri-missao-faixa > span').forEach(faixa => {
-            const anterior = anteriores.find(item => item.classe === faixa.parentElement.className);
-            const atual = faixa.style.getPropertyValue('--fracao');
-            if (anterior && anterior.fracao !== atual) {
-                faixa.animate?.([{transform: `scaleX(${anterior.fracao})`}, {transform: `scaleX(${atual})`}],
-                    {duration: 240, easing: 'ease-out'});
-            }
-        });
+        animarProgresso(elemento, anteriores);
     }
 
     function atualizarAvatar(container) {
@@ -129,10 +154,30 @@
         seletor.value = idSelecionado;
 
         const {itens} = renderizarChecklistMissao(tarefa, !pausada, gerencia);
-        const html = instrucaoDaMissao(tarefa) + (itens ? `<ul class="missao-itens">${itens}</ul>` : '');
-        if (html === checklistAnterior) return;
+        const instrucao = instrucaoDaMissao(tarefa);
+        const horarios = [
+            tarefa.suiri_inicio_previsto && 'Início previsto às ' + tarefa.suiri_inicio_previsto.slice(0, 5),
+            tarefa.horario_limite_alerta && 'Limite às ' + tarefa.horario_limite_alerta.slice(0, 5)
+        ].filter(Boolean).join(' · ');
+        const html = (horarios ? `<p class="suiri-missao-foco-meta">${esc(horarios)}</p>` : '') +
+            (instrucao ? '<h3>Instruções e observações</h3>' + instrucao : '') +
+            '<h3>Subtarefas</h3>' + (itens ? `<ul class="missao-itens">${itens}</ul>` : '<p>Esta missão não tem subtarefas.</p>');
+        if (tarefaDoChecklist === tarefa.id && html === checklistAnterior) return;
+        const estados = new Map();
+        if (tarefaDoChecklist === tarefa.id && permiteAnimar()) {
+            for (const botao of checklist.querySelectorAll('[data-subitem]')) {
+                estados.set(botao.dataset.subitem, botao.dataset.acao);
+            }
+        }
         const subitem = checklist.contains(document.activeElement) ? document.activeElement.dataset.subitem : null;
         checklist.innerHTML = checklistAnterior = html;
+        tarefaDoChecklist = tarefa.id;
+        for (const botao of checklist.querySelectorAll('[data-subitem]')) {
+            if (estados.get(botao.dataset.subitem) === 'concluir_item' && botao.dataset.acao === 'reabrir_item') {
+                botao.closest('li').animate?.([{opacity: .68, transform: 'translateY(3px)'}, {opacity: 1, transform: 'none'}],
+                    {duration: 200, easing: 'ease-out'});
+            }
+        }
         if (subitem) {
             const novoBotao = [...checklist.querySelectorAll('[data-subitem]')].find(item => item.dataset.subitem === subitem);
             (novoBotao || (pausa.hidden ? voltar : pausa)).focus({preventScroll: true});
@@ -209,7 +254,7 @@
         const barraAtalho = atalho.querySelector('.suiri-missao-rapida-progresso');
         barraAtalho.replaceChildren();
         barrasRenderizadas.delete(barraAtalho);
-        checklistAnterior = undefined;
+        checklistAnterior = tarefaDoChecklist = undefined;
         seletor.replaceChildren();
         listaAnterior = undefined;
     }
@@ -249,5 +294,5 @@
         if (tarefa && sessao === sessaoAtual()) window.abrirHistoricoMissao(String(tarefa.id));
     });
 
-    window.suiriMissaoFoco = {abrir, atualizar, limpar, progresso};
+    window.suiriMissaoFoco = {abrir, atualizar, limpar, progresso, capturarProgresso, animarProgresso};
 })();

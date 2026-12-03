@@ -1346,7 +1346,7 @@ function renderizarChecklistMissao(tarefa, podeRegistrar, podeGerirTarefas) {
         }
         const textoItem = esc(subitem.texto) + (itemObrigatorio(tarefa, subitem) ? '' : '<small class="missao-item-opcional">Opcional</small>');
         const andamento = concluido || subitem.iniciado_em ? esc(dadosHistoricosSubitem(tarefa, subitem)) : '';
-        const rotulo = `<span>${textoItem}${andamento ? `<small>${andamento}</small>` : ''}</span>`;
+        const rotulo = `<span><span class="missao-item-marca" aria-hidden="true"></span>${textoItem}${andamento ? `<small>${andamento}</small>` : ''}</span>`;
         const podeReabrir = podeGerirTarefas || autor === usuarioAtual.id;
         if (!podeRegistrar || (concluido && !podeReabrir)) {
             return `<li><span aria-label="${concluido ? 'Feito' : 'Pendente'}">${concluido ? '✓' : '○'}</span>${rotulo}</li>`;
@@ -1682,6 +1682,10 @@ window.carregarPainelAoVivo = async function() {
         selFiltroColab.value = visiveis.has(selecionado) ? selecionado : 'todos';
     }
     if (arquivo.error) console.warn('Histórico do Ao vivo indisponível:', arquivo.error.message);
+    const identidadeProgresso = JSON.stringify([uid, empresa]);
+    const progressoAnterior = containerGrade.dataset.progressoSessao === identidadeProgresso
+        ? window.suiriMissaoFoco?.capturarProgresso?.(containerGrade) : null;
+    containerGrade.dataset.progressoSessao = identidadeProgresso;
     containerGrade.innerHTML = '';
     const mapaPontoHoje = {};
     (pontosHoje || []).forEach(p => { mapaPontoHoje[p.perfil_id] = p; });
@@ -1746,7 +1750,7 @@ window.carregarPainelAoVivo = async function() {
             const card = document.createElement('div');
             card.className = classeCard;
             const progresso = tarefasDoColaborador.filter(t => t.status === 'em_andamento').map(t =>
-                `<div class="suiri-missao-ao-vivo-item" aria-label="${esc(t.titulo)}">
+                `<div class="suiri-missao-ao-vivo-item" data-progresso-tarefa="${esc(f.id)}:${esc(t.id)}" aria-label="${esc(t.titulo)}">
                     ${t !== tarefaEmAndamento || descansoAberto(regPonto)
                         ? `<strong>${esc(t.titulo)}</strong>${t.suiri_pausa_inicio ? '<span> · Pausada</span>' : ''}` : ''}
                     ${window.suiriMissaoFoco?.progresso(t) || ''}
@@ -1837,6 +1841,7 @@ window.carregarPainelAoVivo = async function() {
 
     cardsEmServico.forEach(c => containerGrade.appendChild(c));
     cardsAusentes.forEach(c => containerGrade.appendChild(c));
+    window.suiriMissaoFoco?.animarProgresso?.(containerGrade, progressoAnterior);
     if (!funcionariosParaCards.length) containerGrade.textContent = 'Nenhum funcionário para exibir no Ao Vivo.';
 
     // ------------------ HISTÓRICO DO DIA ------------------
@@ -2148,6 +2153,8 @@ window.buscarAvisosSuiri = async function(desde, apenasPendentes) {
 };
 
 let revisaoMuralSuiri = 0;
+let sessaoVisualMural;
+const avisosJaDestacados = new Set();
 window.carregarAvisos = async function() {
     const uid = usuarioAtual?.id;
     const empresa = empresaAtualId;
@@ -2155,6 +2162,11 @@ window.carregarAvisos = async function() {
     const { data, error } = await window.buscarAvisosSuiri(null, true);
     if (error || revisao !== revisaoMuralSuiri || usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
 
+    const sessao = JSON.stringify([uid, empresa]);
+    if (sessao !== sessaoVisualMural) {
+        sessaoVisualMural = sessao;
+        avisosJaDestacados.clear();
+    }
     cacheAvisos = data || [];
     const mural = document.getElementById('secao-quadro-avisos');
     const listaAvisosEl = document.getElementById('lista-avisos');
@@ -2168,6 +2180,19 @@ window.carregarAvisos = async function() {
         const card = document.createElement('div');
         card.className = 'cartao-lista cartao-aviso';
         card.id = 'aviso-mural-' + aviso.id;
+        if (!avisosJaDestacados.has(aviso.id)) {
+            if (document.documentElement.dataset.visual === 'leve' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                avisosJaDestacados.add(aviso.id);
+            } else {
+                card.dataset.avisoNovo = '';
+                card.addEventListener('animationstart', () => {
+                    if (sessao === sessaoVisualMural) avisosJaDestacados.add(aviso.id);
+                }, {once: true});
+                const tirarDestaque = () => { delete card.dataset.avisoNovo; };
+                card.addEventListener('animationend', tirarDestaque, {once: true});
+                card.addEventListener('animationcancel', tirarDestaque, {once: true});
+            }
+        }
         const dataAviso = new Date(aviso.criado_em).toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
         
         let tagDestino = window.suiriSegmentos?.rotulo(aviso.setor_destino, 'Geral') ?? (aviso.setor_destino || 'Geral');
