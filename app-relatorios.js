@@ -8,6 +8,9 @@
     const resultado = el('relatorio-pdf-container');
     const corpo = el('area-resultados-relatorio');
     const formato = el('relatorios-formato');
+    const resumoWhatsApp = el('relatorios-resumo-whatsapp');
+    const textoResumoWhatsApp = el('relatorios-resumo-texto');
+    const statusResumoWhatsApp = el('relatorios-resumo-status');
     const botoesPeriodo = [...filtro.querySelectorAll('[data-relatorio-periodo]')];
     const porPagina = 25;
     let versao = 0;
@@ -60,6 +63,7 @@
         versao++;
         relatorio = undefined;
         corpo.replaceChildren();
+        if (resumoWhatsApp.open) resumoWhatsApp.close();
         resultado.classList.add('oculto');
         status.textContent = '';
         el('relatorios-gerar').disabled = false;
@@ -139,6 +143,8 @@
             </section>`).join('');
         const acerto = relatorio.secoes.find(s=>s.acerto)?.acerto;
         el('btn-whatsapp-fechamento').classList.toggle('oculto', !acerto?.telefone);
+        el('relatorios-whatsapp').textContent = ['financeiro','consumo'].includes(relatorio.f.tipo)
+            ? 'Enviar consumo pelo WhatsApp' : 'Compartilhar no WhatsApp';
     }
 
     function atual() {
@@ -206,6 +212,56 @@
         }
     };
 
+    function montarResumoWhatsApp(res) {
+        const consumo = res.secoes.length === 1 ? res.secoes[0].consumo : null;
+        const cabecalho = [
+            '*' + (consumo ? 'Relatório de consumo' : res.titulo) + '*',
+            res.empresa,
+            'Período: ' + res.contexto
+        ];
+        if (consumo) {
+            const brl = valor=>dados.formato(valor,'brl');
+            const linhas = consumo.tabela.linhas.map(([data, pessoa, item, bruto, desconto, final])=>{
+                const autor = res.f.pessoa === 'todos' ? ' · ' + pessoa : '';
+                const percentual = desconto == null ? '' : ' (' + dados.formato(desconto,'percentual') + ')';
+                return '- ' + dados.data(data) + ' · ' + (item || 'Consumo') + autor +
+                    '\n  Sem desconto: ' + brl(bruto) + ' | Com desconto: ' + brl(final) + percentual;
+            });
+            return [...cabecalho, '', ...(linhas.length ? linhas : ['Nenhum consumo registrado no período.']), '',
+                'Total sem desconto: ' + brl(consumo.totalSemDesconto),
+                'Total com desconto: ' + brl(consumo.totalComDesconto),
+                ...(consumo.faltamPrecos ? ['Totais referentes aos valores disponíveis nos registros.'] : [])
+            ].join('\n');
+        }
+        return [...cabecalho, ...res.secoes.flatMap(secao=>[
+            '', '*' + secao.titulo + '*',
+            ...secao.metricas.map(m=>m.rotulo + ': ' + dados.formato(m.valor,m.tipo))
+        ])].join('\n');
+    }
+
+    async function compartilharWhatsApp(res) {
+        const text = montarResumoWhatsApp(res);
+        if (window.suiriAndroid?.compartilharWhatsApp) {
+            const abriu = await window.suiriAndroid.compartilharWhatsApp(text);
+            if (abriu || atual() !== res) return;
+        }
+        const url = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(text);
+        if (url.length <= 8000) {
+            window.open(url,'_blank','noopener,noreferrer');
+            return;
+        }
+        if (navigator.canShare?.({text})) {
+            try {
+                await navigator.share({text});
+                return;
+            } catch (erro) {
+                if (erro.name === 'AbortError' || atual() !== res) return;
+            }
+        }
+        textoResumoWhatsApp.value = text;
+        resumoWhatsApp.showModal();
+    }
+
     async function exportar(tipo) {
         const res = atual();
         if (!res || exportando) return;
@@ -213,9 +269,13 @@
         const botoes = [...resultado.querySelectorAll('.relatorios-acoes button')];
         botoes.forEach(b=>b.disabled=true);
         try {
-            const modo = formato.value;
-            const nome = ['Suiri',res.f.tipo.replaceAll('_','-'),modo,res.f.inicio,res.f.fim].join('-');
-            await window.suiriRelatoriosExportacao[tipo](res,modo,nome,()=>atual()===res);
+            if (tipo === 'whatsapp') {
+                await compartilharWhatsApp(res);
+            } else {
+                const modo = formato.value;
+                const nome = ['Suiri',res.f.tipo.replaceAll('_','-'),modo,res.f.inicio,res.f.fim].join('-');
+                await window.suiriRelatoriosExportacao[tipo](res,modo,nome,()=>atual()===res);
+            }
         } catch (erro) {
             if (atual()===res) window.mostrarToast(erro.message || 'Não foi possível exportar o relatório.','erro');
         } finally {
@@ -250,7 +310,26 @@
     el('relatorios-excel').addEventListener('click',()=>exportar('excel'));
     el('btn-imprimir-pdf').addEventListener('click',window.imprimirPDF);
     el('relatorios-imprimir').addEventListener('click',()=>exportar('imprimir'));
+    el('relatorios-whatsapp').addEventListener('click',()=>exportar('whatsapp'));
     el('btn-whatsapp-fechamento').addEventListener('click',window.enviarResumoFechamentoWhatsApp);
+    el('relatorios-resumo-fechar').addEventListener('click',()=>resumoWhatsApp.close());
+    resumoWhatsApp.addEventListener('close',()=>{
+        textoResumoWhatsApp.value = '';
+        statusResumoWhatsApp.textContent = '';
+    });
+    el('relatorios-resumo-copiar').addEventListener('click',async ()=>{
+        const texto = textoResumoWhatsApp.value;
+        try {
+            await navigator.clipboard.writeText(texto);
+            if (resumoWhatsApp.open) statusResumoWhatsApp.textContent = 'Resumo copiado.';
+        } catch {
+            if (!resumoWhatsApp.open) return;
+            textoResumoWhatsApp.focus();
+            textoResumoWhatsApp.select();
+            statusResumoWhatsApp.textContent = 'Use a opção Copiar no texto selecionado.';
+        }
+    });
+    el('relatorios-resumo-abrir').addEventListener('click',()=>window.open('https://web.whatsapp.com/','_blank','noopener,noreferrer'));
     corpo.addEventListener('click',event=>{
         if (!atual()) return;
         const excluir = event.target.closest('[data-relatorio-excluir]');

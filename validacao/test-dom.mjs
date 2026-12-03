@@ -256,8 +256,11 @@ assert.ok(cardMissao(rotinaAoVivo).querySelector('details').open);
 assert.equal(cardMissao(rotinaAoVivo).querySelectorAll('.missao-itens input[type="checkbox"]').length, 0);
 const botoesItens = () => [...cardMissao(rotinaAoVivo).querySelectorAll('.missao-acao-item')];
 assert.deepEqual(botoesItens().map(b => b.textContent), ['Iniciar', 'Iniciar']);
+assert.equal(botoesItens()[0].dataset.acao, 'iniciar_item');
+assert.equal(foco().querySelector('.missao-item-opcional').textContent, 'Opcional');
 await acionarTarefa(botoesItens()[0]);
 assert.deepEqual(botoesItens().map(b => b.textContent), ['Finalizar', 'Iniciar']);
+assert.equal(botoesItens()[0].dataset.acao, 'concluir_item');
 assert.ok(cardMissao(rotinaAoVivo).querySelector('details').open);
 await win.acaoTarefaSuiri(rotinaAoVivo.id, 'pausar');
 assert.match(cardMissao(rotinaAoVivo).textContent, /Retomar/);
@@ -265,8 +268,14 @@ assert.doesNotMatch(cardMissao(rotinaAoVivo).textContent, /Finalizar/);
 await win.acaoTarefaSuiri(rotinaAoVivo.id, 'retomar');
 assert.deepEqual(botoesItens().map(b => b.textContent), ['Finalizar', 'Iniciar']);
 await acionarTarefa(botoesItens()[0]);
-assert.deepEqual(botoesItens().map(b => b.textContent), ['Reabrir', 'Iniciar']);
+assert.deepEqual(botoesItens().map(b => b.textContent), ['Fazer novamente', 'Iniciar']);
+assert.equal(botoesItens()[0].dataset.acao, 'reabrir_item');
 assert.equal(foco().querySelector('.suiri-missao-faixa.extras').getAttribute('aria-valuenow'), '1');
+await acionarTarefa(foco().querySelector('[data-acao="reabrir_item"]'));
+assert.deepEqual(botoesItens().map(b => b.textContent), ['Iniciar', 'Iniciar']);
+assert.equal(foco().querySelector('.suiri-missao-faixa.extras').getAttribute('aria-valuenow'), '0');
+await acionarTarefa(botoesItens()[0]);
+await acionarTarefa(botoesItens()[0]);
 const finalizarTarefa = cardMissao(rotinaAoVivo).querySelector('.missao-acoes .btn-concluir');
 assert.equal(finalizarTarefa.textContent, 'Finalizar tarefa');
 const tentativaFinalizacao = acionarTarefa(finalizarTarefa);
@@ -299,7 +308,7 @@ assert.equal(sel('#lista-historico-diario details').open, true);
 await db.query('delete from suiri_historico_tarefas where tarefa_id=$1', [rotinaAoVivo.id]);
 await db.query('delete from tarefas where id=$1', [rotinaAoVivo.id]);
 await win.carregarTarefas();
-console.log('Ao vivo e Missão: Pegar expande, subtarefas passam de Iniciar a Finalizar e a tarefa exige confirmação: PASS');
+console.log('Ao vivo e Missão: Pegar expande, subtarefas iniciam, finalizam e reabrem, e a tarefa exige confirmação: PASS');
 
 const staffFoco = users['staff@example.com'];
 const {rows: [missaoMista, missaoParalela]} = await db.query(`insert into tarefas
@@ -681,6 +690,14 @@ const setoresRel = (await db.query('select id,setor from perfis where id in ($1,
 await db.query("update perfis set setor = case when id=$1 then 'frente' else 'cozinha' end where id in ($1,$2)",[adminRel,staffRel]);
 const valesRel = (await db.query("insert into vales(empresa_id,perfil_id,data_vale,valor,pago,observacao) values ($1,$2,'2026-07-14',53,false,'Apenas frente'),($1,$3,'2026-07-14',91,true,'Apenas cozinha'),($1,$2,'2026-07-13',10,false,'Comparação') returning id",
     [empresaRel,adminRel,staffRel])).rows;
+const comprasRel = (await db.query(`
+    insert into itens_comprados(empresa_id,perfil_id,registrado_por,data_compra,descricao_item,valor_unitario,porcentagem_desconto,valor_final)
+    values ($1,$2,$2,'2026-07-14','2× Água de coco',20,30,14),
+           ($1,$3,$2,'2026-07-14','Apenas cozinha',15,30,10.50),
+           ($1,$2,$2,'2026-07-13','Consumo dia anterior',10,30,7),
+           ($1,$2,$2,'2026-07-14','Registro antigo',null,null,5)
+    returning id
+`, [empresaRel,adminRel,staffRel])).rows;
 await win.carregarDadosEmpresa();
 nav('relatorios');input('tipo-relatorio','financeiro');input('data-inicio','2026-07-14');input('data-fim','2026-07-14');
 el('filtro-setor-relatorio').add(new win.Option('Frente','frente'));
@@ -712,6 +729,65 @@ assert.match(arquivoRel.bytes.toString(),/Apenas frente/);
 assert.doesNotMatch(arquivoRel.bytes.toString(),/Apenas cozinha/);
 await esperar(()=>!el('relatorios-excel').disabled);
 delete win.suiriAndroid;
+
+const abrirLink = win.open;
+let linkWhatsapp;
+win.open = (url, alvo) => {
+    assert.equal(alvo, '_blank');
+    linkWhatsapp = new URL(url);
+};
+click('#relatorios-whatsapp');
+assert.equal(linkWhatsapp.origin + linkWhatsapp.pathname, 'https://api.whatsapp.com/send');
+assert.deepEqual([...linkWhatsapp.searchParams.keys()], ['text']);
+const mensagemConsumo = linkWhatsapp.searchParams.get('text');
+assert.match(mensagemConsumo,/Relatório de consumo/);
+assert.match(mensagemConsumo,/14\/07\/2026 · 2× Água de coco/);
+assert.match(mensagemConsumo,/Sem desconto: R\$\s*20,00 \| Com desconto: R\$\s*14,00 \(30%\)/);
+assert.match(mensagemConsumo,/Total com desconto: R\$\s*19,00/);
+assert.match(mensagemConsumo,/Totais referentes aos valores disponíveis/);
+assert.doesNotMatch(mensagemConsumo,/Apenas cozinha|Consumo dia anterior|Apenas frente|Vales em aberto/);
+await esperar(()=>!el('relatorios-whatsapp').disabled);
+
+input('tipo-relatorio','consumo');
+await win.gerarRelatorio();
+assert.match(el('area-resultados-relatorio').textContent,/2× Água de coco/);
+assert.doesNotMatch(el('area-resultados-relatorio').textContent,/Vales em aberto|Apenas cozinha/);
+let mensagemNativa;
+win.suiriAndroid = {compartilharWhatsApp:async text=>{mensagemNativa=text;return true;}};
+linkWhatsapp = undefined;
+click('#relatorios-whatsapp');
+await esperar(()=>!el('relatorios-whatsapp').disabled);
+assert.equal(mensagemNativa,mensagemConsumo);
+assert.equal(linkWhatsapp,undefined);
+delete win.suiriAndroid;
+
+const comprasLongas = (await db.query(`
+    insert into itens_comprados(empresa_id,perfil_id,registrado_por,data_compra,descricao_item,valor_unitario,porcentagem_desconto,valor_final)
+    select $1,$2,$2,'2026-07-14','Produto longo ' || lpad(n::text,3,'0') || repeat(' maçã',10),10,30,7
+    from generate_series(1,60) n returning id
+`, [empresaRel,adminRel])).rows;
+await win.gerarRelatorio();
+click('#relatorios-whatsapp');
+assert.equal(el('relatorios-resumo-whatsapp').open,true);
+assert.equal(linkWhatsapp,undefined);
+assert.match(el('relatorios-resumo-texto').value,/Produto longo 060/);
+assert.match(el('relatorios-resumo-texto').value,/Total com desconto: R\$\s*439,00/);
+await esperar(()=>!el('relatorios-whatsapp').disabled);
+await db.query('delete from itens_comprados where id=any($1::uuid[])',[comprasLongas.map(c=>c.id)]);
+
+input('data-fim','2026-07-15');
+assert.ok(el('relatorio-pdf-container').classList.contains('oculto'));
+assert.equal(el('relatorios-resumo-whatsapp').open,false);
+assert.equal(el('relatorios-resumo-texto').value,'');
+click('#relatorios-whatsapp');
+assert.equal(linkWhatsapp,undefined);
+input('tipo-relatorio','pedidos');
+await win.gerarRelatorio();
+click('#relatorios-whatsapp');
+assert.match(linkWhatsapp.searchParams.get('text'),/Pedidos de reposição[\s\S]*Itens listados:/);
+await esperar(()=>!el('relatorios-whatsapp').disabled);
+win.open = abrirLink;
+
 input('data-fim','2026-07-15');
 assert.ok(el('relatorio-pdf-container').classList.contains('oculto'));
 el('relatorios-comparar').checked=false;
@@ -719,6 +795,7 @@ input('filtro-setor-relatorio','todos');
 input('relatorios-formato','resumido');
 for(const p of setoresRel)await db.query('update perfis set setor=$2 where id=$1',[p.id,p.setor]);
 await db.query('delete from vales where id=any($1::uuid[])',[valesRel.map(v=>v.id)]);
+await db.query('delete from itens_comprados where id=any($1::uuid[])',[comprasRel.map(c=>c.id)]);
 await win.carregarDadosEmpresa();
 console.log('Relatórios: setor aplicado ao histórico, comparação, Excel analítico e limpeza de resultados conferidos.');
 const adminId=users['admin@example.com'].id;

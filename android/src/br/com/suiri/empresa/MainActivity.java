@@ -725,6 +725,26 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> openExternal(url));
         }
 
+        @JavascriptInterface public void shareWhatsApp(String id, String text) {
+            runOnUiThread(() -> {
+                if (text == null || text.isEmpty() || text.length() > 60000) {
+                    reply(id, false);
+                    return;
+                }
+                Intent intent = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+                for (String app : new String[] {"com.whatsapp", "com.whatsapp.w4b"}) {
+                    try {
+                        startActivity(intent.setPackage(app));
+                        reply(id, true);
+                        return;
+                    } catch (ActivityNotFoundException | SecurityException unavailable) {
+                        // Try the next supported WhatsApp app.
+                    }
+                }
+                reply(id, false);
+            });
+        }
+
         @JavascriptInterface public void notifyDetails(String events) {
             runOnUiThread(() -> displayNotifications(events));
         }

@@ -807,7 +807,14 @@ html[data-tema="escuro"] .missao-urgente { color: var(--cor-alerta); }
 .missao-tempo-ativo { display: block; color: var(--texto-suave); font-size: 12px; }
 .missao-itens .missao-item-interativo { align-items: center; justify-content: space-between; }
 .missao-itens .missao-item-interativo > span:first-child { min-width: 0; flex: 1; color: inherit; }
-.missao-acao-item { flex: none; min-height: 44px; padding: 4px 10px; white-space: nowrap; }
+.missao-acao-item { flex: none; max-inline-size: 45%; min-height: 44px; margin: 0; padding: 4px 10px; white-space: normal; }
+.missao-acao-item[data-acao="iniciar_item"] { background-color: #3658c5; }
+.missao-acao-item[data-acao="concluir_item"] { background-color: #24745b; }
+.missao-acao-item[data-acao="reabrir_item"] { background-color: #69439b; }
+.missao-acao-item:focus-visible { outline: 2px solid var(--cor-primaria); outline-offset: 2px; }
+.missao-acao-item:disabled { opacity: .6; }
+.missao-itens .missao-item-opcional { color: #965007; font-weight: 700; }
+html[data-tema="escuro"] .missao-itens .missao-item-opcional { color: var(--cor-alerta); }
 .linha-tempo-item.linha-tempo-expansivel { display: block; }
 .linha-tempo-expansivel summary { position: relative; cursor: pointer; display: block; padding-inline-end: 20px; }
 .linha-tempo-expansivel summary::-webkit-details-marker { display: none; }

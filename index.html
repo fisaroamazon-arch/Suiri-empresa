@@ -1165,6 +1165,7 @@
                             <option value="produtividade">Produtividade de tarefas</option>
                             <option value="frequencia">Frequência e ponto</option>
                             <option value="financeiro" selected>Vales, consumo e acerto</option>
+                            <option value="consumo">Consumo</option>
                             <option value="fechamento_caixa">Fechamento de caixa</option>
                             <option value="pedidos">Pedidos de reposição</option>
                             <option value="contas">Contas a pagar</option>
@@ -1225,13 +1226,29 @@
                         <button type="button" class="btn-secundario" id="btn-imprimir-pdf">Baixar PDF</button>
                         <button type="button" class="btn-secundario" id="relatorios-excel">Baixar Excel</button>
                         <button type="button" class="btn-secundario" id="relatorios-imprimir">Imprimir</button>
+                        <button type="button" class="btn-secundario" id="relatorios-whatsapp">Compartilhar no WhatsApp</button>
                     </div>
-                    <button type="button" class="btn-whats oculto" id="btn-whatsapp-fechamento">Abrir resumo no WhatsApp</button>
+                    <button type="button" class="btn-whats oculto" id="btn-whatsapp-fechamento">Enviar acerto ao colaborador</button>
                 </div>
                 <div id="area-resultados-relatorio"></div>
             </section>
         </main>
     </div>
+
+    <dialog id="relatorios-resumo-whatsapp" aria-labelledby="relatorios-resumo-whatsapp-titulo">
+        <div class="suiri-dialog-cabecalho">
+            <h2 id="relatorios-resumo-whatsapp-titulo">Resumo para WhatsApp</h2>
+            <button type="button" class="btn-secundario" id="relatorios-resumo-fechar" aria-label="Fechar resumo do WhatsApp">×</button>
+        </div>
+        <label class="relatorios-campo">Copie o resumo e cole na conversa escolhida.
+            <textarea id="relatorios-resumo-texto" rows="8" readonly></textarea>
+        </label>
+        <div class="relatorios-acoes">
+            <button type="button" class="btn-secundario" id="relatorios-resumo-copiar">Copiar resumo</button>
+            <button type="button" class="btn-secundario" id="relatorios-resumo-abrir">Abrir WhatsApp Web</button>
+        </div>
+        <p id="relatorios-resumo-status" role="status"></p>
+    </dialog>
 
     <!-- MODAL EXCLUSIVO: CONFERÊNCIA DE FECHAMENTO DE CAIXA ANTES DE SALVAR -->
     <div id="modal-conferencia-caixa" class="modal-overlay oculto">

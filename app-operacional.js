@@ -1344,7 +1344,7 @@ function renderizarChecklistMissao(tarefa, podeRegistrar, podeGerirTarefas) {
             totalFeitos++;
             if (autor) contagemPorPessoa.set(autor, (contagemPorPessoa.get(autor) || 0) + 1);
         }
-        const textoItem = esc(subitem.texto) + (itemObrigatorio(tarefa, subitem) ? '' : '<small>Opcional</small>');
+        const textoItem = esc(subitem.texto) + (itemObrigatorio(tarefa, subitem) ? '' : '<small class="missao-item-opcional">Opcional</small>');
         const andamento = concluido || subitem.iniciado_em ? esc(dadosHistoricosSubitem(tarefa, subitem)) : '';
         const rotulo = `<span>${textoItem}${andamento ? `<small>${andamento}</small>` : ''}</span>`;
         const podeReabrir = podeGerirTarefas || autor === usuarioAtual.id;
@@ -1352,10 +1352,9 @@ function renderizarChecklistMissao(tarefa, podeRegistrar, podeGerirTarefas) {
             return `<li><span aria-label="${concluido ? 'Feito' : 'Pendente'}">${concluido ? '✓' : '○'}</span>${rotulo}</li>`;
         }
         const acao = concluido ? 'reabrir_item' : subitem.iniciado_em ? 'concluir_item' : 'iniciar_item';
-        const nomeAcao = concluido ? 'Reabrir' : subitem.iniciado_em ? 'Finalizar' : 'Iniciar';
-        const classe = acao === 'concluir_item' ? 'btn-acao btn-concluir' : 'btn-secundario';
+        const nomeAcao = concluido ? 'Fazer novamente' : subitem.iniciado_em ? 'Finalizar' : 'Iniciar';
         return `<li class="missao-item-interativo">${rotulo}
-            <button type="button" class="${classe} missao-acao-item" data-acao="${acao}" data-subitem="${esc(subitem.id)}"
+            <button type="button" class="btn-acao missao-acao-item" data-acao="${acao}" data-subitem="${esc(subitem.id)}"
                 aria-label="${nomeAcao} subtarefa: ${esc(subitem.texto)}"
                 onclick="window.acaoTarefaSuiri(${tarefaJS}, '${acao}', ${window.atributoJS(subitem.id)}, this)">${nomeAcao}</button>
         </li>`;
