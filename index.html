@@ -125,6 +125,7 @@
         <header id="suiri-menu-fixo">
             <div class="suiri-acoes-topo">
                 <button type="button" id="suiri-menu-abrir" aria-controls="suiri-menu-lateral" aria-expanded="false"><span class="suiri-menu-icone" aria-hidden="true"></span>Menu</button>
+                <button id="suiri-atualizar-dados" type="button" class="btn-atualizar-topo" onclick="window.atualizarDadosGeral()" aria-label="Atualizar dados agora"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg></button>
             </div>
             <div class="faixa-marca suiri-marca-app">
                 <div class="suiri-marca-titulos">
@@ -161,7 +162,7 @@
         <!-- CABEÇALHO DO UTILIZADOR (TELA DE OPERAÇÃO) -->
         <header id="cabecalho-topo-usuario" class="cabecalho-app">
             <div class="perfil-info">
-                <div id="avatar-container" onclick="abrirPainelPerfil()" title="Ver Dossiê">
+                <div id="avatar-container" onclick="abrirPainelPerfil()" title="Abrir perfil">
                     <div id="avatar-placeholder" class="avatar-topo">?</div>
                     <img id="avatar-img" class="avatar-topo oculto" src="" alt="Avatar" loading="lazy">
                 </div>
@@ -171,7 +172,6 @@
                 </div>
             </div>
             <div style="display:flex; align-items:center; gap:6px;">
-                <button class="btn-atualizar-topo" onclick="window.atualizarDadosGeral()" aria-label="Atualizar dados agora"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg></button>
                 <button class="btn-travar-home destravado oculto btn-admin-only" data-tela="operacao" onclick="window.alternarTravamentoHome('operacao')" title="Definir Operação como Página Inicial">🔓</button>
             </div>
         </header>
@@ -187,7 +187,6 @@
                         <p style="font-size: 11px; color: var(--texto-suave);">Itens pendentes solicitados pela equipe</p>
                     </div>
                     <div style="display:flex; align-items:center; gap:6px;">
-                        <button class="btn-atualizar-topo" onclick="window.atualizarDadosGeral()" aria-label="Atualizar dados agora"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg></button>
                         <button class="btn-travar-home destravado oculto btn-admin-only" data-tela="gestao" onclick="window.alternarTravamentoHome('gestao')" title="Definir Gestão como Página Inicial">🔓</button>
                         <button class="btn-secundario" onclick="alternarTelas('operacao')">← Voltar</button>
                     </div>
@@ -470,41 +469,39 @@
             </section>
         </main>
 
-        <!-- PÁGINA: DOSSIÊ DO COLABORADOR COM META DE 60% -->
+        <!-- PERFIL PESSOAL -->
         <main id="conteudo-perfil" class="oculto">
             <section class="cartao-geral">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
                     <div>
                         <h3 id="perfil-pagina-nome" style="margin-bottom: 2px;">Colaborador</h3>
-                        <p style="font-size: 12px; color: var(--texto-suave);">Visão geral, metas e atividades</p>
+                        <p style="font-size: 12px; color: var(--texto-suave);">Seus dados e extrato</p>
                     </div>
                     <div style="display:flex; align-items:center; gap:6px;">
-                        <button class="btn-atualizar-topo" onclick="window.atualizarDadosGeral()" aria-label="Atualizar dados agora"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg></button>
                         <button class="btn-travar-home destravado oculto btn-admin-only" data-tela="perfil" onclick="window.alternarTravamentoHome('perfil')" title="Definir Perfil como Página Inicial">🔓</button>
                         <button class="btn-secundario" onclick="fecharPainelPerfil()">← Voltar</button>
                     </div>
                 </div>
 
-                <button type="button" class="btn-secundario perfil-abrir-configuracoes" onclick="window.suiriAbrirMenuAjustes()">Ajustes</button>
-
-                <div id="perfil-janela-aviso" class="janela-status-aviso aviso-verde" style="margin-bottom: 16px;">
-                    <span id="perfil-texto-aviso">Mural de Avisos: Todos lidos!</span>
-                </div>
-
-                <!-- BARRA DE META DE 60% DE TAREFAS -->
-                <div style="margin-bottom: 16px; background: var(--input-bg); padding: 12px; border-radius: 10px; border: var(--vidro-borda);">
-                    <div style="font-size: 13px; font-weight: 700; margin-bottom: 4px; color: var(--cor-texto);">Desempenho no turno</div>
-                    <div class="progresso-info">
-                        <span>Concluído: <strong id="perfil-texto-porcentagem">0%</strong> (<span id="perfil-qtd-tarefas">0/0</span>)</span>
-                        <span>Meta Mínima: <strong style="color:var(--cor-socio);">60%</strong></span>
+                <details class="suiri-detalhes suiri-editar-perfil" open>
+                    <summary>Editar perfil</summary>
+                    <div class="suiri-campos-perfil">
+                        <div class="suiri-form">
+                            <label>WhatsApp<input type="tel" id="input-meu-whatsapp" autocomplete="tel" placeholder="(48) 99999-9999"></label>
+                            <button type="button" class="btn-secundario" onclick="window.salvarMeuWhatsApp()">Salvar WhatsApp</button>
+                        </div>
+                        <label>Foto de perfil
+                            <input type="file" id="input-arquivo-foto-perfil" accept="image/*" onchange="window.carregarImagemParaCrop(event)">
+                        </label>
+                        <div class="suiri-form">
+                            <label>Nova senha<input type="password" id="input-nova-senha-perfil" autocomplete="new-password"></label>
+                            <label>Confirmar nova senha<input type="password" id="input-confirma-senha-perfil" autocomplete="new-password"></label>
+                            <button type="button" class="btn-secundario" onclick="window.atualizarPropriaSenha()">Atualizar senha</button>
+                        </div>
                     </div>
-                    <div class="progresso-container" style="margin-bottom: 4px;">
-                        <div class="meta-marcador" title="Meta de 60%"></div>
-                        <div id="perfil-barra-progresso" class="progresso-barra" style="width: 0%;"></div>
-                    </div>
-                    <p id="perfil-status-meta" style="font-size: 11px; color: var(--texto-suave); margin-top: 4px;">Faltam tarefas para bater a meta do dia.</p>
-                </div>
+                </details>
 
+                <p id="perfil-financeiro-status" role="status"></p>
                 <!-- BALANÇO FINANCEIRO DO COLABORADOR -->
                 <div style="background: var(--input-bg); padding: 12px; border-radius: 10px; border: var(--vidro-borda); margin-bottom: 14px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
@@ -537,50 +534,6 @@
                     </div>
                 </div>
 
-                <details class="suiri-detalhes suiri-editar-perfil">
-                    <summary>Editar perfil</summary>
-                <!-- CAMPO DE TELEFONE / WHATSAPP DO COLABORADOR -->
-                <div style="background: var(--input-bg); padding: 12px; border-radius: 10px; border: var(--vidro-borda); margin-bottom: 14px;">
-                    <span style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 6px;">📱 Meu WhatsApp</span>
-                    <div style="display: flex; gap: 6px;">
-                        <input type="tel" id="input-meu-whatsapp" placeholder="Ex: (48) 99999-9999" style="font-size: 12px; padding: 8px; flex: 2;">
-                        <button class="btn-principal" onclick="window.salvarMeuWhatsApp()" style="flex: 1; margin-top: 0; padding: 8px; font-size: 11px;">Salvar</button>
-                    </div>
-                </div>
-
-                <!-- SELEÇÃO E CORTE DE FOTO DE PERFIL (CROP 150X150 EM WEBP) -->
-                <div id="box-envio-foto-perfil" style="background: var(--input-bg); padding: 12px; border-radius: 10px; border: var(--vidro-borda); margin-bottom: 14px;">
-                    <span style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 6px;">📸 Foto de Perfil</span>
-                    <input type="file" id="input-arquivo-foto-perfil" accept="image/*" onchange="window.carregarImagemParaCrop(event)" style="font-size: 12px; padding: 6px;">
-                </div>
-
-                <!-- FORMULÁRIO DE TROCA DE SENHA PRÓPRIA -->
-                <div style="background: var(--input-bg); padding: 12px; border-radius: 10px; border: var(--vidro-borda); margin-bottom: 14px;">
-                    <span style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 8px;">🔐 Definir Minha Senha</span>
-                    <input type="password" id="input-nova-senha-perfil" placeholder="Nova senha..." style="margin-bottom: 6px;">
-                    <input type="password" id="input-confirma-senha-perfil" placeholder="Confirmar nova senha..." style="margin-bottom: 8px;">
-                    <button class="btn-principal" onclick="window.atualizarPropriaSenha()" style="margin-top: 0; padding: 8px;">Atualizar Senha</button>
-                </div>
-
-                </details>
-
-                <!-- BOTÕES DA SANFONA REESTRUTURADOS SEM QUEBRA DE LINHA -->
-                <button class="btn-acordeao-perfil" onclick="toggleSanfonaPerfil('corpo-sanfona-abertas', this)">
-                    <span class="titulo-acordeao">⏳ Minhas Tarefas em Aberto (<span id="contador-abertas-perfil">0</span>)</span>
-                    <span class="icone-expandir">+</span>
-                </button>
-                <div id="corpo-sanfona-abertas" class="oculto" style="margin-bottom: 12px;">
-                    <div id="lista-perfil-tarefas-abertas" style="display: flex; flex-direction: column; gap: 6px;"></div>
-                </div>
-
-                <button class="btn-acordeao-perfil" onclick="toggleSanfonaPerfil('corpo-sanfona-concluidas', this)">
-                    <span class="titulo-acordeao">✅ Tarefas Concluídas por Mim (<span id="contador-concluidas-perfil">0</span>)</span>
-                    <span class="icone-expandir">+</span>
-                </button>
-                <div id="corpo-sanfona-concluidas" class="oculto" style="margin-bottom: 12px;">
-                    <div id="lista-perfil-tarefas-concluidas" style="display: flex; flex-direction: column; gap: 6px;"></div>
-                </div>
-
                 <details class="suiri-detalhes" id="corpo-sanfona-financeiro">
                     <summary id="titulo-sanfona-financeiro">Vales e consumos</summary>
                     <div id="lista-perfil-financeiro" role="region" aria-label="Extrato de vales e consumos"></div>
@@ -597,9 +550,7 @@
                         <p style="font-size: 12px; color: var(--texto-suave);">Status em tempo real de cada colaborador</p>
                     </div>
                     <div class="suiri-acoes-ao-vivo">
-                        <button class="btn-atualizar-topo" onclick="window.atualizarDadosGeral()" aria-label="Atualizar dados agora"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg></button>
                         <button class="btn-travar-home destravado oculto btn-admin-only" data-tela="painel" onclick="window.alternarTravamentoHome('painel')" title="Definir Painel ao Vivo como Página Inicial">🔓</button>
-                        <button id="btn-perfil-empresa-painel" class="btn-secundario oculto btn-admin-only" data-secao-config="empresa">Configurar empresa</button>
                         <button class="btn-secundario" onclick="fecharPainelAoVivo()">← Voltar</button>
                     </div>
                 </div>
@@ -630,27 +581,18 @@
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
                     <h3 style="margin-bottom: 0;">⚙️ Gestão Administrativa</h3>
                     <div style="display:flex; align-items:center; gap:6px;">
-                        <button class="btn-atualizar-topo" onclick="window.atualizarDadosGeral()" aria-label="Atualizar dados agora"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg></button>
                         <button class="btn-travar-home destravado oculto btn-admin-only" data-tela="admin" onclick="window.alternarTravamentoHome('admin')" title="Definir Admin como Página Inicial">🔓</button>
                         <button class="btn-secundario" onclick="alternarTelas('operacao')">← Voltar</button>
                     </div>
                 </div>
 
-                <!-- BOTÃO PARA GERIR CARDÁPIO DE CONSUMO INTERNO -->
-                <div style="margin-top: 16px; border-top: var(--vidro-borda); padding-top: 14px;">
-                    <button class="btn-secundario" type="button" data-secao-config="categorias" style="width: 100%; padding: 10px;">Configurar cardápio de consumo</button>
-                </div>
             </section>
             <!-- BLOCO EM DESTAQUE: INSPEÇÃO DE EQUIPE & DESEMPENHO -->
             <section class="cartao-geral cartao-admin funcionarios-admin" id="bloco-funcionarios-admin">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                     <div>
                         <h3 style="margin-bottom: 2px; color: var(--cor-socio);">Funcionários</h3>
-                        <p style="font-size: 11px; color: var(--texto-suave);">Consulte o histórico e gerencie os dados do funcionário.</p>
-                    </div>
-                    <div style="display:flex; align-items:center; gap:6px;">
-                        <button class="btn-atualizar-topo" onclick="window.atualizarDadosGeral()" aria-label="Atualizar dados agora"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg></button>
-                        <button class="btn-secundario" onclick="alternarTelas('operacao')">← Voltar</button>
+                        <p style="font-size: 11px; color: var(--texto-suave);">Consulte o histórico e os registros do funcionário.</p>
                     </div>
                 </div>
 
@@ -660,10 +602,7 @@
                 </select>
 
                 <div id="resultado-inspecao-colab" class="oculto">
-                    <button type="button" class="btn-secundario" data-secao-config="equipe" id="suiri-atalho-editar-colab">Editar funcionário</button>
                     <p id="inspecao-livre-ponto" class="status-texto"></p>
-                    <label class="suiri-ajuste" data-suiri-admin><span>Livre ponto neste perfil</span>
-                        <input type="checkbox" id="inspecao-controle-livre-ponto"></label>
                     <button type="button" class="btn-secundario suiri-atalho-lancar-vale oculto" id="atalho-vale-inspecao" onclick="window.abrirLancamentoValeColaborador(document.getElementById('select-inspecionar-colab').value)">
                         Lançar vale
                     </button>
@@ -1182,7 +1121,6 @@
                         <button class="btn-pedido" onclick="criarPedidoCompra()" style="flex: 1; margin-top:0;">Avisar</button>
                     </div>
                 </div>
-                <button type="button" class="btn-secundario" data-secao-config="categorias">Configurar categorias</button>
                 <div id="lista-pedidos"></div>
             </section>
 
@@ -1634,20 +1572,26 @@
             </div>
             <p id="suiri-desempenho-status" role="status"></p>
             <div id="suiri-desempenho-dados" hidden>
+                <p id="suiri-desempenho-periodo"></p>
                 <dl class="suiri-desempenho-totais">
                     <div><dt>Horas trabalhadas</dt><dd id="suiri-desempenho-jornada"></dd></div>
+                    <div><dt>Horas de descanso</dt><dd id="suiri-desempenho-descanso"></dd></div>
                     <div><dt>Tempo em tarefas</dt><dd id="suiri-desempenho-atividade"></dd></div>
-                    <div><dt>Tarefas com participação</dt><dd id="suiri-desempenho-conclusoes"></dd></div>
-                    <div><dt>Turnos encerrados</dt><dd id="suiri-desempenho-quantidade-turnos"></dd></div>
+                    <div><dt>Tarefas no mês</dt><dd id="suiri-desempenho-conclusoes"></dd></div>
                 </dl>
                 <p id="suiri-desempenho-nota"></p>
-                <details class="suiri-desempenho-detalhes">
+                <details class="suiri-desempenho-detalhes" open>
                     <summary>Tarefas realizadas</summary>
+                    <div id="suiri-desempenho-filtro" role="group" aria-label="Período das tarefas">
+                        <button type="button" class="btn-secundario" data-periodo-tarefas="hoje" aria-pressed="true">Hoje</button>
+                        <button type="button" class="btn-secundario" data-periodo-tarefas="mes" aria-pressed="false">Mês</button>
+                    </div>
                     <p id="suiri-desempenho-participacao"></p>
                     <ul id="suiri-desempenho-tarefas"></ul>
                 </details>
                 <details class="suiri-desempenho-detalhes">
                     <summary>Entradas e saídas</summary>
+                    <p>Turnos encerrados no período: <span id="suiri-desempenho-quantidade-turnos"></span></p>
                     <ul id="suiri-desempenho-turnos"></ul>
                 </details>
             </div>

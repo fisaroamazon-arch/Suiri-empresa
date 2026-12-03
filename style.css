@@ -91,16 +91,7 @@ html[data-tema="escuro"] {
     }html[data-tema="escuro"] .dropdown-admin .dropdown-titulo-secao {
         color: #034078 !important;
         font-weight: 800 !important;
-    }html[data-tema="escuro"] .linha-tempo-container { background: #1e293b !important; border-color: #334155 !important; }html[data-tema="escuro"] .linha-tempo-item { background: #0f172a !important; border-color: #334155 !important; color: #f8fafc !important; }html[data-tema="escuro"] .cartao-compra-pendente { background: rgba(220, 38, 38, 0.12) !important; border-color: #ef4444 !important; }html[data-tema="escuro"] .cartao-compra-comprado { background: rgba(4, 120, 87, 0.12) !important; border-color: #10b981 !important; }html[data-tema="escuro"] .badge-cat-compras { background: #334155 !important; color: #cbd5e1 !important; }html[data-tema="escuro"] .consumo-item-linha { background: #0f172a !important; border-color: #334155 !important; }html[data-tema="escuro"] .autocomplete-dropdown { background: #0f172a !important; border-color: #334155 !important; }html[data-tema="escuro"] .autocomplete-item { border-bottom-color: #1e293b !important; color: #f8fafc !important; }html[data-tema="escuro"] .autocomplete-item:hover { background: #1e293b !important; }html[data-tema="escuro"] .autocomplete-item-preco { color: #5eead4 !important; }html[data-tema="escuro"] .cartao-conta-item { background: #0f172a !important; border-color: #334155 !important; }html[data-tema="escuro"] .alerta-contas-dia { background: rgba(234, 88, 12, 0.15) !important; border-color: #ea580c !important; color: #fdba74 !important; }html[data-tema="escuro"] .camera-leitor-box { background: #020617 !important; border-color: #334155 !important; }html[data-tema="escuro"] .painel-unificado-bloco { background: #1e293b !important; border-color: #334155 !important; }html[data-tema="escuro"] .secao-topo-filtro-gestao { background: #0f172a !important; border-color: #334155 !important; }html[data-tema="escuro"] .btn-acordeao-perfil {
-        background: #1e293b !important;
-        border-color: #334155 !important;
-        color: #f8fafc !important;
-    }html[data-tema="escuro"] .btn-acordeao-perfil:hover {
-        background: #334155 !important;
-    }html[data-tema="escuro"] .btn-acordeao-perfil span.icone-expandir {
-        background: rgba(94, 234, 212, 0.12) !important;
-        color: #5eead4 !important;
-    }html[data-tema="escuro"] .perfil-item-financeiro-linha {
+    }html[data-tema="escuro"] .linha-tempo-container { background: #1e293b !important; border-color: #334155 !important; }html[data-tema="escuro"] .linha-tempo-item { background: #0f172a !important; border-color: #334155 !important; color: #f8fafc !important; }html[data-tema="escuro"] .cartao-compra-pendente { background: rgba(220, 38, 38, 0.12) !important; border-color: #ef4444 !important; }html[data-tema="escuro"] .cartao-compra-comprado { background: rgba(4, 120, 87, 0.12) !important; border-color: #10b981 !important; }html[data-tema="escuro"] .badge-cat-compras { background: #334155 !important; color: #cbd5e1 !important; }html[data-tema="escuro"] .consumo-item-linha { background: #0f172a !important; border-color: #334155 !important; }html[data-tema="escuro"] .autocomplete-dropdown { background: #0f172a !important; border-color: #334155 !important; }html[data-tema="escuro"] .autocomplete-item { border-bottom-color: #1e293b !important; color: #f8fafc !important; }html[data-tema="escuro"] .autocomplete-item:hover { background: #1e293b !important; }html[data-tema="escuro"] .autocomplete-item-preco { color: #5eead4 !important; }html[data-tema="escuro"] .cartao-conta-item { background: #0f172a !important; border-color: #334155 !important; }html[data-tema="escuro"] .alerta-contas-dia { background: rgba(234, 88, 12, 0.15) !important; border-color: #ea580c !important; color: #fdba74 !important; }html[data-tema="escuro"] .camera-leitor-box { background: #020617 !important; border-color: #334155 !important; }html[data-tema="escuro"] .painel-unificado-bloco { background: #1e293b !important; border-color: #334155 !important; }html[data-tema="escuro"] .secao-topo-filtro-gestao { background: #0f172a !important; border-color: #334155 !important; }html[data-tema="escuro"] .perfil-item-financeiro-linha {
         background: #0f172a !important;
         border-color: #334155 !important;
     }html[data-tema="escuro"] .btn-travar-home, html[data-tema="escuro"] .btn-atualizar-topo {
@@ -421,59 +412,6 @@ button { font-family: 'Inter', sans-serif; outline: none; }
     }
 }
 
-/* ================================================= */
-/* 📱 BOTÕES REFINADOS DA SANFONA DO PERFIL          */
-/* ================================================= */
-.btn-acordeao-perfil {
-    width: 100%;
-    display: flex !important;
-    flex-direction: row !important;
-    justify-content: space-between !important;
-    align-items: center !important;
-    padding: 12px 14px !important;
-    background: #ffffff;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 12px;
-    margin-bottom: 8px;
-    cursor: pointer;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-    box-sizing: border-box;
-}
-
-.btn-acordeao-perfil:hover {
-    background: #f8fafc;
-    border-color: var(--cor-primaria);
-}
-
-.btn-acordeao-perfil .titulo-acordeao {
-    display: flex !important;
-    align-items: center !important;
-    gap: 6px !important;
-    font-size: 13px !important;
-    font-weight: 700 !important;
-    color: var(--cor-texto) !important;
-    white-space: nowrap !important;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.btn-acordeao-perfil span.icone-expandir {
-    font-size: 15px !important;
-    font-weight: 800 !important;
-    color: var(--cor-primaria) !important;
-    width: 24px !important;
-    height: 24px !important;
-    min-width: 24px !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    background: rgba(15, 76, 92, 0.08);
-    border-radius: 6px;
-    margin-left: 8px;
-    line-height: 1;
-}
-
 .perfil-item-financeiro-linha {
     background: #ffffff;
     border: 1px solid #e2e8f0;
@@ -625,20 +563,6 @@ button { font-family: 'Inter', sans-serif; outline: none; }
 .barra-nivel-categoria { background: #e2e8f0; border-radius: 4px; height: 6px; width: 100%; position: relative; margin-bottom: 8px; overflow: hidden; }
 @media (prefers-color-scheme: dark) { .barra-nivel-categoria { background: #334155; } }
 .progresso-nivel-categoria { background: var(--cor-sucesso); height: 100%; width: 0%; transition: width 0.45s cubic-bezier(0.16, 1, 0.3, 1); border-radius: 4px; position: relative; overflow: hidden; }
-
-/* BARRA DE PRODUTIVIDADE COM MARCADOR DE META A 60% */
-.progresso-container { 
-    background: #e2e8f0; border-radius: 8px; height: 16px; width: 100%; 
-    position: relative; margin: 8px 0 20px 0; overflow: hidden; 
-}
-@media (prefers-color-scheme: dark) { .progresso-container { background: #334155; } }
-.progresso-barra { background: var(--cor-sucesso); height: 100%; width: 0%; transition: width 0.45s cubic-bezier(0.16, 1, 0.3, 1); position: relative; overflow: hidden; }
-.progresso-info { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--texto-suave); margin-bottom: 4px; }
-.meta-marcador { 
-    position: absolute; top: 0; bottom: 0; left: 60%; width: 2px; 
-    background: rgba(15, 23, 42, 0.4); z-index: 5; height: 100%;
-}
-@media (prefers-color-scheme: dark) { .meta-marcador { background: rgba(255, 255, 255, 0.4); } }
 
 /* CARTÕES DE TAREFAS */
 .cartao-lista { 

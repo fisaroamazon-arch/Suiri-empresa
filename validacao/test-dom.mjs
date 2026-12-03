@@ -56,6 +56,11 @@ async function responderOperacao(selector, pergunta, confirmar = true) {
 }
 async function submit(id){const f=el(id);const e=new win.Event('submit',{bubbles:true,cancelable:true});Object.defineProperty(e,'submitter',{value:f.querySelector('[type="submit"]')});f.dispatchEvent(e);await fila;}
 function nav(t){win.alternarTelas(t);}
+function abrirAjuste(secao) {
+    if (!el('suiri-menu-lateral').open) click('#suiri-menu-abrir');
+    if (el('suiri-menu-configuracoes').hidden) click('#suiri-menu-ajustes');
+    click(`#suiri-menu-configuracoes [data-secao-config="${secao}"]`);
+}
 await abrir(users['admin@example.com'], () => {
     const carregarEmpresa = win.carregarDadosEmpresa;
     let liberar;
@@ -86,6 +91,10 @@ assert.ok(el('conteudo-configuracoes').classList.contains('oculto'));
 click('[data-secao-config="aparencia"]');
 assert.equal(el('suiri-menu-lateral').open, false);
 assert.equal(el('suiri-menu-ranking').previousElementSibling.dataset.telaSuiri, 'perfil');
+assert.equal(win.document.querySelectorAll('.btn-atualizar-topo').length, 1);
+assert.equal(el('perfil-barra-progresso'), null);
+assert.equal(el('conteudo-perfil').querySelector('#suiri-desempenho-tarefas'), null);
+assert.ok(el('conteudo-perfil').contains(el('input-arquivo-foto-perfil')));
 assert.equal(el('suiri-config-aparencia').hidden, false);
 assert.equal(el('suiri-config-notificacoes').hidden, true);
 assert.equal(el('suiri-menu-ajustes').getAttribute('aria-current'), 'page');
@@ -472,7 +481,8 @@ await db.exec(fs.readFileSync('banco/03_LOCALIZACAO_EMPRESA.sql', 'utf8'));
 await win.salvarDadosEmpresa();
 assert.equal(modalEmpresaFechado(), true);
 await abrir(users['admin@example.com']);
-await esperar(() => !el('btn-perfil-empresa-painel').classList.contains('oculto'));
+abrirAjuste('empresa');
+assert.ok(!el('suiri-config-empresa').hidden);
 await win.carregarDadosEmpresa();
 abrirEmpresa();
 assert.equal(el('empresa-localizacao').value, '-27.5, -48.5');
@@ -705,7 +715,9 @@ nav('admin');
 const colaboradorConfig = users['staff@example.com'].id;
 el('select-inspecionar-colab').value = colaboradorConfig;
 await win.selecionarFuncionarioAdmin(colaboradorConfig);
-click('#suiri-atalho-editar-colab');
+abrirAjuste('equipe');
+el('suiri-config-colaborador').value = colaboradorConfig;
+el('suiri-config-colaborador').dispatchEvent(new win.Event('change'));
 assert.ok(el('suiri-config-equipe').open);
 assert.equal(el('suiri-config-colaborador').value, colaboradorConfig);
 assert.ok(el('suiri-config-equipe').contains(el('admin-box-permissoes')));
@@ -714,7 +726,7 @@ assert.ok(!el('admin-box-permissoes').classList.contains('oculto'));
 const pontoConfig = el('suiri-config-livre-ponto');
 assert.equal(pontoConfig.checked, true);
 click(pontoConfig);
-await esperar(() => !el('inspecao-controle-livre-ponto').checked);
+await esperar(() => el('inspecao-livre-ponto').textContent.includes('desativado'));
 await win.carregarPainelAoVivo();
 assert.match(el('grade-colaboradores-painel').textContent, /Dispensado de ponto/);
 assert.doesNotMatch(el('grade-colaboradores-painel').textContent, /Administrador/);
@@ -724,7 +736,7 @@ assert.doesNotMatch(el('grade-colaboradores-painel').textContent, /Funcionária/
 assert.ok(![...el('filtro-historico-colab').options].some(o => o.value === colaboradorConfig));
 await como(db, adminMissao, 'update perfis set is_socio=false where id=$1', [colaboradorConfig]);
 click(pontoConfig);
-await esperar(() => el('inspecao-controle-livre-ponto').checked);
+await esperar(() => el('inspecao-livre-ponto').textContent.includes('ativo'));
 const editorCargo = sel('#suiri-config-equipe details form');
 editorCargo.querySelector('input').value = 'Atendimento de salão';
 click(editorCargo.querySelector('button'));
