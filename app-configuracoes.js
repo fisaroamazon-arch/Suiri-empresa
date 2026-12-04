@@ -2,6 +2,8 @@
     const el = id => document.getElementById(id);
     const pagina = el('conteudo-configuracoes');
     const cartao = pagina.querySelector('.cartao-geral');
+    const cartaoEmpresa = el('conteudo-minha-empresa').querySelector('.cartao-geral');
+    const cartaoEquipe = el('suiri-equipe-cartao');
     const titulo = cartao.querySelector('h2');
     const menu = el('suiri-menu-configuracoes');
     const horarioPadrao = {
@@ -10,7 +12,7 @@
         suiri_entrada_prevista: '09:30',
         suiri_falta_a_partir: '14:30'
     };
-    const podeEditarEquipe = () => ['setores', 'financeiro'].some(window.podeSuiri);
+    const podeEditarEquipe = () => !!perfilAtual?.is_admin || ['setores', 'financeiro'].some(window.podeSuiri);
     const empresaDaSessao = () => empresaAtualId != null && String(dadosEmpresaAtual?.id) === String(empresaAtualId)
         ? dadosEmpresaAtual : null;
 
@@ -21,7 +23,8 @@
     }
 
     const grupos = new Map();
-    function agrupar(id, titulo, nodes) {
+    const areas = new Map();
+    function agrupar(id, titulo, nodes, area = 'empresa') {
         const grupo = document.createElement('details');
         grupo.id = 'suiri-config-' + id;
         grupo.className = 'suiri-config-grupo';
@@ -32,13 +35,15 @@
         corpo.className = 'suiri-config-corpo';
         corpo.append(...nodes.filter(Boolean));
         grupo.append(resumo, corpo);
-        cartao.append(grupo);
+        const destino = {configuracoes:cartao,empresa:cartaoEmpresa,admin:cartaoEquipe}[area];
+        destino.append(grupo);
         grupos.set(id, grupo);
+        areas.set(id, area);
         return grupo;
     }
 
     const empresa = el('ajustes-empresa-nome').closest('.suiri-ajuste');
-    agrupar('empresa', 'Empresa, ponto e setores', [empresa, el('suiri-ajustes-setores')]);
+    agrupar('empresa', 'Cadastro, ponto e setores', [empresa, el('suiri-ajustes-setores')]);
     const formulario = document.createElement('form');
     formulario.id = 'suiri-form-horarios';
     formulario.className = 'suiri-form';
@@ -93,7 +98,16 @@
     const salvarCargo = formCargo.querySelector('button');
     const statusCargo = formCargo.querySelector('[role="status"]');
     const cargoPerfil = dadosColab.querySelector('#suiri-cargo-personalizado');
-    agrupar('equipe', 'Equipe, cargos e permissões', [editorCatalogo, editorEquipe]);
+    const inspecao = el('bloco-funcionarios-admin');
+    inspecao.firstElementChild.remove();
+    inspecao.classList.remove('cartao-geral', 'cartao-admin');
+    agrupar('registros', 'Registros, Livro ponto e pagamentos', [inspecao], 'admin');
+    const vales = el('cartao-financeiro-gerencial');
+    vales.hidden = false;
+    vales.classList.remove('cartao-geral');
+    agrupar('vales', 'Vales e consumo da equipe', [vales], 'admin');
+    agrupar('equipe', 'Cadastro, cargos e permissões', [editorCatalogo, editorEquipe], 'admin');
+    agrupar('convites', 'Convidar funcionário', [], 'admin');
 
     const rotuloCargo = codigo => cargos.get(codigo) || padraoCargos[codigo];
     const cargoDe = pessoa => rotuloCargo(pessoa.suiri_cargo_personalizado) || rotuloCargo(
@@ -214,61 +228,66 @@
     gamificacao.setAttribute('data-suiri-admin', '');
     gamificacao.addEventListener('toggle', () => { if (gamificacao.open) recompensas.abrir(); });
     const aparencia = agrupar('aparencia', 'Aparência', [el('suiri-tema').closest('.suiri-ajuste'),
-        el('suiri-visual').closest('.suiri-visual-ajustes'), el('suiri-gestos').closest('.suiri-ajuste')]);
+        el('suiri-visual').closest('.suiri-visual-ajustes'), el('suiri-gestos').closest('.suiri-ajuste')], 'configuracoes');
     const notificacoes = pagina.querySelector('.suiri-alertas-ajustes');
     notificacoes.querySelector('h2')?.remove();
     notificacoes.classList.remove('cartao-geral');
-    const avisos = agrupar('notificacoes', 'Notificações', [notificacoes]);
+    const avisos = agrupar('notificacoes', 'Notificações', [notificacoes], 'configuracoes');
+    const exclusaoEmpresa = cartao.querySelector('.suiri-zona-exclusao [data-suiri-admin]');
+    agrupar('exclusao-empresa', 'Excluir empresa', [exclusaoEmpresa]);
     const conta = agrupar('conta', 'Conta e aplicativo', [cartao.querySelector('.suiri-baixar-apk'),
         cartao.querySelector('[onclick="fazerLogoff()"]'), cartao.querySelector('.suiri-zona-exclusao'),
-        el('fila-antiga-aviso')]);
+        el('fila-antiga-aviso')], 'configuracoes');
     agrupar('navegacao', 'Atalhos do menu', [el('suiri-ajustes-navegacao')]);
-    agrupar('convites', 'Convidar usuário', []);
     const principais = ['aparencia', 'notificacoes', 'conta'];
-    const empresaEquipe = ['empresa', 'funcionamento', 'equipe', 'convites', 'categorias', 'ferramentas', 'gamificacao', 'navegacao'];
-    const podeAbrirSecao = chave => principais.includes(chave)
-        || (chave === 'equipe' && podeEditarEquipe())
-        || (chave === 'categorias' && ['compras', 'gestao', 'contas'].some(window.podeSuiri))
-        || (empresaEquipe.includes(chave) && !!perfilAtual?.is_admin);
-
-    const subMenu = document.createElement('details');
-    const resumoEmpresa = document.createElement('summary');
-    resumoEmpresa.textContent = 'Empresa e equipe';
-    subMenu.append(resumoEmpresa);
+    function podeAbrirSecao(chave) {
+        if (principais.includes(chave)) return true;
+        if (chave === 'registros') return suiriPodeConsultarEquipe();
+        if (chave === 'vales') return window.podeSuiri('financeiro');
+        if (chave === 'equipe') return podeEditarEquipe();
+        if (chave === 'categorias' && ['compras','gestao','contas'].some(window.podeSuiri)) return true;
+        return !!perfilAtual?.is_admin;
+    }
     const botoes = new Map();
     let secaoAtual = 'aparencia';
-    for (const chave of [...principais, ...empresaEquipe]) {
+    for (const chave of principais) {
         const grupo = grupos.get(chave);
         const botao = document.createElement('button');
         botao.type = 'button';
         botao.dataset.secaoConfig = chave;
         botao.setAttribute('aria-controls', grupo.id);
         botao.textContent = grupo.querySelector('summary').textContent;
-        (principais.includes(chave) ? menu : subMenu).append(botao);
+        menu.append(botao);
         botoes.set(chave, botao);
     }
-    menu.append(subMenu);
     cartao.append(aparencia, avisos, conta);
 
     function prepararMenu() {
         for (const [chave, botao] of botoes) {
-            botao.hidden = !podeAbrirSecao(chave);
             if (chave === secaoAtual && !pagina.classList.contains('oculto')) {
                 botao.setAttribute('aria-current', 'page');
             } else botao.removeAttribute('aria-current');
         }
-        subMenu.hidden = !empresaEquipe.some(podeAbrirSecao);
-        if (empresaEquipe.includes(secaoAtual) && !pagina.classList.contains('oculto')) subMenu.open = true;
     }
 
-    function mostrarSecao(chave = secaoAtual) {
-        secaoAtual = grupos.has(chave) && podeAbrirSecao(chave) ? chave : 'aparencia';
+    function atualizarVisibilidade() {
         for (const [id, grupo] of grupos) {
-            const aberto = id === secaoAtual;
-            grupo.hidden = !aberto;
-            grupo.open = aberto;
+            grupo.hidden = areas.get(id) === 'configuracoes' ? id !== secaoAtual : !podeAbrirSecao(id);
+            if (grupo.hidden) grupo.open = false;
         }
-        titulo.textContent = botoes.get(secaoAtual).textContent;
+    }
+
+    function mostrarArea(area, chave) {
+        if (area === 'configuracoes') {
+            if (principais.includes(chave)) secaoAtual = chave;
+            titulo.textContent = botoes.get(secaoAtual).textContent;
+        }
+        atualizarVisibilidade();
+        for (const [id, grupo] of grupos) {
+            if (areas.get(id) === area && !grupo.hidden) {
+                grupo.open = id === (area === 'configuracoes' ? secaoAtual : chave);
+            }
+        }
         prepararMenu();
     }
 
@@ -302,7 +321,7 @@
     const status = formulario.querySelector('[role="status"]');
     let salvando = false;
     function atualizar() {
-        if (!podeAbrirSecao(secaoAtual) && !pagina.classList.contains('oculto')) mostrarSecao('aparencia');
+        atualizarVisibilidade();
         prepararMenu();
         window.suiriConvites?.atualizarAdmin();
         recompensas.atualizarSessao();
@@ -353,12 +372,12 @@
 
     menu.addEventListener('click', evento => {
         const chave = evento.target.closest('[data-secao-config]')?.dataset.secaoConfig;
-        if (!grupos.has(chave) || !podeAbrirSecao(chave)) return;
+        if (!principais.includes(chave)) return;
         el('suiri-menu-lateral').close();
         window.alternarTelas('configuracoes', chave);
         titulo.tabIndex = -1;
         titulo.focus({preventScroll: true});
     });
     window.suiriConfiguracoes = {horarios, atualizar, selecionarColaborador, podeEditarEquipe,
-        atualizarPontoRelatorio, carregarCargos, cargoDe, mostrarSecao, prepararMenu};
+        atualizarPontoRelatorio, carregarCargos, cargoDe, mostrarArea, prepararMenu, areaDaSecao: chave => areas.get(chave)};
 })();

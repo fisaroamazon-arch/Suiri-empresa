@@ -168,7 +168,7 @@
             <button id="btn-tela-gestao" class="btn-topo btn-topo-gestao-unificada oculto" onclick="alternarTelas('gestao')">🛍️ Gestão</button>
             <button id="btn-tela-painel" class="btn-topo oculto" onclick="abrirPainelAoVivo()">Painel</button>
             <button id="btn-tela-relatorios" class="btn-topo oculto" onclick="alternarTelas('relatorios')">Relatórios</button>
-            <button id="btn-tela-admin" class="btn-topo oculto" onclick="alternarTelas('admin')">Admin</button>
+            <button id="btn-tela-admin" class="btn-topo oculto" onclick="alternarTelas('admin')">Equipe</button>
             <button id="btn-tela-operacao" class="btn-topo oculto" onclick="alternarTelas('operacao')">Voltar</button>
             <button id="btn-tela-perfil" class="btn-topo" onclick="abrirPainelPerfil()">👤 Perfil</button>
             <button id="btn-sair" class="btn-topo btn-topo-sair" onclick="fazerLogoff()">Sair</button>
@@ -582,11 +582,11 @@
 
         <!-- PÁGINA: CONFIGURAÇÕES ADMINISTRATIVAS (ADMIN, SÓCIOS E GERENTES) -->
         <main id="conteudo-admin" class="oculto">
-            <section class="cartao-geral cartao-admin" data-suiri-admin>
+            <section id="suiri-equipe-cartao" class="cartao-geral cartao-admin">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
-                    <h3 style="margin-bottom: 0;">⚙️ Gestão Administrativa</h3>
+                    <h2 style="margin-bottom: 0;">Equipe</h2>
                     <div style="display:flex; align-items:center; gap:6px;">
-                        <button class="btn-travar-home destravado oculto btn-admin-only" data-tela="admin" onclick="window.alternarTravamentoHome('admin')" title="Definir Admin como Página Inicial">🔓</button>
+                        <button class="btn-travar-home destravado oculto btn-admin-only" data-tela="admin" onclick="window.alternarTravamentoHome('admin')" title="Definir Equipe como Página Inicial">🔓</button>
                         <button class="btn-secundario" onclick="alternarTelas('operacao')">← Voltar</button>
                     </div>
                 </div>
@@ -889,6 +889,12 @@
         </main>
 
         <!-- PÁGINA OPERACIONAL PRINCIPAL -->
+        <main id="conteudo-minha-empresa" class="oculto">
+            <section class="cartao-geral">
+                <h2>Minha empresa</h2>
+            </section>
+        </main>
+
         <main id="conteudo-operacional">
             <button type="button" id="btn-ponto-encerrar-anterior" class="btn-secundario oculto">Encerrar turno anterior</button>
             <section id="cartao-registro-ponto" class="cartao-geral cartao-ponto" aria-labelledby="ponto-titulo">
@@ -1629,6 +1635,7 @@
             </header>
             <nav id="suiri-nav" aria-label="Navegação principal"></nav>
             <button type="button" id="suiri-menu-ranking" data-suiri-menu-acao="ranking" aria-haspopup="dialog" aria-controls="suiri-desempenho"><span aria-hidden="true">♜</span><span>Ranking</span></button>
+            <button type="button" id="suiri-menu-empresa" data-tela-suiri="empresa" aria-controls="conteudo-minha-empresa" hidden><span aria-hidden="true">▥</span><span>Minha empresa</span></button>
             <button type="button" id="suiri-menu-ajustes" data-suiri-menu-acao="configuracoes" aria-controls="suiri-menu-configuracoes" aria-expanded="false"><span aria-hidden="true">☷</span><span>Ajustes</span></button>
             <div id="suiri-menu-configuracoes" aria-label="Seções de Ajustes" hidden></div>
         </div>

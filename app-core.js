@@ -302,7 +302,7 @@ window.ajustarTextoValePorSocio = function(funcId) {
 
 window.abrirLancamentoValeColaborador = function(funcId) {
     if (!window.podeSuiri?.('financeiro')) return;
-    window.alternarTelas('gestao', 'vales');
+    window.alternarTelas('admin', 'vales');
     const selecao = document.getElementById('select-func-vale');
     if (!selecao) return;
     if (funcId) {

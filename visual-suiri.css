@@ -1200,7 +1200,7 @@ html[data-suiri-plataforma="android"] #suiri-menu-abrir {
 }
 #suiri-menu-lateral .suiri-nav-icon { flex: none; display: inline-grid; place-items: center; }
 #suiri-menu-lateral svg { width: 20px; height: 20px; }
-#suiri-menu-lateral button[hidden], #suiri-menu-configuracoes[hidden], #suiri-menu-configuracoes details[hidden] {
+#suiri-menu-lateral button[hidden], #suiri-menu-configuracoes[hidden] {
     display: none;
 }
 #suiri-menu-configuracoes {
@@ -1208,13 +1208,6 @@ html[data-suiri-plataforma="android"] #suiri-menu-abrir {
     padding-inline-start: 9px;
     border-inline-start: 1px solid var(--line);
 }
-#suiri-menu-configuracoes summary {
-    padding: 10px 8px;
-    min-height: 44px;
-    cursor: pointer;
-    font-weight: 650;
-}
-#suiri-menu-configuracoes details [data-secao-config] { padding-inline-start: 16px; }
 #suiri-menu-ajustes::after {
     content: ''; width: 7px; height: 7px; margin-inline-start: auto;
     border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
@@ -1223,6 +1216,7 @@ html[data-suiri-plataforma="android"] #suiri-menu-abrir {
 #suiri-menu-ajustes[aria-expanded="true"]::after { transform: rotate(225deg); }
 #conteudo-configuracoes :is(.suiri-config-grupo > summary, .suiri-config-grupo[hidden]) { display: none; }
 #conteudo-configuracoes .suiri-config-grupo { border: 0; }
+:is(#conteudo-minha-empresa, #suiri-equipe-cartao) .suiri-config-grupo[hidden] { display: none; }
 #suiri-menu-ajustes { margin-top: 10px; }
 @media (prefers-reduced-motion: no-preference) {
     html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) #suiri-menu-lateral[open] {

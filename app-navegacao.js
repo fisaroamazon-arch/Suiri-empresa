@@ -29,7 +29,7 @@
     const salvarBotao = form.querySelector('[type="submit"]');
     const restaurar = document.getElementById('suiri-atalhos-padrao');
     const recarregar = document.getElementById('suiri-atalhos-recarregar');
-    const catalogo = new Map(suiriTelas.filter(([id]) => id !== 'configuracoes').map(([id, , , nome]) => [id, nome]));
+    const catalogo = new Map(suiriTelas.filter(([id]) => !suiriTelasNaoConfiguraveis.includes(id)).map(([id, , , nome]) => [id, nome]));
     const fixos = ['operacao', 'perfil'];
     let estado;
 
@@ -143,12 +143,12 @@
                 if (!atual.pronto) atual.mensagem = 'Não foi possível carregar os atalhos.';
             } finally {
                 atual.consulta = null;
-                if (contexto() === atual && suiriTelaAtual === 'configuracoes' && !atual.salvando && !atual.rascunho) {
+                if (contexto() === atual && suiriTelaAtual === 'empresa' && !atual.salvando && !atual.rascunho) {
                     renderizar(atual);
                 }
             }
         })();
-        if (suiriTelaAtual === 'configuracoes' && !atual.pronto) renderizar(atual);
+        if (suiriTelaAtual === 'empresa' && !atual.pronto) renderizar(atual);
         return atual.consulta;
     }
 
@@ -184,7 +184,7 @@
             atual.mensagem = 'Não foi possível salvar os atalhos. Tente novamente.';
         } finally {
             atual.salvando = false;
-            if (contexto() === atual && suiriTelaAtual === 'configuracoes') renderizar(atual);
+            if (contexto() === atual && suiriTelaAtual === 'empresa') renderizar(atual);
         }
     }
 
@@ -200,7 +200,7 @@
 
     function atualizarPadrao() {
         const atual = contexto();
-        if (suiriTelaAtual === 'configuracoes' && atual?.pronto && atual.atalhos === null && atual.rascunho === null) {
+        if (suiriTelaAtual === 'empresa' && atual?.pronto && atual.atalhos === null && atual.rascunho === null) {
             renderizar(atual);
         }
     }

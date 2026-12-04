@@ -60,8 +60,11 @@ async function submit(id){const f=el(id);const e=new win.Event('submit',{bubbles
 function nav(t){win.alternarTelas(t);}
 function abrirAjuste(secao) {
     if (!el('suiri-menu-lateral').open) click('#suiri-menu-abrir');
-    if (el('suiri-menu-configuracoes').hidden) click('#suiri-menu-ajustes');
-    click(`#suiri-menu-configuracoes [data-secao-config="${secao}"]`);
+    const pagina = secao === 'equipe' ? 'admin' : 'empresa';
+    click(`#suiri-menu-lateral [data-tela-suiri="${pagina}"]`);
+    const grupo = el('suiri-config-' + secao);
+    assert.ok(!grupo.hidden && !grupo.open);
+    click(grupo.querySelector('summary'));
 }
 await abrir(users[emailsTeste.admin], () => {
     const carregarEmpresa = win.carregarDadosEmpresa;
@@ -106,6 +109,28 @@ assert.equal(el('suiri-config-notificacoes').hidden, true);
 assert.equal(el('suiri-menu-ajustes').getAttribute('aria-current'), 'page');
 assert.equal(el('suiri-tela-nome').textContent, 'Ajustes');
 assert.ok(!el('conteudo-configuracoes').classList.contains('oculto'));
+assert.deepEqual([...el('suiri-menu-configuracoes').querySelectorAll('[data-secao-config]')].map(b => b.dataset.secaoConfig),
+    ['aparencia','notificacoes','conta']);
+assert.equal(sel('#suiri-nav [data-tela-suiri="admin"] span:last-child').textContent, 'Equipe');
+assert.equal(el('suiri-menu-empresa').textContent.trim(), 'Minha empresa');
+assert.equal(el('suiri-menu-empresa').hidden, false);
+assert.ok(el('conteudo-minha-empresa').contains(el('suiri-form-horarios')));
+assert.ok(el('conteudo-admin').contains(el('suiri-config-convites')));
+assert.ok(el('conteudo-admin').contains(el('form-lancar-vale')));
+assert.ok(el('conteudo-minha-empresa').contains(sel('[data-suiri-acao="excluir-empresa"]')));
+assert.ok(el('conteudo-configuracoes').contains(sel('[data-suiri-acao="excluir-conta"]')));
+click('#suiri-menu-abrir');
+click('#suiri-menu-empresa');
+assert.equal(el('suiri-menu-empresa').getAttribute('aria-current'), 'page');
+assert.ok(!el('conteudo-minha-empresa').classList.contains('oculto'));
+assert.equal(el('conteudo-minha-empresa').querySelectorAll('.suiri-config-grupo[open]').length, 0);
+click('#suiri-menu-abrir');
+click('#suiri-nav [data-tela-suiri="admin"]');
+assert.ok(!el('conteudo-admin').classList.contains('oculto'));
+assert.equal(el('conteudo-admin').querySelectorAll('.suiri-config-grupo[open]').length, 0);
+win.abrirLancamentoValeColaborador();
+assert.ok(el('suiri-config-vales').open);
+assert.ok(!el('suiri-config-registros').open);
 nav('operacao');
 await esperar(() => el('suiri-nome-empresa').textContent === 'Suiri • Empresa de teste');
 assert.equal(el('suiri-alterar-logo-empresa').hidden, false);
@@ -589,7 +614,7 @@ await abrir(users[emailsTeste.admin]);
 console.log('Sessão por empresa: perfil existente, vínculo inativo e retomada após reativação passaram.');
 
 await db.exec(fs.readFileSync('banco/12_DEPENDENCIAS_MODULOS.sql', 'utf8'));
-nav('configuracoes');
+nav('empresa');
 await esperar(() => el('suiri-ranking-config-status').textContent.includes('Depende de Tarefas.'));
 assert.equal(el('suiri-ranking-habilitado').disabled, false);
 console.log('Ajustes do ranking mostram a dependência de Tarefas: PASS');
@@ -638,7 +663,7 @@ await abrir(users[emailsTeste.admin]);
 console.log('Janela de desempenho: ranking legado, XP acumulado, níveis, conquistas e isolamento passaram.');
 
 await db.exec(fs.readFileSync('banco/19_CONFIGURACAO_RECOMPENSAS.sql', 'utf8'));
-nav('configuracoes');
+nav('empresa');
 const gamificacao = el('suiri-config-gamificacao');
 gamificacao.open = true;
 await esperar(() => !gamificacao.querySelector('[type=submit]').disabled);
@@ -689,7 +714,7 @@ console.log('Configuração de recompensas: exemplos, edição, exclusão, cria�
 
 await db.exec(fs.readFileSync('banco/13_MODELOS_E_SETORES_EMPRESA.sql','utf8'));
 await win.iniciarApp();
-nav('configuracoes');
+nav('empresa');
 await esperar(() => el('suiri-modelo-empresa').options.length === 11);
 el('suiri-modelo-empresa').value = 'mercado';
 el('suiri-modelo-empresa').dispatchEvent(new win.Event('change', {bubbles:true}));
@@ -712,7 +737,7 @@ console.log('Modelos no site e APK: navegação, criação e renomeação de set
 await db.exec(fs.readFileSync('banco/16_NAVEGACAO_POR_EMPRESA.sql', 'utf8'));
 const ordemNav = () => [...win.document.querySelectorAll('#suiri-nav [data-tela-suiri]')].map(btn => btn.dataset.telaSuiri);
 const ordemModelo = ['operacao','gestao','relatorios','painel','admin','perfil'];
-nav('configuracoes');
+nav('empresa');
 await esperar(() => !sel('#suiri-form-navegacao fieldset').hidden);
 assert.deepEqual(ordemNav(), ordemModelo);
 assert.ok(sel('[data-atalho="operacao"] input').disabled);
@@ -728,7 +753,7 @@ assert.deepEqual(ordemNav(), personalizada);
 const adminOutra = users[emailsTeste.other];
 await abrir(adminOutra);
 assert.deepEqual(ordemNav(), ['operacao','painel','gestao','relatorios','admin','perfil']);
-nav('configuracoes');
+nav('empresa');
 await esperar(() => !sel('#suiri-form-navegacao fieldset').hidden);
 click('[data-atalho="relatorios"] input');
 await submit('suiri-form-navegacao');
@@ -737,6 +762,9 @@ await abrir(users[emailsTeste.staff]);
 assert.deepEqual(ordemNav(), ['operacao','perfil']);
 nav('configuracoes');
 assert.ok(el('suiri-ajustes-navegacao').hidden);
+assert.ok(el('suiri-menu-empresa').hidden);
+nav('empresa');
+assert.ok(el('conteudo-minha-empresa').classList.contains('oculto'));
 nav('gestao');
 assert.ok(el('conteudo-gestao-compras-contas').classList.contains('oculto'));
 await abrir(users[emailsTeste.admin]);
@@ -744,7 +772,7 @@ assert.deepEqual(ordemNav(), personalizada);
 nav('admin');
 assert.ok(!el('conteudo-admin').classList.contains('oculto'));
 assert.deepEqual(ordemNav(), personalizada);
-nav('configuracoes');
+nav('empresa');
 click('#suiri-atalhos-padrao');
 await esperar(() => sel('#suiri-form-navegacao [role="status"]').textContent === 'Ordem padrão restaurada.');
 assert.deepEqual(ordemNav(), ordemModelo);
