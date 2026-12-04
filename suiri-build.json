@@ -1,5 +1,5 @@
 {
-  "versao": "db27a7080df1-c7f8813e5a9d",
+  "versao": "b3d01435beda-f17b549df79a",
   "ambiente": "producao",
   "sha256": {
     "android/android-web.css": "49cbc95098b4e09a855f4bcb434208bfbc98b872bff6bb08156025818308f63a",
@@ -35,13 +35,13 @@
     "fonts/inter-latin.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
     "icon-192x192.png": "8f521baefdd14254d4cd337fa58f244659992f7f7e68655a68ea06b2eb769501",
     "icon-512x512.png": "c28a86f514b6b97313a668c9bbc7314980b091462937ed6a643046d49de0a721",
-    "index.html": "ab0e0e8d85473055d8329af22dea54d4103058ff91f39443057a0376c57f55c3",
+    "index.html": "1c4d722e973ce3248ae77865fffbf371d49e211260353266aaec45dce9288bec",
     "manifest.json": "e657cffc7285292dd72b192443ee5ce9fdcffe76c98b0bc8012b1a9cacf7db6e",
     "marca-suiri.png": "d77d365974156e969e7f8ee922132a6131d71dca84de9e249c88944178178b2c",
-    "marca.css": "72e42685068359856d8e3305ef669dba303dd8caa8224732cd72f80bd507dc2f",
+    "marca.css": "7c808ad049f765936473ab381cf0c754b3670686a5d37337e94d40f97b51453a",
     "relatorios.css": "951da7998bbbef3c7c2030f99c2024cf9523f23c988626f71ee2eb7044cfc12b",
-    "style.css": "04a9f29b4db36a630ff83b69b3ecfb97a246d4bb99abf853d48ea398cafbf0aa",
-    "suiri-config.js": "c87aa0f3ac261dacdf92f59af98f2e27bd19a1d9ea6daa27697dd0ac54d8e950",
+    "style.css": "028546d986600f7b657bcf4b3683b8ee5e2de83064c4c38d2f9631533968f781",
+    "suiri-config.js": "c476e7ad8814b9c581e2bfd3310d4ec560035560812f5cd5e04f3d2482f399cf",
     "sw.js": "58c1375db723f801d89892a4f31cb94b6184d65fd5ce6a39fb9c01af2fd2f506",
     "tema/fundo-claro.webp": "c781d041f21db4ce06c43352d9450439253050bc064f910e3c9189d278e154a4",
     "tema/fundo-escuro.webp": "518a117a6af524eb1d1b560a41bf3c8a72ec9ce7c5b81129a8a68c1a64bb0c01",
@@ -54,7 +54,7 @@
     "vendor/supabase.js": "a867edbcfb029370aeec7223dd6180b560b621fbe3bc64c6584fb0369d1b7bce",
     "vendor/zxing.LICENSE.txt": "849b3ff4527ff587eecc78736b5685bbba7a44b071f3b944da914e832292f6c0",
     "vendor/zxing.min.js": "d7cc8f69dd70bdcf3ac00c9ae572bf2acb9f4132ba379c72df842e4db918652d",
-    "visual-suiri.css": "04f5e70bf3a41357d9947f201ec32d5774bd4b065ad62f328658daf7e019fab2",
+    "visual-suiri.css": "e7a513f58889ad43ff275796b4ed8bd186bd87e0538b72e4aacd21cb88a57a67",
     "visual-suiri.js": "6a417c446264d87768e2c5a6b8bad433ca19f51cb16c3ad4b16567702375eaba",
     "wellknown/assetlinks.json": "ce863e43e49c69b9205cd9549a03765c134de0728ca8888f79b587f54d65b864"
   }

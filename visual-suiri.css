@@ -183,9 +183,6 @@ html:is([data-visual="elegante-1"],[data-visual="elegante-2"]) :is(.btn-principa
 .cabecalho-app h2 {font-size:17px;}
 .avatar-topo {width:40px!important;height:40px!important;min-width:40px!important;border-radius:14px!important;background:linear-gradient(135deg,var(--nevoa),var(--lilas));color:var(--accent-text);}
 .perfil-info {gap:10px;}
-.botoes-topo {margin:0;min-height:0;padding:0;}
-.botoes-topo:has(#btn-tarefa-autonoma:not(.oculto)) {margin-bottom:12px;}
-#btn-tarefa-autonoma {border:1px solid var(--line);background:var(--surface-subtle);color:var(--cor-texto);padding:8px 12px;border-radius:12px;min-height:38px;}
 .cartao-geral,.painel-unificado-bloco,.area-seccao,#secao-tarefas,.modal-overlay .modal-conteudo {
     border-radius:21px;border:var(--vidro-borda);box-shadow:var(--vidro-sombra);
     background:var(--painel-degrade);backdrop-filter:none;
@@ -357,8 +354,6 @@ html[data-tema="escuro"] #tela-app [style*="color: #334155"],html[data-tema="esc
     .suiri-kpis small {font-size:9px;}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important;}}
-.botoes-topo {height:auto;}
-.botoes-topo:not(:has(#btn-tarefa-autonoma:not(.oculto))) {display:none;}
 #comercial-status:empty {display:none;}
 html[data-tema="escuro"] .tag-setor {background:var(--accent-soft)!important;color:var(--accent-text)!important;}
 
@@ -1023,17 +1018,24 @@ html[data-visual="leve"] :is(.btn-principal, .btn-admin-roxo, .btn-socio-verde):
     to { transform: none; opacity: 1; }
 }
 
-#suiri-cabecalho { padding-bottom: 4px; }
+#tela-app { --suiri-tamanho-botao-menu: 44px; }
 html:has(#tela-app:not(.oculto)) { scroll-padding-block: 12px 24px; }
 .suiri-acoes-topo {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 6px;
+    min-height: var(--suiri-tamanho-botao-menu);
+    /* Reserva o espaço do menu na mesma linha, deixando as ações rolarem com a página. */
+    margin-block: calc(-1 * var(--suiri-tamanho-botao-menu)) 8px;
+    padding-inline-start: calc(var(--suiri-tamanho-botao-menu) + 6px);
+}
+#btn-tarefa-autonoma {
     min-height: 44px;
-    margin-block: 6px 4px;
+    border-radius: 12px;
+    white-space: nowrap;
 }
 #suiri-atualizar-dados {
-    margin-inline-start: auto;
     min-width: 44px;
     min-height: 44px;
     color: var(--accent-text);
@@ -1101,15 +1103,21 @@ html:has(#tela-app:not(.oculto)) { scroll-padding-block: 12px 24px; }
 .suiri-marca-titulos strong { font-size: clamp(16px, 4.4vw, 23px); line-height: 1.2; overflow-wrap: anywhere; }
 .suiri-marca-titulos span { font-size: 11px; }
 #suiri-menu-abrir {
+    position: sticky;
+    top: calc(8px + env(safe-area-inset-top));
+    z-index: 20;
     display: grid;
     flex: none;
+    align-self: flex-start;
     place-items: center;
-    width: 44px;
-    height: 44px;
+    width: var(--suiri-tamanho-botao-menu);
+    height: var(--suiri-tamanho-botao-menu);
+    margin-block-start: 6px;
     padding: 0;
     border: 1px solid var(--line);
     border-radius: 50%;
     background: var(--vidro-bg);
+    box-shadow: var(--vidro-sombra);
     color: var(--accent-text);
     touch-action: pan-y;
 }

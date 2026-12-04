@@ -107,7 +107,11 @@ await esperar(() => el('suiri-nome-empresa').textContent === 'Suiri • Empresa 
 assert.equal(el('suiri-alterar-logo-empresa').hidden, false);
 assert.equal(el('suiri-menu-titulo').textContent, 'Suíri Empresas');
 assert.ok(sel('.suiri-marca-app').contains(el('suiri-logo-empresa')));
-assert.equal(sel('.suiri-marca-app').nextElementSibling.firstElementChild, el('suiri-menu-abrir'));
+assert.equal(el('suiri-cabecalho').nextElementSibling, el('suiri-menu-abrir'));
+assert.equal(el('suiri-menu-abrir').parentElement, el('tela-app'));
+assert.equal(el('btn-tarefa-autonoma').parentElement, sel('.suiri-acoes-topo'));
+assert.equal(el('btn-tarefa-autonoma').nextElementSibling, el('suiri-atualizar-dados'));
+assert.equal(sel('.botoes-topo').hidden, true);
 assert.equal(el('suiri-menu-abrir').getAttribute('aria-label'), 'Abrir menu');
 assert.equal(el('suiri-menu-abrir').textContent.trim(), '');
 const muralAdmin = users[emailsTeste.admin];
