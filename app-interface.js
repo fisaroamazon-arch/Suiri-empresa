@@ -318,6 +318,7 @@
 
     window.pararInterfaceSuiri = (desativarPush = true) => {
         if (dialogo.open) dialogo.close();
+        if (desativarPush) window.suiriFecharJanelaPagamento?.();
         window.suiriRealtime?.parar();
         chave = null;
         window.pararNotificacoesSuiri?.(desativarPush);
@@ -336,7 +337,7 @@
         const empresa = empresaAtualId;
         const identidade = empresa + ':' + conta.id;
         if (chave === identidade) return;
-        window.pararInterfaceSuiri(false);
+        if (chave !== null) window.pararInterfaceSuiri(false);
         chave = identidade;
         window.iniciarNotificacoesSuiri?.();
         window.suiriRealtime?.iniciar();

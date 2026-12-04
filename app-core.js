@@ -414,18 +414,6 @@ window.lancarItemComprado = async function() {
     }
 };
 
-window.quitarValesColaborador = async function(colabId) {
-    if(!confirm("Confirmar quitação de folha? Todos os vales em aberto deste colaborador serão encerrados.")) return;
-    const dataFechamento = new Date().toISOString();
-    const { error } = await cliente.from('vales').update({ pago: true, data_pagamento: dataFechamento }).eq('perfil_id', colabId).or('pago.is.null,pago.eq.false');
-    if (error) window.mostrarToast("Erro ao quitar: " + error.message, "erro");
-    else { 
-        window.mostrarToast("Folha quitada com sucesso!"); 
-        if (typeof window.renderizarPainelPerfilCompleto === 'function') window.renderizarPainelPerfilCompleto();
-        if (typeof window.inspecionarColaborador === 'function') window.inspecionarColaborador(colabId);
-    }
-};
-
 // ------------------ MODAL DE TAREFA AUTÔNOMA ------------------
 window.abrirModalTarefaAutonoma = function() {
     if (typeof window.somPop === 'function') window.somPop();
@@ -996,12 +984,15 @@ window.inspecionarColaborador = async function(colabId) {
         .or('pago.is.null,pago.eq.false')
         .order('data_vale', { ascending: false });
 
-    const { data: ultimoFechamento } = await cliente.from('vales')
+    const consultarUltimaQuitacaoAvulsa = () => cliente.from('vales')
         .select('data_pagamento')
         .eq('perfil_id', colabId)
         .eq('pago', true)
         .order('data_pagamento', { ascending: false })
         .limit(1);
+    let quitacao = await consultarUltimaQuitacaoAvulsa().is('suiri_fechamento_pagamento', null);
+    if (quitacao.error?.code === '42703') quitacao = await consultarUltimaQuitacaoAvulsa();
+    const ultimoFechamento = quitacao.data;
 
     let queryCompras = cliente.from('itens_comprados')
         .select('*')
@@ -1013,7 +1004,8 @@ window.inspecionarColaborador = async function(colabId) {
         queryCompras = queryCompras.gte('data_compra', dataCorte);
     }
 
-    const { data: comprasPendentes } = await queryCompras;
+    const { data: compras } = await queryCompras;
+    const comprasPendentes = (compras || []).filter(compra => !compra.suiri_fechamento_pagamento);
     if (!consultaAtual()) return;
 
     const totalVales = valesPendentes?.reduce((acc, v) => acc + Number(v.valor), 0) || 0;
@@ -1087,9 +1079,12 @@ window.inspecionarColaborador = async function(colabId) {
     }
 
     if (containerBotoesQuitar) {
-        containerBotoesQuitar.innerHTML = totalVales > 0 
-            ? `<button class="btn-socio-verde" style="padding:8px; font-size:11px; width:100%; margin-bottom:6px;" onclick="quitarValesColaborador('${colabId}')">✓ Quitar Folha de Vales</button>`
-            : `<div style="font-size:11px; color:var(--cor-sucesso); font-weight:700; text-align:center; margin-bottom:6px;">Nenhum vale em aberto para quitar.</div>`;
+        const fechar = document.createElement('button');
+        fechar.type = 'button';
+        fechar.className = 'btn-principal';
+        fechar.textContent = 'Fechar pagamento';
+        fechar.onclick = () => window.quitarValesColaborador(colabId);
+        containerBotoesQuitar.replaceChildren(fechar);
     }
 
     if (ultimasAcoesEl) {
@@ -2124,6 +2119,7 @@ window.iniciarAppSeguro = async function() {
     window.suiriDesenharNav?.();
     document.getElementById('abertura-suiri')?.classList.add('oculto');
     telaLogin?.classList.add('oculto'); telaApp?.classList.remove('oculto');
+    window.iniciarNotificacoesSuiri?.();
     document.getElementById('msg-erro')?.classList.add('oculto');
     document.getElementById('vinculo-pendente')?.classList.add('oculto');
 

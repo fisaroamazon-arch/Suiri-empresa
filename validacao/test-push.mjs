@@ -10,7 +10,7 @@ try {
         '20_MOMENTOS_DE_DESCANSO', '21_NOTIFICACOES_PUSH', '21_NOTIFICACOES_PUSH',
         '22_NOTIFICACOES_DETALHADAS', '22_NOTIFICACOES_DETALHADAS',
         '28_PRIVACIDADE_DE_ALERTAS', '28_PRIVACIDADE_DE_ALERTAS',
-        '35_RECUPERAR_FILA_PUSH', '35_RECUPERAR_FILA_PUSH']) {
+        '35_RECUPERAR_FILA_PUSH', '35_RECUPERAR_FILA_PUSH', '38_TESTE_DE_PUSH', '38_TESTE_DE_PUSH']) {
         await banco.exec(readFileSync('banco/' + arquivo + '.sql', 'utf8'));
     }
 
@@ -49,6 +49,27 @@ try {
     await assert.rejects(() => registrar(frente, ['arbitraria']), {code:'22023'});
     await assert.rejects(() => como(banco, frente.id, 'select * from suiri_private.push_aparelhos'), {code:'42501'});
     await assert.rejects(() => como(banco, frente.id, 'select * from suiri_push_reservar_v1()'), {code:'42501'});
+
+    const testar = (usuario, aparelho) => como(banco, usuario.id,
+        'select suiri_agendar_teste_push_v1($1,$2) as disparo',[aparelho.instalacao,aparelho.sessao]);
+    await assert.rejects(() => testar(frente, frente), {code:'55000'});
+    await banco.query('select * from suiri_push_reservar_v1()');
+    assert.equal(await registrar(frente, []), true);
+    await assert.rejects(() => testar(colega, frente), {code:'42501'});
+    await assert.rejects(() => testar(externa, frente), {code:'42501'});
+    const disparo = (await testar(frente, frente)).rows[0].disparo;
+    const agendamento = (await banco.query(`
+        select d.depois_de, extract(epoch from d.depois_de - e.criado_em)::int as espera
+        from suiri_private.push_entregas d join suiri_private.push_eventos e on e.id=d.evento where e.categoria='teste'
+    `)).rows[0];
+    assert.deepEqual(agendamento, {depois_de:disparo,espera:30});
+    await assert.rejects(() => testar(frente, frente), {code:'22023'});
+    assert.equal((await banco.query('select * from suiri_push_reservar_v1()')).rows.length, 0);
+    await banco.query('update suiri_private.push_entregas set depois_de=now()');
+    const testeEntregue = (await banco.query('select * from suiri_push_reservar_v1()')).rows;
+    assert.deepEqual(testeEntregue.map(e => [e.categoria,e.token,e.sessao]), [['teste',frente.token,frente.sessao]]);
+    await banco.query("delete from suiri_private.push_eventos where categoria='teste'");
+    await registrar(frente);
 
     await como(banco, admin.id, "insert into avisos(empresa_id,titulo,criado_por,destinado_a) values($1,'Privado',$2,$3)",
         [admin.empresa,admin.id,frente.id]);

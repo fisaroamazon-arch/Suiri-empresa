@@ -33,6 +33,9 @@ type Entrega = {
 };
 
 function textoDoEvento(evento: Entrega) {
+  if (evento.categoria === "teste") {
+    return { titulo: "Teste de push do Suíri", detalhe: "O Android recebeu a notificação enviada pelo servidor." };
+  }
   const titulo = titles[evento.categoria];
   const acao = acoes[evento.categoria];
   if (!titulo) return null;
@@ -105,7 +108,7 @@ async function entregar(endereco: string, token: string, evento: Entrega) {
           sessao: evento.sessao,
           instante: String(Date.parse(evento.conteudo?.instante || evento.instante) || 0),
         },
-        android: { priority: "high", ttl: "3600s" },
+        android: { priority: "high", ttl: evento.categoria === "teste" ? "120s" : "3600s" },
       } }),
     });
     if (resposta.ok) return "enviado";

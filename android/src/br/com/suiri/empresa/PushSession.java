@@ -62,7 +62,7 @@ final class PushSession {
         String category = data.get("categoria");
         if (!matches(context, data.get("sessao")) || id == null || category == null) return;
         SharedPreferences prefs = storage(context);
-        if (!Arrays.asList(prefs.getString("categorias", "").split(",")).contains(category)) return;
+        if (!"teste".equals(category) && !Arrays.asList(prefs.getString("categorias", "").split(",")).contains(category)) return;
 
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager == null || !manager.areNotificationsEnabled()

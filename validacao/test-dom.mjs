@@ -75,6 +75,10 @@ await abrir(users[emailsTeste.admin], () => {
         try {
             assert.equal(win.document.querySelectorAll('#suiri-nav [data-tela-suiri]').length, 6);
             assert.equal(sel('#suiri-nav [aria-current]').dataset.telaSuiri, 'operacao');
+            click('#abrir-preferencias-alertas');
+            assert.ok(el('preferencias-alertas-suiri').open);
+            assert.ok(sel('#alertas-preferencias [data-alerta="mural"] input'));
+            click('#fechar-preferencias-alertas');
         } finally {
             liberar();
         }

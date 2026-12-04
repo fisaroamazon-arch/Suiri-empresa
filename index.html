@@ -1667,12 +1667,40 @@
         </div>
     </div>
 
+    <dialog id="suiri-fechar-pagamento" aria-labelledby="suiri-pagamento-titulo">
+        <div class="suiri-dialog-cabecalho">
+            <h2 id="suiri-pagamento-titulo">Fechar pagamento</h2>
+            <button type="button" id="suiri-pagamento-fechar" aria-label="Fechar janela">×</button>
+        </div>
+        <p id="suiri-pagamento-pessoa"></p>
+        <form id="suiri-pagamento-form">
+            <div class="suiri-pagamento-datas">
+                <label>Início do período <input type="date" id="suiri-pagamento-inicio" required></label>
+                <label>Fim do período <input type="date" id="suiri-pagamento-fim" required></label>
+            </div>
+            <button class="btn-secundario" type="submit" id="suiri-pagamento-consultar">Conferir valores</button>
+        </form>
+        <section id="suiri-pagamento-previa" hidden>
+            <dl id="suiri-pagamento-totais"></dl>
+            <details id="suiri-pagamento-detalhes">
+                <summary>Vales e consumos do período</summary>
+                <ul id="suiri-pagamento-itens"></ul>
+            </details>
+            <label id="suiri-pagamento-opcao">
+                <input type="checkbox" id="suiri-pagamento-lancar"> Lançar o valor líquido como saída no Financeiro
+            </label>
+            <button type="button" class="btn-principal" id="suiri-pagamento-confirmar">Confirmar fechamento</button>
+        </section>
+        <p id="suiri-pagamento-status" role="status"></p>
+    </dialog>
+
     <!-- CONEXÃO COM OS ARQUIVOS JAVASCRIPT DIVIDIDOS (ARQUITETURA SUIRI 2.0) -->
     <script src="suiri-config.js?v=b3d01435beda-f17b549df79a"></script>
     <script src="android/android-web.js?v=b3d01435beda-f17b549df79a"></script>
     <script src="app-core.js?v=b3d01435beda-f17b549df79a"></script>
     <script src="app-operacional.js?v=b3d01435beda-f17b549df79a"></script>
     <script src="app-gestao.js?v=b3d01435beda-f17b549df79a"></script>
+    <script src="app-pagamentos.js"></script>
     <script src="cardapio-original.js?v=b3d01435beda-f17b549df79a"></script>
     <script src="app-empresa.js?v=b3d01435beda-f17b549df79a"></script>
     <script src="app-missao-foco.js?v=b3d01435beda-f17b549df79a"></script>
