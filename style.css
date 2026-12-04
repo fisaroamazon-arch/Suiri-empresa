@@ -250,22 +250,6 @@ html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) .ponto-offline-p
     50% { transform: scale(1.6); opacity: 0.4; }
 }
 
-/* BARRA SUPERIOR FIXA COMPACTA */
-.botoes-topo {
-    position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
-    display: flex; flex-direction: row; justify-content: center; align-items: center; gap: 6px;
-    padding: 6px 12px; background: var(--vidro-bg); border-bottom: var(--vidro-borda);
-    box-shadow: 0 2px 10px rgba(8,28,34,0.06); height: 46px;
-}
-.botoes-topo .btn-topo {
-    flex: 1; max-width: 110px; height: 32px; padding: 0 6px; font-size: 12px; font-weight: 700;
-    border-radius: 8px; cursor: pointer; border: 1px solid var(--cor-botao);
-    background: var(--cor-botao); color: #fff; transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-    display: flex; align-items: center; justify-content: center;
-}
-.botoes-topo .btn-topo:hover { opacity: 0.9; }
-.botoes-topo .btn-topo-sair { background: transparent !important; color: #dc2626 !important; border-color: #fca5a5 !important; }
-
 /* Botão Unificado Compras & Contas */
 .btn-topo-gestao-unificada {
     background: linear-gradient(135deg, var(--cor-pedido) 0%, #0284c7 100%) !important;
@@ -1732,8 +1716,6 @@ button {font-family:inherit;cursor:pointer;min-height:36px;}button:disabled {opa
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible {outline:3px solid var(--cor-primaria);outline-offset:3px;}
 .oculto,.suiri-sem-acesso {display:none!important;}
 .cartao-geral,.painel-unificado-bloco {border:var(--vidro-borda);border-radius:20px;padding:20px;background:var(--suiri-superficie);box-shadow:0 4px 22px #12352d08;}
-.botoes-topo {position:static;display:flex;justify-content:flex-end;background:transparent;box-shadow:none;border:0;padding:0;margin:0 0 8px;}
-.botoes-topo > button {display:none!important;}.botoes-topo > #btn-tarefa-autonoma:not(.oculto){display:inline-flex!important;width:auto;}
 .cabecalho-app {background:transparent;box-shadow:none;border:0;padding:12px 0 20px;}
 .cabecalho-app h2 {font-size:22px;}.avatar-topo{border-radius:16px;}
 .card-login {border:var(--vidro-borda);border-radius:28px;background:var(--suiri-superficie);padding:32px 24px;box-shadow:var(--suiri-sombra);max-width:420px;margin:40px auto;}

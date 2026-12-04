@@ -37,7 +37,7 @@ h3,.cabecalho-app h2 {font-size:16px;}
 .btn-principal,.btn-admin-roxo,.btn-socio-verde {background:linear-gradient(105deg,#086e82,#3e58ae 58%,#6842aa);color:white;border-radius:12px;}
 .turno-nav {position:fixed;z-index:1000;display:flex;justify-content:center;gap:2px;left:50%;right:auto;transform:translateX(-50%);width:min(610px,calc(100% - 12px));bottom:calc(6px + env(safe-area-inset-bottom));background:var(--vidro-bg);border:var(--vidro-borda);padding:6px 3px;border-radius:22px;box-shadow:0 8px 32px #171f482e;}
 .turno-nav button {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:1;min-width:0;min-height:49px;color:var(--texto-suave);background:transparent;border:0;border-radius:15px;font-size:clamp(10px,2.8vw,12px);font-weight:600;padding:2px 0;}
-#btn-tarefa-autonoma,#btn-sair {border:var(--vidro-borda);background:var(--surface-subtle);color:var(--cor-texto);padding:8px 12px;border-radius:12px;}
+#btn-sair {border:var(--vidro-borda);background:var(--surface-subtle);color:var(--cor-texto);padding:8px 12px;border-radius:12px;}
 #btn-sair {margin:8px 0;}
 #banner-offline-status {bottom:calc(80px + env(safe-area-inset-bottom));}
 #tela-app main {margin-top:12px;}

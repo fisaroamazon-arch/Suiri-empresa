@@ -147,30 +147,29 @@
                     <span id="suiri-foto-usuario" aria-hidden="true">?</span><small>Trocar usuário</small>
                 </button>
             </div>
-            <div class="suiri-acoes-topo">
-                <button type="button" id="suiri-menu-abrir" aria-controls="suiri-menu-lateral" aria-expanded="false" aria-label="Abrir menu"><span class="suiri-menu-icone" aria-hidden="true"></span></button>
-                <button id="suiri-atualizar-dados" type="button" class="btn-atualizar-topo" onclick="window.atualizarDadosGeral()" aria-label="Atualizar dados agora"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg></button>
-            </div>
-            <button type="button" id="suiri-missao-rapida" class="btn-secundario" hidden>
-                <span class="suiri-missao-avatar" aria-hidden="true"></span>
-                <span class="suiri-missao-rapida-conteudo">
-                    <strong></strong>
-                    <span class="suiri-missao-rapida-progresso"></span>
-                </span>
-            </button>
         </header>
 
-        
+        <button type="button" id="suiri-menu-abrir" aria-controls="suiri-menu-lateral" aria-expanded="false" aria-label="Abrir menu"><span class="suiri-menu-icone" aria-hidden="true"></span></button>
+        <div class="suiri-acoes-topo">
+            <button type="button" id="btn-tarefa-autonoma" class="btn-secundario" onclick="window.abrirModalTarefaAutonoma()">+ Tarefa</button>
+            <button id="suiri-atualizar-dados" type="button" class="btn-atualizar-topo" onclick="window.atualizarDadosGeral()" aria-label="Atualizar dados agora"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg></button>
+        </div>
+        <button type="button" id="suiri-missao-rapida" class="btn-secundario" hidden>
+            <span class="suiri-missao-avatar" aria-hidden="true"></span>
+            <span class="suiri-missao-rapida-conteudo">
+                <strong></strong>
+                <span class="suiri-missao-rapida-progresso"></span>
+            </span>
+        </button>
 
-        <!-- BARRA SUPERIOR FIXA COMPACTA -->
-        <nav class="botoes-topo">
+        <!-- Controles usados pelas rotinas de navegação existentes -->
+        <nav class="botoes-topo" hidden>
             <button id="btn-tela-gestao" class="btn-topo btn-topo-gestao-unificada oculto" onclick="alternarTelas('gestao')">🛍️ Gestão</button>
             <button id="btn-tela-painel" class="btn-topo oculto" onclick="abrirPainelAoVivo()">Painel</button>
             <button id="btn-tela-relatorios" class="btn-topo oculto" onclick="alternarTelas('relatorios')">Relatórios</button>
             <button id="btn-tela-admin" class="btn-topo oculto" onclick="alternarTelas('admin')">Admin</button>
             <button id="btn-tela-operacao" class="btn-topo oculto" onclick="alternarTelas('operacao')">Voltar</button>
             <button id="btn-tela-perfil" class="btn-topo" onclick="abrirPainelPerfil()">👤 Perfil</button>
-            <button id="btn-tarefa-autonoma" class="btn-topo btn-topo-autonoma" onclick="window.abrirModalTarefaAutonoma()">+ Tarefa</button>
             <button id="btn-sair" class="btn-topo btn-topo-sair" onclick="fazerLogoff()">Sair</button>
         </nav>
 
