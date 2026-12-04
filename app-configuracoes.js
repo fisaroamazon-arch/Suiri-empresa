@@ -6,7 +6,7 @@
     const menu = el('suiri-menu-configuracoes');
     const horarioPadrao = {
         suiri_historico_inicio: '06:00',
-        suiri_historico_fim: '23:30',
+        suiri_historico_fim: '20:00',
         suiri_entrada_prevista: '09:30',
         suiri_falta_a_partir: '14:30'
     };
@@ -43,10 +43,10 @@
     formulario.id = 'suiri-form-horarios';
     formulario.className = 'suiri-form';
     formulario.innerHTML = `
-        <p>Horários do painel Ao vivo. O histórico e os avisos de presença usam a janela do mesmo dia.</p>
+        <p>Defina os horários de presença e o período padrão do histórico da empresa. Cada pessoa com acesso ao painel pode salvar seu próprio período em Ao vivo.</p>
         <div class="suiri-grid">
-            <label>Início do histórico<input type="time" name="suiri_historico_inicio" required></label>
-            <label>Fim do histórico<input type="time" name="suiri_historico_fim" required></label>
+            <label>Início padrão do histórico<input type="time" name="suiri_historico_inicio" required></label>
+            <label>Fim padrão do histórico<input type="time" name="suiri_historico_fim" required></label>
             <label>Entrada prevista<input type="time" name="suiri_entrada_prevista" required></label>
             <label>Indicar falta a partir de<input type="time" name="suiri_falta_a_partir" required></label>
         </div>

@@ -305,10 +305,11 @@ html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) .modal-overlay:n
 .opcao-tema {font-size:13px;}
 .suiri-dialog-dica {font-size:11px;line-height:1.6;color:var(--texto-suave);margin:16px 0 0;}
 .suiri-dialog-fallback[open] {z-index:999999;}
-#confirmar-operacao-suiri { width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 20px; border: var(--vidro-borda); border-radius: 18px; background: var(--vidro-bg); color: var(--cor-texto); }
-#confirmar-operacao-suiri h2 { font-size: 18px; margin: 0 0 10px; }
+:is(#confirmar-operacao-suiri, #suiri-mensagem-entrada) { width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 20px; border: var(--vidro-borda); border-radius: 18px; background: var(--vidro-bg); color: var(--cor-texto); }
+:is(#confirmar-operacao-suiri, #suiri-mensagem-entrada) h2 { font-size: 18px; margin: 0 0 10px; }
 #confirmar-operacao-suiri ul { padding-inline-start: 20px; margin-block: 10px; }
 #confirmar-operacao-suiri li { padding-block: 4px; overflow-wrap: anywhere; }
+#suiri-mensagem-entrada blockquote { border-inline-start: 3px solid var(--cor-sucesso); padding-inline-start: 12px; line-height: 1.55; margin: 16px 0; }
 .suiri-confirmacao-acoes { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; margin-top: 16px; }
 .suiri-confirmacao-acoes button { margin: 0; width: auto; min-height: 44px; }
 html[data-tema="escuro"] .painel-unificado-bloco {background:var(--painel-degrade)!important;border-color:var(--line)!important;}

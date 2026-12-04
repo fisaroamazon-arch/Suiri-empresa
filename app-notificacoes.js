@@ -111,6 +111,8 @@
             }
             registroPush = registro;
             let tipos = categoriasPush();
+            // O worker pode entregar um aviso recente assim que o servidor vincula o aparelho.
+            window.suiriAndroid.categoriasPush(registro.sessao, tipos);
             const registrar = lista => cliente.rpc('suiri_push_registrar_v1', {
                 p_instalacao: registro.instalacao, p_sessao: registro.sessao, p_token: registro.token, p_categorias: lista
             });

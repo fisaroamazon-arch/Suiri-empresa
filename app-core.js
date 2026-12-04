@@ -245,9 +245,11 @@ window.mostrarToast = function(mensagem, tipo = 'sucesso') {
     }
     const toast = document.createElement('div');
     toast.className = `toast-msg toast-${tipo}`;
+    if (tipo === 'celebracao') toast.setAttribute('role', 'status');
     toast.innerHTML = `<span>${esc(mensagem)}</span><span style="cursor:pointer; margin-left:10px; opacity:0.8;" onclick="this.parentElement.remove()">✕</span>`;
     container.appendChild(toast);
-    setTimeout(() => { if (toast.parentElement) toast.remove(); }, 3500);
+    setTimeout(() => { if (toast.parentElement) toast.remove(); }, tipo === 'celebracao' ? 5200 : 3500);
+    if (tipo === 'celebracao') return toast;
 };
 
 window.toggleBloco = function(id) {

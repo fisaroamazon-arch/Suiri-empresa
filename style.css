@@ -187,6 +187,31 @@ h1, h2, h3, .logo-estilizada { font-family: 'Bricolage Grotesque', 'Inter', syst
 .toast-sucesso { background: var(--cor-sucesso); }
 .toast-erro { background: #b91c1c; }
 .toast-info { background: #1e293b; }
+.toast-celebracao {
+    background: linear-gradient(118deg, #124238, #243568);
+    border: 1px solid #88bba7;
+    gap: 10px;
+}
+.toast-celebracao::before {
+    content: '✓' / '';
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    color: #153e32;
+    background: #d0f5e3;
+}
+.toast-celebracao > span:first-child { flex: 1; }
+@media (prefers-reduced-motion: no-preference) {
+    .toast-celebracao::before { animation: suiri-celebrar-conclusao 520ms ease-out both; }
+    @keyframes suiri-celebrar-conclusao {
+        0% { transform: scale(0.45); }
+        62% { transform: scale(1.2); }
+        100% { transform: scale(1); }
+    }
+}
 @keyframes slideDownToast {
     from { opacity: 0; transform: translateY(-20px); }
     to { opacity: 1; transform: translateY(0); }
@@ -793,6 +818,23 @@ button { font-family: 'Inter', sans-serif; outline: none; }
     gap: 8px;
     margin-bottom: 10px;
 }
+
+.linha-tempo-periodo {
+    margin-bottom: 12px;
+}
+
+.linha-tempo-periodo summary {
+    width: fit-content;
+    cursor: pointer;
+    color: var(--cor-texto);
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.linha-tempo-periodo form {
+    margin-top: 10px;
+}
+
 @media (max-width: 480px) {
     .linha-tempo-topo-filtro {
         flex-direction: column;

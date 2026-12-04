@@ -9,7 +9,8 @@ try {
         '10_RANKING_POR_EMPRESA', '11_VINCULOS_E_ACESSO_POR_EMPRESA', '15_EXECUCAO_E_EDICAO_DE_TAREFAS',
         '20_MOMENTOS_DE_DESCANSO', '21_NOTIFICACOES_PUSH', '21_NOTIFICACOES_PUSH',
         '22_NOTIFICACOES_DETALHADAS', '22_NOTIFICACOES_DETALHADAS',
-        '28_PRIVACIDADE_DE_ALERTAS', '28_PRIVACIDADE_DE_ALERTAS']) {
+        '28_PRIVACIDADE_DE_ALERTAS', '28_PRIVACIDADE_DE_ALERTAS',
+        '35_RECUPERAR_FILA_PUSH', '35_RECUPERAR_FILA_PUSH']) {
         await banco.exec(readFileSync('banco/' + arquivo + '.sql', 'utf8'));
     }
 
@@ -184,7 +185,24 @@ try {
     assert.ok(!(await mural(admin)).some(a => a.tarefa_autonoma_id === tarefaNova));
     await como(banco, admin.id,'delete from tarefas where id=$1',[pendenteAntiga]);
     assert.equal((await banco.query('select id from avisos where tarefa_autonoma_id=$1',[pendenteAntiga])).rows.length, 0);
-    console.log('Push: 15 categorias, nomes e horários, pausas, destinatários isolados, reenvio e troca de conta passaram.');
+    const novoAparelho = await membro('novo', '19131243000197', 'cozinha');
+    const eventoRecente = (await como(banco, admin.id,
+        "insert into avisos(empresa_id,titulo,criado_por,destinado_a) values($1,'Teste recente',$2,$3) returning id",
+        [admin.empresa, admin.id, novoAparelho.id])).rows[0].id;
+    const eventoAntigo = (await como(banco, admin.id,
+        "insert into avisos(empresa_id,titulo,criado_por,destinado_a) values($1,'Teste antigo',$2,$3) returning id",
+        [admin.empresa, admin.id, novoAparelho.id])).rows[0].id;
+    await banco.query("update suiri_private.push_eventos set criado_em=now()-interval '6 minutes' where referencia=$1 and categoria='mensagem'",
+        [eventoAntigo]);
+    const avisosRecuperados = async () => (await banco.query(`
+        select e.referencia from suiri_private.push_entregas d
+        join suiri_private.push_eventos e on e.id=d.evento
+        where d.instalacao=$1 and e.categoria='mensagem'`,[novoAparelho.instalacao])).rows;
+    assert.deepEqual(await avisosRecuperados(), []);
+    await registrar(novoAparelho, ['mensagem']);
+    await registrar(novoAparelho, ['mensagem']);
+    assert.deepEqual(await avisosRecuperados(), [{referencia:eventoRecente}]);
+    console.log('Push: 15 categorias, permissões, reenvio, troca de conta e registro tardio passaram.');
     console.log('Aprovações: avisos existentes, recuperação, criação no servidor, repetição, isolamento e resolução passaram.');
 } finally {
     await banco.close();
