@@ -97,6 +97,7 @@ assert.deepEqual(ajustes, ['localizacao', 'notificacoes']);
 painel.close();
 
 win.document.body.insertAdjacentHTML('beforeend', '<div id="conteudo-configuracoes"></div>');
+el('#tela-app').classList.remove('oculto');
 win.usuarioAtual = {id: 'pessoa'};
 win.empresaAtualId = 'empresa';
 win.perfilAtual = {};

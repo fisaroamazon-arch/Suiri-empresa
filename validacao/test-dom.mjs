@@ -75,6 +75,10 @@ await abrir(users[emailsTeste.admin], () => {
         try {
             assert.equal(win.document.querySelectorAll('#suiri-nav [data-tela-suiri]').length, 6);
             assert.equal(sel('#suiri-nav [aria-current]').dataset.telaSuiri, 'operacao');
+            click('#abrir-preferencias-alertas');
+            assert.ok(el('preferencias-alertas-suiri').open);
+            assert.ok(sel('#alertas-preferencias [data-alerta="mural"] input'));
+            click('#fechar-preferencias-alertas');
         } finally {
             liberar();
         }
@@ -107,7 +111,8 @@ await esperar(() => el('suiri-nome-empresa').textContent === 'Suiri • Empresa 
 assert.equal(el('suiri-alterar-logo-empresa').hidden, false);
 assert.equal(el('suiri-menu-titulo').textContent, 'Suíri Empresas');
 assert.ok(sel('.suiri-marca-app').contains(el('suiri-logo-empresa')));
-assert.equal(el('suiri-cabecalho').nextElementSibling, el('suiri-menu-abrir'));
+assert.equal(el('suiri-cabecalho').nextElementSibling, el('suiri-menu-origem'));
+assert.equal(el('suiri-menu-origem').nextElementSibling, el('suiri-menu-abrir'));
 assert.equal(el('suiri-menu-abrir').parentElement, el('tela-app'));
 assert.equal(el('btn-tarefa-autonoma').parentElement, sel('.suiri-acoes-topo'));
 assert.equal(el('btn-tarefa-autonoma').nextElementSibling, el('suiri-atualizar-dados'));

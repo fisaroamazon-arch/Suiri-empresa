@@ -780,6 +780,21 @@ function suiriMontarUI() {
     const menu = suiriEl('suiri-menu-lateral');
     const abrirMenu = suiriEl('suiri-menu-abrir');
     const telaApp = suiriEl('tela-app');
+    if ('IntersectionObserver' in window) {
+        let observadorOrigem;
+        function observarOrigemDoMenu() {
+            observadorOrigem?.disconnect();
+            const topo = Number.parseFloat(getComputedStyle(abrirMenu).top) || 0;
+            observadorOrigem = new IntersectionObserver(([origem]) => {
+                abrirMenu.classList.toggle('suiri-menu-no-canto',
+                    !telaApp.classList.contains('oculto') && !origem.isIntersecting
+                    && origem.boundingClientRect.bottom <= topo);
+            }, {rootMargin: `-${topo}px 0px 0px 0px`});
+            observadorOrigem.observe(suiriEl('suiri-menu-origem'));
+        }
+        observarOrigemDoMenu();
+        window.addEventListener('resize', observarOrigemDoMenu);
+    }
     const haJanelaAberta = () => document.querySelector('dialog[open], .modal-overlay:not(.oculto)');
     const ajustes = suiriEl('suiri-menu-ajustes');
     const secoes = suiriEl('suiri-menu-configuracoes');

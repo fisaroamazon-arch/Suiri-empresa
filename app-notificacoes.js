@@ -62,8 +62,10 @@
                 <button type="button" class="btn-principal" id="abrir-preferencias-alertas">Escolher notificações</button>
                 <button type="button" class="btn-secundario" id="abrir-alertas-ajustes">Ver notificações</button>
                 <button type="button" class="btn-secundario oculto" id="ativar-alertas-android">Permissões do Android</button>
+                <button type="button" class="btn-secundario" id="testar-push-android" hidden>Testar push em 30 segundos</button>
             </div>
             <p id="alertas-permissao" role="status"></p>
+            <p id="alertas-teste-status" role="status"></p>
         </section>`);
 
     let identidade = null;
@@ -131,6 +133,7 @@
                     : error ? 'Não foi possível registrar este aparelho no serviço de notificações.'
                         : tipos.length ? 'O envio em segundo plano ainda está indisponível no servidor.'
                         : 'Ative pelo menos uma categoria na bandeja do Android.';
+                return !error && data === true ? registro : null;
             }
         }).catch(() => {
             if (versao === geracao) {
@@ -138,6 +141,7 @@
                 el('alertas-permissao').textContent = 'Não foi possível verificar o push. O Suíri vai tentar de novo.';
             }
         });
+        return filaPush;
     }
 
     function lerEstado() {
@@ -497,6 +501,7 @@
         if (dialogo.open) dialogo.close();
         el('alertas-preferencias').replaceChildren();
         el('alertas-permissao').textContent = '';
+        el('alertas-teste-status').textContent = '';
         renderizar();
     };
 
@@ -510,6 +515,7 @@
         preferencias();
         const ajustesAndroid = el('ativar-alertas-android');
         ajustesAndroid.classList.toggle('oculto', !window.suiriAndroid?.permitirNotificacoes);
+        el('testar-push-android').hidden = !window.suiriAndroid?.registrarPush;
         if (window.suiriAndroid?.abrirPermissoes) ajustesAndroid.textContent = 'Permissões do Android';
         atualizarPush();
         timer = setInterval(() => {
@@ -517,6 +523,45 @@
             sincronizar();
         }, 60000);
         return sincronizar();
+    };
+
+    function garantirSessaoAlertas() {
+        if (!usuarioAtual || !perfilAtual || !empresaAtualId || tela.classList.contains('oculto')) return false;
+        if (!estado || identidade !== `suiri-alertas:${empresaAtualId}:${usuarioAtual.id}`) {
+            window.iniciarNotificacoesSuiri();
+        }
+        return !!estado;
+    }
+
+    el('testar-push-android').onclick = async ({ currentTarget: botao }) => {
+        const status = el('alertas-teste-status');
+        if (!garantirSessaoAlertas() || botao.disabled) return;
+        if (!navigator.onLine) {
+            status.textContent = 'Conecte-se à internet para pedir o teste de push.';
+            return;
+        }
+        const versao = geracao;
+        botao.disabled = true;
+        status.textContent = 'Preparando o teste neste aparelho…';
+        try {
+            const registro = await atualizarPush();
+            if (versao !== geracao) return;
+            if (!registro) throw new Error(el('alertas-permissao').textContent || 'Confira o registro de push deste aparelho.');
+            const { data, error } = await cliente.rpc('suiri_agendar_teste_push_v1', {
+                p_instalacao: registro.instalacao, p_sessao: registro.sessao
+            });
+            if (versao !== geracao) return;
+            if (error || !data) {
+                throw new Error(error?.code === 'PGRST202'
+                    ? 'O teste de push ainda precisa ser habilitado no servidor.'
+                    : error?.message || 'O servidor não confirmou o teste.');
+            }
+            status.textContent = 'Teste agendado. Agora volte à tela inicial ou bloqueie o celular. O servidor começa o envio após 30 segundos.';
+        } catch (error) {
+            if (versao === geracao) status.textContent = error.message || 'Não foi possível agendar o teste.';
+        } finally {
+            botao.disabled = false;
+        }
     };
 
     el('alertas-preferencias').onchange = ({ target }) => {
@@ -543,12 +588,14 @@
             ? 'Avisos do Android autorizados.' : 'Autorize os avisos nas configurações do Android.';
     };
     el('abrir-alertas').onclick = el('abrir-alertas-ajustes').onclick = () => {
+        if (!garantirSessaoAlertas()) return window.mostrarToast('Aguarde a abertura da sua sessão.', 'erro');
         abrirDialogo();
         sincronizar();
     };
     el('fechar-alertas').onclick = () => dialogo.close();
     el('abrir-preferencias-alertas').onclick = el('ajustar-alertas').onclick = () => {
-        if (!estado || dialogoPreferencias.open) return;
+        if (!garantirSessaoAlertas()) return window.mostrarToast('Aguarde a abertura da sua sessão.', 'erro');
+        if (dialogoPreferencias.open) return;
         preferencias();
         dialogoPreferencias.showModal();
     };

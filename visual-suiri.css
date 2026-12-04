@@ -487,7 +487,16 @@ html[data-tema="escuro"] .tag-setor {background:var(--accent-soft)!important;col
 .suiri-alertas-sino[hidden] { display:none; }
 .suiri-alertas-sino svg { width:18px; height:18px; }
 #alertas-contador { position:absolute; top:-5px; right:-5px; min-width:18px; padding:2px; border-radius:12px; background:#a6374d; color:#fff; font-size:10px; }
-#notificacoes-suiri, #preferencias-alertas-suiri { width:min(92vw,490px); max-height:min(78dvh,640px); margin:auto; padding:18px; border:var(--vidro-borda); border-radius:20px; background:var(--vidro-bg); color:var(--cor-texto); overflow:auto; }
+#notificacoes-suiri, #preferencias-alertas-suiri, #suiri-fechar-pagamento { width:min(92vw,490px); max-height:min(78dvh,640px); margin:auto; padding:18px; border:var(--vidro-borda); border-radius:20px; background:var(--vidro-bg); color:var(--cor-texto); overflow:auto; }
+#suiri-fechar-pagamento form, #suiri-pagamento-previa:not([hidden]) { display:grid; gap:10px; margin-block:12px; }
+.suiri-pagamento-datas { display:grid; grid-template-columns:repeat(auto-fit, minmax(126px, 1fr)); gap:10px; }
+.suiri-pagamento-datas input { display:block; width:100%; }
+#suiri-pagamento-totais { display:grid; grid-template-columns:1fr auto; gap:6px 12px; margin:0; }
+#suiri-pagamento-totais dd { margin:0; text-align:end; }
+#suiri-pagamento-opcao:not([hidden]) { display:flex; align-items:center; gap:8px; min-height:44px; }
+#suiri-pagamento-opcao input { width:auto; margin:0; }
+#suiri-pagamento-status:empty, #alertas-teste-status:empty { display:none; }
+#testar-push-android[hidden] { display:none; }
 #preferencias-alertas-suiri > p { color:var(--texto-suave); margin:0 0 12px; }
 #notificacoes-suiri::backdrop { background:#1015278c; }
 .suiri-alertas-acoes { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
@@ -1102,9 +1111,19 @@ html:has(#tela-app:not(.oculto)) { scroll-padding-block: 12px 24px; }
 .suiri-marca-titulos { grid-column: 2; min-width: 0; display: grid; gap: 2px; text-align: center; }
 .suiri-marca-titulos strong { font-size: clamp(16px, 4.4vw, 23px); line-height: 1.2; overflow-wrap: anywhere; }
 .suiri-marca-titulos span { font-size: 11px; }
+#suiri-menu-origem {
+    flex: none;
+    block-size: 1px;
+    margin-block: 6px -1px;
+}
+#suiri-menu-origem:has(+ .suiri-menu-no-canto) {
+    margin-block-end: calc(var(--suiri-tamanho-botao-menu) - 1px);
+}
 #suiri-menu-abrir {
+    --suiri-menu-topo: env(safe-area-inset-top, 0px);
+    --suiri-menu-esquerda: env(safe-area-inset-left, 0px);
     position: sticky;
-    top: calc(8px + env(safe-area-inset-top));
+    top: var(--suiri-menu-topo);
     z-index: 20;
     display: grid;
     flex: none;
@@ -1112,7 +1131,6 @@ html:has(#tela-app:not(.oculto)) { scroll-padding-block: 12px 24px; }
     place-items: center;
     width: var(--suiri-tamanho-botao-menu);
     height: var(--suiri-tamanho-botao-menu);
-    margin-block-start: 6px;
     padding: 0;
     border: 1px solid var(--line);
     border-radius: 50%;
@@ -1120,6 +1138,15 @@ html:has(#tela-app:not(.oculto)) { scroll-padding-block: 12px 24px; }
     box-shadow: var(--vidro-sombra);
     color: var(--accent-text);
     touch-action: pan-y;
+}
+html[data-suiri-plataforma="android"] #suiri-menu-abrir {
+    /* A área do WebView já começa depois das barras do Android. */
+    --suiri-menu-topo: 0px;
+    --suiri-menu-esquerda: 0px;
+}
+#suiri-menu-abrir.suiri-menu-no-canto {
+    position: fixed;
+    left: var(--suiri-menu-esquerda);
 }
 .suiri-menu-icone { width: 14px; height: 10px; border-block: 1.5px solid currentColor; position: relative; }
 .suiri-menu-icone::before { content: ''; position: absolute; inset: 50% 0 auto; border-top: 1.5px solid currentColor; }

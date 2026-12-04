@@ -10,16 +10,16 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     
     <!-- Supabase, Biblioteca de PDF e Leitor de Código de Barras / QR Code -->
-    <script src="vendor/supabase.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="vendor/html2pdf.bundle.min.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="vendor/zxing.min.js?v=b3d01435beda-f17b549df79a"></script>
+    <script src="vendor/supabase.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="vendor/html2pdf.bundle.min.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="vendor/zxing.min.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
     
     <!-- Conexão com o CSS -->
-    <link rel="stylesheet" href="style.css?v=b3d01435beda-f17b549df79a">
-    <link rel="stylesheet" href="marca.css?v=b3d01435beda-f17b549df79a">
-    <link rel="stylesheet" href="visual-suiri.css?v=b3d01435beda-f17b549df79a">
-    <link rel="stylesheet" href="relatorios.css?v=b3d01435beda-f17b549df79a">
-    <link rel="stylesheet" href="android/android-web.css?v=b3d01435beda-f17b549df79a">
+    <link rel="stylesheet" href="style.css?v=ee1725f7b48a-7b1d7040e1d6">
+    <link rel="stylesheet" href="marca.css?v=ee1725f7b48a-7b1d7040e1d6">
+    <link rel="stylesheet" href="visual-suiri.css?v=ee1725f7b48a-7b1d7040e1d6">
+    <link rel="stylesheet" href="relatorios.css?v=ee1725f7b48a-7b1d7040e1d6">
+    <link rel="stylesheet" href="android/android-web.css?v=ee1725f7b48a-7b1d7040e1d6">
 </head>
 <body>
     <dialog id="config-visual" aria-labelledby="config-visual-titulo"><div class="suiri-dialog-cabecalho"><h2 id="config-visual-titulo">Configurações</h2><button type="button" id="fechar-aparencia-login" aria-label="Fechar configurações">×</button></div><label class="opcao-tema" for="tema-interface"><span>Tema</span><select id="tema-interface"><option value="sistema">Automático</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>
@@ -149,6 +149,7 @@
             </div>
         </header>
 
+        <span id="suiri-menu-origem" aria-hidden="true"></span>
         <button type="button" id="suiri-menu-abrir" aria-controls="suiri-menu-lateral" aria-expanded="false" aria-label="Abrir menu"><span class="suiri-menu-icone" aria-hidden="true"></span></button>
         <div class="suiri-acoes-topo">
             <button type="button" id="btn-tarefa-autonoma" class="btn-secundario" onclick="window.abrirModalTarefaAutonoma()">+ Tarefa</button>
@@ -1667,34 +1668,62 @@
         </div>
     </div>
 
+    <dialog id="suiri-fechar-pagamento" aria-labelledby="suiri-pagamento-titulo">
+        <div class="suiri-dialog-cabecalho">
+            <h2 id="suiri-pagamento-titulo">Fechar pagamento</h2>
+            <button type="button" id="suiri-pagamento-fechar" aria-label="Fechar janela">×</button>
+        </div>
+        <p id="suiri-pagamento-pessoa"></p>
+        <form id="suiri-pagamento-form">
+            <div class="suiri-pagamento-datas">
+                <label>Início do período <input type="date" id="suiri-pagamento-inicio" required></label>
+                <label>Fim do período <input type="date" id="suiri-pagamento-fim" required></label>
+            </div>
+            <button class="btn-secundario" type="submit" id="suiri-pagamento-consultar">Conferir valores</button>
+        </form>
+        <section id="suiri-pagamento-previa" hidden>
+            <dl id="suiri-pagamento-totais"></dl>
+            <details id="suiri-pagamento-detalhes">
+                <summary>Vales e consumos do período</summary>
+                <ul id="suiri-pagamento-itens"></ul>
+            </details>
+            <label id="suiri-pagamento-opcao">
+                <input type="checkbox" id="suiri-pagamento-lancar"> Lançar o valor líquido como saída no Financeiro
+            </label>
+            <button type="button" class="btn-principal" id="suiri-pagamento-confirmar">Confirmar fechamento</button>
+        </section>
+        <p id="suiri-pagamento-status" role="status"></p>
+    </dialog>
+
     <!-- CONEXÃO COM OS ARQUIVOS JAVASCRIPT DIVIDIDOS (ARQUITETURA SUIRI 2.0) -->
-    <script src="suiri-config.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="android/android-web.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="app-core.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="app-operacional.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="app-gestao.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="cardapio-original.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="app-empresa.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="app-missao-foco.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="app-categorias.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="app-avatares.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="app-marca-empresa.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="app-realtime.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="app-interface.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="app-segmentos.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="app-navegacao.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="app-ranking.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="app-notificacoes.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="app-consumo.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="app-relatorios-exportacao.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="app-relatorios-dados.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="app-relatorios.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="visual-suiri.js?v=b3d01435beda-f17b549df79a"></script>
+    <script src="suiri-config.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="android/android-web.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-core.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-operacional.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-gestao.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-pagamentos.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="cardapio-original.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-empresa.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-missao-foco.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-categorias.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-avatares.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-marca-empresa.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-realtime.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-interface.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-segmentos.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-navegacao.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-ranking.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-notificacoes.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-consumo.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-relatorios-exportacao.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-relatorios-dados.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-relatorios.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="visual-suiri.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
 
-    <script src="app-recompensas.js?v=b3d01435beda-f17b549df79a"></script>
-    <script src="app-configuracoes.js?v=b3d01435beda-f17b549df79a"></script>
+    <script src="app-recompensas.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-configuracoes.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
 
-    <script src="app-convites.js?v=b3d01435beda-f17b549df79a"></script>
+    <script src="app-convites.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
 
     <!-- REGISTRO DO SERVICE WORKER (PWA) PROTEGIDO CONTRA ERRO FILE:// -->
     <script>

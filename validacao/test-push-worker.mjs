@@ -24,6 +24,7 @@ const lote = ['aceito', 'inativo', 'limite'].map((token,i) => ({
     categoria:['mensagem', 'tarefaFim', 'pontoRetorno'][i], evento:String(i+30), instante:'2026-12-01T13:15:00Z',
     conteudo:[null, {nome:'Ana', tarefa:'Organizar o salão', horario:'10:15'}, {nome:'Rui', horario:'10:15'}][i]
 }));
+lote.push({...lote[0],id:'4',evento:'33',categoria:'teste',conteudo:null});
 
 const fetchOriginal = globalThis.fetch;
 globalThis.fetch = async (url, opcoes) => {
@@ -58,9 +59,9 @@ try {
     assert.equal((await handler(new Request(destino,{method:'POST'}))).status,403);
     assert.equal(etapa.length,0);
     const recebido = await handler(new Request(destino,{method:'POST',headers:{'x-suiri-worker':ambiente.SUIRI_PUSH_WORKER_SECRET}}));
-    assert.deepEqual(await recebido.json(),{enviado:1,expirado:1,repetir:1});
+    assert.deepEqual(await recebido.json(),{enviado:2,expirado:1,repetir:1});
     assert.ok(etapa[0].endsWith('/suiri_push_lembretes_v1'));
-    assert.deepEqual(confirmacoes.map(r=>r.p_resultado).sort(),['enviado','expirado','repetir']);
+    assert.deepEqual(confirmacoes.map(r=>r.p_resultado).sort(),['enviado','enviado','expirado','repetir']);
     assert.equal(envios[0].notification,undefined);
     assert.equal(envios[0].data.sessao,lote[0].sessao);
     assert.equal(envios[0].data.categoria,'mensagem');
@@ -71,6 +72,10 @@ try {
     const pausa = envios.find(e => e.data.categoria === 'pontoRetorno');
     assert.equal(pausa.data.titulo,'Rui retornou da pausa');
     assert.equal(pausa.data.detalhe,'Às 10:15');
+    const teste = envios.find(e => e.data.categoria === 'teste');
+    assert.equal(teste.data.titulo,'Teste de push do Suíri');
+    assert.equal(teste.android.ttl,'120s');
+    assert.equal(teste.data.sessao,lote[3].sessao);
     console.log('Push HTTP v1: sessão, resumo de mensagens, conteúdo operacional, tokens expirados e reenvio passaram.');
 } finally {
     globalThis.fetch = fetchOriginal;
