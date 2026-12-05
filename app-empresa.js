@@ -186,15 +186,20 @@ const suiriTelas = [
     ['painel','conteudo-painel-ao-vivo','♙','Ao vivo'],
     ['gestao','conteudo-gestao-compras-contas','▦','Gestão'],
     ['relatorios','conteudo-relatorios','▥','Relatórios'],
-    ['admin','conteudo-admin','⚙','Admin'],
+    ['admin','conteudo-admin','♙','Equipe'],
     ['perfil','conteudo-perfil','◉','Perfil'],
-    ['configuracoes','conteudo-configuracoes','☷','Ajustes']
+    ['configuracoes','conteudo-configuracoes','☷','Ajustes'],
+    ['empresa','conteudo-minha-empresa','▥','Minha empresa']
 ];
+const suiriTelasNaoConfiguraveis = ['configuracoes','empresa'];
+const suiriPodeConsultarEquipe = () => ['ponto','financeiro'].some(window.podeSuiri);
 let suiriTelaAtual = 'operacao';
 function suiriTelasPermitidas() {
     return suiriTelas.filter(([id]) => ['operacao','perfil','configuracoes'].includes(id) ||
-        (id === 'admin' ? ['ponto','financeiro'].some(window.podeSuiri) : id === 'painel' ? window.podeSuiri('inspecao') :
-        id === 'relatorios' ? window.podeSuiri('relatorios') : ['gestao','compras','contas','financeiro','fechar_caixa'].some(window.podeSuiri)));
+        (id === 'admin' ? !!perfilAtual?.is_admin || suiriPodeConsultarEquipe() || window.podeSuiri('setores') :
+        id === 'empresa' ? !!perfilAtual?.is_admin || ['compras','gestao','contas'].some(window.podeSuiri) :
+        id === 'painel' ? window.podeSuiri('inspecao') :
+        id === 'relatorios' ? window.podeSuiri('relatorios') : ['gestao','compras','contas','fechar_caixa'].some(window.podeSuiri)));
 }
 const suiriAbrirPerfilAntigo = window.abrirPainelPerfil;
 const suiriAbrirEquipeAntigo = window.abrirPainelAoVivo;
@@ -209,12 +214,16 @@ function suiriCancelarTransicaoTela() {
 }
 
 window.alternarTelas = function(tela, secaoGestao) {
+    if (tela === 'configuracoes' && secaoGestao) tela = window.suiriConfiguracoes?.areaDaSecao(secaoGestao) ?? tela;
+    if (tela === 'gestao' && secaoGestao === 'vales') tela = 'admin';
     if (!suiriTransicaoTela?.atualizando) suiriCancelarTransicaoTela();
     if (!suiriTelasPermitidas().some(t => t[0] === tela)) { window.mostrarToast('Seu acesso não permite abrir esta tela.', 'erro'); return; }
     suiriTelas.forEach(([,id]) => suiriEl(id)?.classList.add('oculto'));
     if (tela === 'perfil') suiriAbrirPerfilAntigo();
     else if (tela === 'painel') suiriAbrirEquipeAntigo();
-    else if (tela !== 'configuracoes') suiriAlternarAntigo(tela);
+    else if (tela === 'admin' && !suiriPodeConsultarEquipe()) window.prepararTelaAdministracao();
+    else if (!suiriTelasNaoConfiguraveis.includes(tela)) suiriAlternarAntigo(tela);
+    if (['admin','empresa','configuracoes'].includes(tela)) suiriEl('btn-tarefa-autonoma')?.classList.add('oculto');
     suiriEl(suiriTelas.find(t => t[0] === tela)[1])?.classList.remove('oculto');
     suiriEl('cabecalho-topo-usuario')?.classList.toggle('oculto',tela !== 'operacao');
     suiriTelaAtual = tela;
@@ -226,13 +235,15 @@ window.alternarTelas = function(tela, secaoGestao) {
         suiriMostrarBlocoGestao(secaoGestao);
         if (suiriComercial()) window.carregarComercialSuiri();
     }
-    if (tela === 'configuracoes') {
+    if (['admin','empresa','configuracoes'].includes(tela)) {
         suiriAtualizarAjustes();
-        window.suiriConfiguracoes?.mostrarSecao(secaoGestao);
+        window.suiriConfiguracoes?.mostrarArea(tela,secaoGestao);
+    }
+    if (tela === 'empresa') {
         window.suiriSegmentos?.abrirAjustes();
         window.suiriNavegacao?.abrirAjustes();
     }
-    if (tela === 'perfil' || tela === 'configuracoes') window.suiriAtualizarRanking?.();
+    if (['perfil','empresa','configuracoes'].includes(tela)) window.suiriAtualizarRanking?.();
     window.scrollTo({top:0,behavior:'instant'});
 };
 
@@ -292,12 +303,12 @@ window.abrirPainelPerfil = () => window.alternarTelas('perfil');
 window.abrirPainelAoVivo = () => window.alternarTelas('painel');
 window.fecharPainelPerfil = window.fecharPainelAoVivo = () => window.alternarTelas('operacao');
 function suiriOrdemPadraoNav() {
-    const catalogo = suiriTelas.filter(([id]) => id !== 'configuracoes').map(([id]) => id);
+    const catalogo = suiriTelas.filter(([id]) => !suiriTelasNaoConfiguraveis.includes(id)).map(([id]) => id);
     const modelo = window.suiriSegmentos?.ordemTelas() || [];
     return [...new Set([...modelo.filter(id => catalogo.includes(id)), ...catalogo])];
 }
 function suiriTelasNoMenu() {
-    const permitidas = suiriTelasPermitidas().filter(([id]) => id !== 'configuracoes');
+    const permitidas = suiriTelasPermitidas().filter(([id]) => !suiriTelasNaoConfiguraveis.includes(id));
     const ordem = window.suiriNavegacao?.atalhos() ?? suiriOrdemPadraoNav();
     return ordem.map(id => permitidas.find(tela => tela[0] === id)).filter(Boolean);
 }
@@ -308,6 +319,10 @@ function suiriDesenharNav() {
     const perfil = nav.querySelector('[data-tela-suiri="perfil"]');
     if (perfil && ranking) perfil.after(ranking);
     const ajustes = suiriEl('suiri-menu-ajustes');
+    const empresa = suiriEl('suiri-menu-empresa');
+    empresa.hidden = !suiriTelasPermitidas().some(([id]) => id === 'empresa');
+    if (suiriTelaAtual === 'empresa') empresa.setAttribute('aria-current', 'page');
+    else empresa.removeAttribute('aria-current');
     if (suiriTelaAtual === 'configuracoes') ajustes.setAttribute('aria-current', 'page');
     else ajustes.removeAttribute('aria-current');
     suiriEl('suiri-tela-nome').textContent = suiriTelas.find(([id]) => id === suiriTelaAtual)[3];
@@ -318,7 +333,6 @@ function suiriMostrarBlocoGestao(escolha = suiriBlocoGestao) {
         ['comercial','comercial-suiri',suiriComercial()],
         ['pagar','suiri-bloco-pagar',window.podeSuiri('contas')],
         ['compras','suiri-bloco-compras',window.podeSuiri('compras')],
-        ['vales','cartao-financeiro-gerencial',window.podeSuiri('financeiro')],
         ['caixa','suiri-bloco-caixa',window.podeSuiri('fechar_caixa')]
     ];
     const disponiveis = secoes.filter(([, , permitido]) => permitido);
@@ -377,7 +391,6 @@ window.suiriConferirAcessos = async function() {
         await window.iniciarApp();
         if (uid !== usuarioAtual?.id || empresa !== empresaAtualId) return;
         if (suiriTelaAtual === 'gestao') suiriMostrarBlocoGestao();
-        if (suiriTelaAtual === 'configuracoes') window.suiriConfiguracoes?.mostrarSecao();
     }
 };
 
@@ -714,7 +727,7 @@ function suiriMontarUI() {
             <button type="button" class="btn-secundario" data-suiri-visual-leve>Ativar modo leve</button>
         </div>
         <label class="suiri-ajuste"><div><strong>Abrir menu com um gesto</strong><p>Deslize para a direita para abrir o menu e para a esquerda para fechar.</p></div><input type="checkbox" id="suiri-gestos"></label><div class="suiri-ajuste"><div><strong id="ajustes-empresa-nome">Sua empresa</strong><p id="ajustes-empresa-cnpj"></p></div><button type="button" class="btn-secundario" data-suiri-admin onclick="window.abrirModalPerfilEmpresa()">Editar empresa</button></div><section id="suiri-ranking-ajustes" data-suiri-admin hidden><label class="suiri-ajuste"><strong>Progresso e ranking da equipe</strong><input id="suiri-ranking-habilitado" type="checkbox" aria-describedby="suiri-ranking-config-status" disabled></label><p id="suiri-ranking-config-status" class="status-texto" role="status"></p></section><button type="button" class="btn-secundario" onclick="fazerLogoff()">Sair da conta</button><div class="suiri-zona-exclusao"><h3>Exclusões definitivas</h3><p>Leia a confirmação com atenção. O último administrador precisa transferir a administração antes de excluir somente sua conta.</p><button type="button" class="btn-erro" data-suiri-acao="excluir-conta">Excluir minha conta</button><div data-suiri-admin><p>Excluir a empresa remove os dados do aplicativo e as contas de todos os membros vinculados.</p><button type="button" class="btn-erro" data-suiri-acao="excluir-empresa">Excluir empresa e todos os acessos</button></div></div><p id="fila-antiga-aviso" class="oculto">Há dados de uma fila offline antiga neste aparelho. Eles foram preservados e não serão enviados automaticamente, pois não registravam o dono da conta.</p></section></main>`);
-    suiriEl('conteudo-gestao-compras-contas').insertAdjacentHTML('afterbegin',`<section id="comercial-suiri" class="painel-unificado-bloco"><div class="comercial-cabecalho"><div><h2>Vendas e recebimentos</h2></div><button type="button" class="btn-principal" data-suiri-acao="nova-venda">+ Nova venda</button></div><div class="suiri-kpis"><div><span>A receber</span><strong id="suiri-total-receber">—</strong></div><div><span>Em atraso</span><strong id="suiri-total-atrasado">—</strong></div><div><span>Clientes ativos</span><strong id="suiri-total-clientes">—</strong></div></div><div class="suiri-tabs" role="tablist" aria-label="Gestão comercial"><button type="button" role="tab" data-comercial-tab="receber" aria-selected="true">↗ Contas a receber</button><button type="button" role="tab" data-comercial-tab="contatos" aria-selected="false">♧ Clientes e fornecedores</button></div><p id="comercial-status" role="status"></p><div data-comercial-painel="receber"><div class="suiri-filtros"><label class="sr-only" for="comercial-busca">Buscar vendas</label><input id="comercial-busca" placeholder="Buscar cliente ou produto…"><select id="comercial-situacao" aria-label="Situação"><option value="aberto">Em aberto</option><option value="atrasada">Em atraso</option><option value="paga">Recebidas</option><option value="cancelada">Canceladas</option><option value="todas">Todas</option></select><select id="filtro-comercial-pessoa" aria-label="Cliente"></select></div><details class="suiri-detalhes"><summary>Período e exportação</summary><div class="suiri-filtros"><label>Vendas de<input type="date" id="comercial-inicio"></label><label>Até<input type="date" id="comercial-fim"></label><button type="button" class="btn-secundario" data-suiri-acao="csv">↓ Planilha CSV</button><button type="button" class="btn-secundario" data-suiri-acao="pdf-comercial">▥ Relatório PDF</button></div></details><div id="suiri-vendas-lista"></div></div><div data-comercial-painel="contatos" class="oculto"><div class="suiri-filtros"><select id="contato-filtro" aria-label="Tipo de cadastro"><option value="cliente">Clientes</option><option value="fornecedor">Fornecedores</option></select><input id="contato-busca" placeholder="Buscar nome, documento ou telefone…" aria-label="Buscar contato"><button type="button" class="btn-principal" data-suiri-acao="novo-contato">+ Cadastrar</button></div><div id="suiri-contatos-lista"></div></div></section><div class="suiri-atalhos" aria-label="Seções de Gestão"><button type="button" data-atalho-suiri="comercial">Vendas e recebimentos</button><button type="button" data-atalho-suiri="pagar">Contas a pagar</button><button type="button" data-atalho-suiri="compras">Compras</button><button type="button" data-atalho-suiri="vales" hidden>Vales</button><button type="button" data-atalho-suiri="caixa">Caixa</button></div>`);
+    suiriEl('conteudo-gestao-compras-contas').insertAdjacentHTML('afterbegin',`<section id="comercial-suiri" class="painel-unificado-bloco"><div class="comercial-cabecalho"><div><h2>Vendas e recebimentos</h2></div><button type="button" class="btn-principal" data-suiri-acao="nova-venda">+ Nova venda</button></div><div class="suiri-kpis"><div><span>A receber</span><strong id="suiri-total-receber">—</strong></div><div><span>Em atraso</span><strong id="suiri-total-atrasado">—</strong></div><div><span>Clientes ativos</span><strong id="suiri-total-clientes">—</strong></div></div><div class="suiri-tabs" role="tablist" aria-label="Gestão comercial"><button type="button" role="tab" data-comercial-tab="receber" aria-selected="true">↗ Contas a receber</button><button type="button" role="tab" data-comercial-tab="contatos" aria-selected="false">♧ Clientes e fornecedores</button></div><p id="comercial-status" role="status"></p><div data-comercial-painel="receber"><div class="suiri-filtros"><label class="sr-only" for="comercial-busca">Buscar vendas</label><input id="comercial-busca" placeholder="Buscar cliente ou produto…"><select id="comercial-situacao" aria-label="Situação"><option value="aberto">Em aberto</option><option value="atrasada">Em atraso</option><option value="paga">Recebidas</option><option value="cancelada">Canceladas</option><option value="todas">Todas</option></select><select id="filtro-comercial-pessoa" aria-label="Cliente"></select></div><details class="suiri-detalhes"><summary>Período e exportação</summary><div class="suiri-filtros"><label>Vendas de<input type="date" id="comercial-inicio"></label><label>Até<input type="date" id="comercial-fim"></label><button type="button" class="btn-secundario" data-suiri-acao="csv">↓ Planilha CSV</button><button type="button" class="btn-secundario" data-suiri-acao="pdf-comercial">▥ Relatório PDF</button></div></details><div id="suiri-vendas-lista"></div></div><div data-comercial-painel="contatos" class="oculto"><div class="suiri-filtros"><select id="contato-filtro" aria-label="Tipo de cadastro"><option value="cliente">Clientes</option><option value="fornecedor">Fornecedores</option></select><input id="contato-busca" placeholder="Buscar nome, documento ou telefone…" aria-label="Buscar contato"><button type="button" class="btn-principal" data-suiri-acao="novo-contato">+ Cadastrar</button></div><div id="suiri-contatos-lista"></div></div></section><div class="suiri-atalhos" aria-label="Seções de Gestão"><button type="button" data-atalho-suiri="comercial">Vendas e recebimentos</button><button type="button" data-atalho-suiri="pagar">Contas a pagar</button><button type="button" data-atalho-suiri="compras">Compras</button><button type="button" data-atalho-suiri="caixa">Caixa</button></div>`);
     suiriEl('form-lancar-vale')?.addEventListener('submit', event => {
         event.preventDefault();
         window.lancarVale();

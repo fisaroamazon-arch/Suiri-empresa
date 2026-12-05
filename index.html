@@ -10,16 +10,16 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     
     <!-- Supabase, Biblioteca de PDF e Leitor de Código de Barras / QR Code -->
-    <script src="vendor/supabase.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="vendor/html2pdf.bundle.min.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="vendor/zxing.min.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="vendor/supabase.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="vendor/html2pdf.bundle.min.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="vendor/zxing.min.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
     
     <!-- Conexão com o CSS -->
-    <link rel="stylesheet" href="style.css?v=ee1725f7b48a-7b1d7040e1d6">
-    <link rel="stylesheet" href="marca.css?v=ee1725f7b48a-7b1d7040e1d6">
-    <link rel="stylesheet" href="visual-suiri.css?v=ee1725f7b48a-7b1d7040e1d6">
-    <link rel="stylesheet" href="relatorios.css?v=ee1725f7b48a-7b1d7040e1d6">
-    <link rel="stylesheet" href="android/android-web.css?v=ee1725f7b48a-7b1d7040e1d6">
+    <link rel="stylesheet" href="style.css?v=99b4e4f20fb2-7f6b4e707f46">
+    <link rel="stylesheet" href="marca.css?v=99b4e4f20fb2-7f6b4e707f46">
+    <link rel="stylesheet" href="visual-suiri.css?v=99b4e4f20fb2-7f6b4e707f46">
+    <link rel="stylesheet" href="relatorios.css?v=99b4e4f20fb2-7f6b4e707f46">
+    <link rel="stylesheet" href="android/android-web.css?v=99b4e4f20fb2-7f6b4e707f46">
 </head>
 <body>
     <dialog id="config-visual" aria-labelledby="config-visual-titulo"><div class="suiri-dialog-cabecalho"><h2 id="config-visual-titulo">Configurações</h2><button type="button" id="fechar-aparencia-login" aria-label="Fechar configurações">×</button></div><label class="opcao-tema" for="tema-interface"><span>Tema</span><select id="tema-interface"><option value="sistema">Automático</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>
@@ -168,7 +168,7 @@
             <button id="btn-tela-gestao" class="btn-topo btn-topo-gestao-unificada oculto" onclick="alternarTelas('gestao')">🛍️ Gestão</button>
             <button id="btn-tela-painel" class="btn-topo oculto" onclick="abrirPainelAoVivo()">Painel</button>
             <button id="btn-tela-relatorios" class="btn-topo oculto" onclick="alternarTelas('relatorios')">Relatórios</button>
-            <button id="btn-tela-admin" class="btn-topo oculto" onclick="alternarTelas('admin')">Admin</button>
+            <button id="btn-tela-admin" class="btn-topo oculto" onclick="alternarTelas('admin')">Equipe</button>
             <button id="btn-tela-operacao" class="btn-topo oculto" onclick="alternarTelas('operacao')">Voltar</button>
             <button id="btn-tela-perfil" class="btn-topo" onclick="abrirPainelPerfil()">👤 Perfil</button>
             <button id="btn-sair" class="btn-topo btn-topo-sair" onclick="fazerLogoff()">Sair</button>
@@ -582,11 +582,11 @@
 
         <!-- PÁGINA: CONFIGURAÇÕES ADMINISTRATIVAS (ADMIN, SÓCIOS E GERENTES) -->
         <main id="conteudo-admin" class="oculto">
-            <section class="cartao-geral cartao-admin" data-suiri-admin>
+            <section id="suiri-equipe-cartao" class="cartao-geral cartao-admin">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
-                    <h3 style="margin-bottom: 0;">⚙️ Gestão Administrativa</h3>
+                    <h2 style="margin-bottom: 0;">Equipe</h2>
                     <div style="display:flex; align-items:center; gap:6px;">
-                        <button class="btn-travar-home destravado oculto btn-admin-only" data-tela="admin" onclick="window.alternarTravamentoHome('admin')" title="Definir Admin como Página Inicial">🔓</button>
+                        <button class="btn-travar-home destravado oculto btn-admin-only" data-tela="admin" onclick="window.alternarTravamentoHome('admin')" title="Definir Equipe como Página Inicial">🔓</button>
                         <button class="btn-secundario" onclick="alternarTelas('operacao')">← Voltar</button>
                     </div>
                 </div>
@@ -889,6 +889,12 @@
         </main>
 
         <!-- PÁGINA OPERACIONAL PRINCIPAL -->
+        <main id="conteudo-minha-empresa" class="oculto">
+            <section class="cartao-geral">
+                <h2>Minha empresa</h2>
+            </section>
+        </main>
+
         <main id="conteudo-operacional">
             <button type="button" id="btn-ponto-encerrar-anterior" class="btn-secundario oculto">Encerrar turno anterior</button>
             <section id="cartao-registro-ponto" class="cartao-geral cartao-ponto" aria-labelledby="ponto-titulo">
@@ -1629,6 +1635,7 @@
             </header>
             <nav id="suiri-nav" aria-label="Navegação principal"></nav>
             <button type="button" id="suiri-menu-ranking" data-suiri-menu-acao="ranking" aria-haspopup="dialog" aria-controls="suiri-desempenho"><span aria-hidden="true">♜</span><span>Ranking</span></button>
+            <button type="button" id="suiri-menu-empresa" data-tela-suiri="empresa" aria-controls="conteudo-minha-empresa" hidden><span aria-hidden="true">▥</span><span>Minha empresa</span></button>
             <button type="button" id="suiri-menu-ajustes" data-suiri-menu-acao="configuracoes" aria-controls="suiri-menu-configuracoes" aria-expanded="false"><span aria-hidden="true">☷</span><span>Ajustes</span></button>
             <div id="suiri-menu-configuracoes" aria-label="Seções de Ajustes" hidden></div>
         </div>
@@ -1696,34 +1703,34 @@
     </dialog>
 
     <!-- CONEXÃO COM OS ARQUIVOS JAVASCRIPT DIVIDIDOS (ARQUITETURA SUIRI 2.0) -->
-    <script src="suiri-config.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="android/android-web.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="app-core.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="app-operacional.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="app-gestao.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="app-pagamentos.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="cardapio-original.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="app-empresa.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="app-missao-foco.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="app-categorias.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="app-avatares.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="app-marca-empresa.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="app-realtime.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="app-interface.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="app-segmentos.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="app-navegacao.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="app-ranking.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="app-notificacoes.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="app-consumo.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="app-relatorios-exportacao.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="app-relatorios-dados.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="app-relatorios.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="visual-suiri.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="suiri-config.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="android/android-web.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="app-core.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="app-operacional.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="app-gestao.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="app-pagamentos.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="cardapio-original.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="app-empresa.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="app-missao-foco.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="app-categorias.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="app-avatares.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="app-marca-empresa.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="app-realtime.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="app-interface.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="app-segmentos.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="app-navegacao.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="app-ranking.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="app-notificacoes.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="app-consumo.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="app-relatorios-exportacao.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="app-relatorios-dados.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="app-relatorios.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="visual-suiri.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
 
-    <script src="app-recompensas.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
-    <script src="app-configuracoes.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-recompensas.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
+    <script src="app-configuracoes.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
 
-    <script src="app-convites.js?v=ee1725f7b48a-7b1d7040e1d6"></script>
+    <script src="app-convites.js?v=99b4e4f20fb2-7f6b4e707f46"></script>
 
     <!-- REGISTRO DO SERVICE WORKER (PWA) PROTEGIDO CONTRA ERRO FILE:// -->
     <script>
