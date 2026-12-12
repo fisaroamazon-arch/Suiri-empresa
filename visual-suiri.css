@@ -586,6 +586,9 @@ html[data-tema="escuro"] .tag-setor {background:var(--accent-soft)!important;col
 .suiri-cabecalho-ao-vivo, .suiri-acoes-ao-vivo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .suiri-cabecalho-ao-vivo { justify-content: space-between; margin-bottom: 14px; }
 .suiri-acoes-ao-vivo button { min-height: 44px; }
+html[data-tema="escuro"] .linha-tempo-container { background: var(--input-bg) !important; border-color: var(--line) !important; }
+html[data-tema="claro"] :is(.linha-tempo-tarefa-status, .colab-card-perfil-box) { --cor-alerta: #a74006; }
+.avatar-historico-stack .avatar-colab-mini { color: var(--accent-text); background: var(--accent-soft); }
 .linha-tempo-item.linha-tempo-tarefa { display: grid; gap: 8px; }
 .linha-tempo-tarefa-corpo { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
 .linha-tempo-tarefa-corpo > div:last-child { min-width: 0; overflow-wrap: anywhere; }
@@ -935,9 +938,59 @@ html[data-tema="escuro"] .missao-itens .missao-item-opcional { color: var(--cor-
 }
 .linha-tempo-expansivel[open] summary::after { transform: rotate(225deg); }
 .linha-tempo-expansivel .linha-tempo-tarefa-status { margin-top: 8px; }
-.linha-tempo-subitens { margin: 10px 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
-.linha-tempo-subitens li { padding: 8px 0; border-top: 1px solid var(--line); }
-.linha-tempo-subitens small { display: block; color: var(--texto-suave); }
+.linha-tempo-subitens {
+    display: grid;
+    gap: 7px;
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    line-height: 1.4;
+}
+.linha-tempo-subitens [data-estado="concluida"] {
+    --fundo-item: #d5f6df;
+    --faixa-item: #15854b;
+    --texto-item: #115e37;
+}
+.linha-tempo-subitens [data-estado="iniciada"] {
+    --fundo-item: #ffe3bf;
+    --faixa-item: #d46109;
+    --texto-item: #913703;
+}
+.linha-tempo-subitens [data-estado="nao-iniciada"] {
+    --fundo-item: #ffdbdd;
+    --faixa-item: #ce3544;
+    --texto-item: #962032;
+}
+[data-tema="escuro"] .linha-tempo-subitens [data-estado="concluida"] {
+    --fundo-item: #10432c;
+    --faixa-item: #57d790;
+    --texto-item: #9af0bd;
+}
+[data-tema="escuro"] .linha-tempo-subitens [data-estado="iniciada"] {
+    --fundo-item: #57300e;
+    --faixa-item: #ff983d;
+    --texto-item: #ffca8d;
+}
+[data-tema="escuro"] .linha-tempo-subitens [data-estado="nao-iniciada"] {
+    --fundo-item: #581f2b;
+    --faixa-item: #ff7380;
+    --texto-item: #ffb6bc;
+}
+.linha-tempo-subitens li {
+    padding: 8px 10px;
+    background: var(--fundo-item);
+    border-inline-start: 4px solid var(--faixa-item);
+    border-radius: 8px;
+    color: var(--cor-texto);
+}
+@supports (color: color-mix(in srgb, red, blue)) {
+    .linha-tempo-subitens li { background: color-mix(in srgb, var(--fundo-item) 82%, var(--vidro-bg)); }
+}
+.linha-tempo-subitens li > div { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; }
+.linha-tempo-subitens li span { font-size: 11px; font-weight: 700; color: var(--texto-item); }
+.linha-tempo-subitens small { display: block; margin-top: 2px; font-size: 11px; }
 
 .suiri-ajustes-navegacao { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; }
 .suiri-ajustes-navegacao fieldset { border: 0; margin: 0; min-width: 0; padding: 0; }
@@ -1397,6 +1450,16 @@ html:has(#suiri-missao-foco[open]) { overflow: hidden; }
 }
 #suiri-missao-foco #toast-container { top: auto; bottom: calc(14px + env(safe-area-inset-bottom)); }
 #suiri-missao-foco ::-webkit-scrollbar { width: 6px; }
+.colab-card-painel.linha-tempo-expansivel { display: block; padding: 0; }
+.colab-card-painel > summary { padding: 12px 14px; border-radius: inherit; }
+.colab-card-painel > summary::after { inset: 26px 16px auto auto; }
+.colab-card-painel > summary .colab-card-cabecalho { padding-inline-end: 22px; flex-wrap: wrap; }
+.colab-card-painel > summary .colab-card-perfil-box { min-width: 0; overflow-wrap: anywhere; }
+.colab-card-painel > summary .tag-setor { display: inline-block; max-width: 100%; }
+.colab-missao-detalhes { margin: 0 14px; padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.colab-missao-detalhes h5 { font-size: 14px; }
+.colab-missao-meta { color: var(--texto-suave); font-size: 12px; }
+.colab-missao-meta span { display: block; }
 .suiri-missao-ao-vivo { margin-top: 8px; border-top: 1px solid var(--line); }
 .suiri-missao-ao-vivo-item { padding-top: 7px; overflow-wrap: anywhere; font-size: 12px; }
 .suiri-missao-ao-vivo-item > strong { display: inline; }
