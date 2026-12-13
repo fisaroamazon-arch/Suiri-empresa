@@ -16,6 +16,9 @@ for(const tipo of ['uuid','bigint']){
         const acesso=readFileSync('supabase/migrations/20261213120543_suiri_familia_acesso_interno.sql','utf8');
         await db.exec(acesso);
         await db.exec(acesso);
+        const semanal=readFileSync('supabase/migrations/20261213124053_suiri_contribuicoes_semanais.sql','utf8');
+        await db.exec(semanal);
+        await db.exec(semanal);
         const cnpj='19131243000197',outro='00000000000191';
         async function criar(doc){
             const id=crypto.randomUUID();
@@ -105,6 +108,7 @@ for(const tipo of ['uuid','bigint']){
         await db.exec('reset suiri.interno');
         const rel=await sync();
         assert.equal(rel.missoes.length,2);
+        assert.ok(!('semanas' in rel));
         assert.equal(rel.missoes[0].papel,'ajudante');
         assert.equal(rel.missoes[0].subtarefas[0].titulo,'Água');
         assert.equal(JSON.stringify(rel).includes('não publicar'),false);
@@ -121,10 +125,59 @@ for(const tipo of ['uuid','bigint']){
         const hash2='d'.repeat(64);
         await trocar('autorizar',{...dados,campos:['missoes','financeiro']},hash2);
         assert.deepEqual((await trocar('sincronizar',{},hash2)).missoes,[]);
+        await pref(adm,'empresa',{campos:[...campos,'contribuicoes'],dia:5});
+        assert.equal((await trocar('sincronizar',{},hash2)).semanas,undefined);
+        assert.equal((await pref(eu)).resumo_semanal,null);
+        await pref(eu,'desvincular');
+        const somente=['contribuicoes','retroativo'];
+        await pref(adm,'empresa',{campos:somente});
+        const hash3='e'.repeat(64);
+        await trocar('autorizar',{...dados,campos:somente},hash3);
+        const semana=await trocar('sincronizar',{},hash3);
+        assert.ok(!semana.dias&&!semana.financeiro&&!semana.missoes&&!semana.folgas);
+        const ref=semana.semanas.find(s=>s.inicio<=datas.ontem && s.fim>=datas.ontem);
+        assert.deepEqual(Object.keys(ref).sort(),['fim','inicio','missoes_concluidas','parcial','segundos_trabalhados']);
+        assert.deepEqual([ref.segundos_trabalhados,ref.missoes_concluidas],[5400,2]);
+        assert.ok(semana.semanas[0].parcial);
+        assert.deepEqual((await pref(eu)).resumo_semanal,semana.semanas.slice(0,2));
+        assert.equal((await pref(adm)).resumo_semanal,null);
+        await assert.rejects(como(db,eu.id,"select suiri_private.familia_semanas(p,now(),now()) from perfis p"));
+        await db.exec("set suiri.interno='sim';alter table livro_ponto disable trigger suiri_zz_proteger_descansos");
+        const intervalos=[
+            {inicio:'2025-01-05T23:45:00-03',fim:'2025-01-06T00:15:00-03'},
+            {inicio:'2025-01-05T23:50:00-03',fim:'2025-01-06T00:10:00-03'}];
+        await db.query(`insert into livro_ponto(empresa_id,perfil_id,data_registro,status_turno,horario_entrada,horario_saida,suiri_descansos) values
+            ($1,$2,'2025-01-05','presente','2025-01-05 22:00-03','2025-01-06 02:00-03',$3),
+            ($1,$2,'2025-01-06','diaria_aprovada','2025-01-06 01:30-03','2025-01-06 03:00-03','[]'),
+            ($1,$2,'2025-01-07','presente','2025-01-07 04:00-03',null,'[]'),
+            ($1,$2,'2025-01-08','aguardando_aprovacao_diaria','2025-01-08 04:00-03','2025-01-08 10:00-03','[]'),
+            ($1,$4,'2025-01-05','presente','2025-01-05 08:00-03','2025-01-05 11:00-03','[]')`,
+            [eu.empresa,eu.id,JSON.stringify(intervalos),adm.id]);
+        const exec=crypto.randomUUID();
+        for(const [empresa,autor] of [[eu.empresa,eu.id],[eu.empresa,eu.id],[eu.empresa,adm.id],[fora.empresa,fora.id]]) {
+            await db.query(`insert into suiri_historico_tarefas(empresa_id,tarefa_id,concluida_em,registro)
+              values($1,$2,'2025-01-06 00:00-03',$3)`,
+              [empresa,crypto.randomUUID(),JSON.stringify({titulo:'Privado',suiri_finalizado_por:autor,
+                  suiri_execucao_pontos:autor===eu.id?exec:crypto.randomUUID()})]);
+        }
+        await db.exec('alter table livro_ponto enable trigger suiri_zz_proteger_descansos;reset suiri.interno');
+        const fixas=(await db.query(`select suiri_private.familia_semanas(p,'2024-12-30 00:00-03','2025-01-13 00:00-03') s
+            from perfis p where id=$1`,[eu.id])).rows[0].s;
+        assert.deepEqual(fixas.map(s=>[s.inicio,s.fim,s.segundos_trabalhados,s.missoes_concluidas,s.parcial]),[
+            ['2025-01-13','2025-01-19',null,0,true],['2025-01-06','2025-01-12',9900,1,true],
+            ['2024-12-30','2025-01-05',6300,0,false]]);
+        await pref(eu,'pessoal',{campos:[]});
+        await pref(eu,'pessoal',{campos:somente});
+        assert.equal((await trocar('sincronizar',{},hash3)).estado,'sem_vinculo');
+        const hash4='a'.repeat(64);
+        await trocar('autorizar',{...dados,campos:['contribuicoes']},hash4);
+        const atual=(await trocar('sincronizar',{},hash4)).semanas;
+        assert.equal(atual.length,1);
+        assert.deepEqual([atual[0].parcial,atual[0].segundos_trabalhados,atual[0].missoes_concluidas],[true,null,0]);
         await db.query('update suiri_private.vinculos_empresa set ativo=false where usuario_id=$1',[eu.id]);
         await db.query('update suiri_private.vinculos_empresa set ativo=true where usuario_id=$1',[eu.id]);
-        assert.equal((await trocar('sincronizar',{},hash2)).estado,'sem_vinculo');
-        console.log(tipo,'Folha, consumo, vales, folgas, XP, histórico, privacidade e revogação passaram.');
+        assert.equal((await trocar('sincronizar',{},hash4)).estado,'sem_vinculo');
+        console.log(tipo,'Jornada semanal, missões, virada do domingo, folha, consumo, vales, folgas, XP, privacidade e revogação passaram.');
     } catch(e) {console.error(e.message, e.detail,e.where,e.position,e.stack?.split('\n').slice(0,3));process.exitCode=1;}
     finally{await db.close();}
 }

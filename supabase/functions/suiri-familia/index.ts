@@ -74,7 +74,7 @@ export function criarServico(url:string,servico:string,publica:string,consultar=
                 if (!r.ok) return r;
                 return responder(200,{...await r.json(),cnpj:p.cnpj,destino:p.destino,revisao});
             }
-            if (b.revisao!==revisao || !Array.isArray(b.campos) || b.campos.length>7 ||
+            if (b.revisao!==revisao || !Array.isArray(b.campos) || b.campos.length>8 ||
                 !b.campos.every((x:unknown)=>typeof x==='string')) return responder(409,{erro:'revisar'});
             return await enviar('autorizar',p.desafio,{...dados,campos:b.campos});
         } catch(e) {

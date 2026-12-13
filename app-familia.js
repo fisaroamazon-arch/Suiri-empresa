@@ -1,6 +1,7 @@
 (() => {
     'use strict';
     const campos = [
+        ['contribuicoes','Contribuições da semana','Total de horas trabalhadas e de missões concluídas. Você escolhe no Família se deseja mostrar esses totais às pessoas da sua casa.'],
         ['missoes','Missões e subtarefas','Títulos, data de conclusão e participação. Só entram as subtarefas feitas pela pessoa.'],
         ['tempo','Tempo em atividade','Duração de cada missão autorizada e total diário sem contar as pausas.'],
         ['xp','XP profissional','Metade do XP do tempo validado em missões. A pontuação da empresa é preservada.'],
@@ -20,7 +21,24 @@
         const b=el('button',classe,texto);b.type=tipo;return b;
     };
     const selecionados=form=>Array.from(form.querySelectorAll('input[name="campo"]:checked'),i=>i.value);
-    const temDados=opcoes=>opcoes.some(c=>todos.slice(0,5).includes(c));
+    const temDados=opcoes=>opcoes.some(c=>todos.includes(c) && !['retroativo','estatisticas'].includes(c));
+    function resumoSemanal(semanas) {
+        const secao=el('section','familia-semanas');
+        secao.append(el('h3','','Suas contribuições no trabalho'));
+        const data=dia=>dia.slice(5).split('-').reverse().join('/');
+        for (const [i,s] of semanas.slice(0,2).entries()) {
+            const linha=el('div','familia-semana');
+            const periodo=data(s.inicio)+' a '+data(s.fim);
+            const minutos=Number.isFinite(s.segundos_trabalhados)?Math.floor(s.segundos_trabalhados/60):null;
+            const horas=minutos===null?'Sem ponto fechado':Math.floor(minutos/60)+'h '+String(minutos%60).padStart(2,'0')+'min';
+            const missoes=s.missoes_concluidas+(s.missoes_concluidas===1?' missão':' missões');
+            linha.append(el('small','',(i===0?'Esta semana':'Semana anterior')+' · '+periodo+(s.parcial?' · Parcial':'')),
+                el('strong','',horas),el('span','',missoes));
+            secao.append(linha);
+        }
+        secao.append(el('p','familia-nota','De segunda a domingo. Contamos os turnos encerrados, com as pausas descontadas. Os detalhes do ponto são privados.'));
+        return secao;
+    }
     function opcoes(permissoes,marcados) {
         const lista=el('div','familia-opcoes');
         for(const [chave,nome,descricao] of campos) {
@@ -69,6 +87,9 @@
                 }
                 if (r.permitido.includes('financeiro')&&r.dia) {
                     titulo.append(el('p','','Pagamento no dia '+r.dia+(r.seguinte?' do mês seguinte.':' do mesmo mês.')));
+                }
+                if (conectado && r.autorizado.includes('contribuicoes') && r.resumo_semanal?.length) {
+                    form.append(resumoSemanal(r.resumo_semanal));
                 }
                 form.append(el('h3','',conectado?'Dados compartilhados':'O que você deseja compartilhar?'),
                     el('p','familia-nota',conectado?'Reduções valem ao salvar. Para incluir novas categorias, desvincule e confirme novamente no Família.':
