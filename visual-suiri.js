@@ -46,10 +46,26 @@
 
     const chaveVisual = 'suiri_visual';
     const seletoresVisuais = [...document.querySelectorAll('[data-suiri-visual]')];
+    const estiloAtual = document.createElement('span');
+    // O valor "leve" preserva as preferências anteriores e o perfil de desempenho.
+    const nomesVisuais = {leve:'Ametista', 'elegante-1':'Atlântico', 'elegante-2':'Âmbar'};
+    for (const seletor of seletoresVisuais) {
+        for (const opcao of seletor.options) {
+            opcao.text = nomesVisuais[opcao.value] + (opcao.value === 'leve' ? ' (padrão)' : '');
+        }
+    }
+
+    function atualizarCorNavegador() {
+        const meta = document.querySelector('meta[name="theme-color"]');
+        const fundo = getComputedStyle(document.documentElement).getPropertyValue('--cor-fundo').trim();
+        if (meta && fundo) meta.content = fundo;
+    }
 
     function aplicarVisual(valor) {
         const visual = ['elegante-1', 'elegante-2'].includes(valor) ? valor : 'leve';
         document.documentElement.dataset.visual = visual;
+        estiloAtual.textContent = nomesVisuais[visual];
+        atualizarCorNavegador();
         seletoresVisuais.forEach(seletor => { seletor.value = visual; });
         return visual;
     }
@@ -66,6 +82,7 @@
         seletor.addEventListener('change', () => salvarVisual(seletor.value));
     });
     document.querySelectorAll('[data-suiri-visual-leve]').forEach(botao => {
+        botao.textContent = 'Usar ' + nomesVisuais.leve;
         botao.addEventListener('click', () => {
             botao.closest('.suiri-visual-ajustes').querySelector('[data-suiri-visual]').focus();
             salvarVisual('leve');
@@ -79,6 +96,7 @@
     const applyTheme=window.aplicarTemaSuiri;
     window.aplicarTemaSuiri=function(preferencia){
         applyTheme(preferencia);
+        atualizarCorNavegador();
         document.documentElement.dataset.theme=document.documentElement.dataset.tema==='escuro'?'dark':'light';
         const atual=localStorage.getItem('suiri_tema') || 'sistema';
         for(const id of ['tema-interface','suiri-tema']){const select=document.getElementById(id);if(select)select.value=atual;}
@@ -109,7 +127,10 @@
     document.querySelectorAll('[data-comercial-tab]').forEach(el=>replaceLeadingSymbol(el,el.dataset.comercialTab==='receber'?'receber':'painel','suiri-inline-icon'));
     const config=document.querySelector('#conteudo-configuracoes > section');
     if(config){
-        config.insertAdjacentHTML('beforeend','<p class="suiri-assinatura-rodape">Suiri Empresa <span>V4.3</span></p>');
+        const assinatura = document.createElement('p');
+        assinatura.className = 'suiri-assinatura-rodape';
+        assinatura.append('Suíri Empresa ', estiloAtual);
+        config.append(assinatura);
         replaceLeadingSymbol(config.querySelector('h2'),'configuracoes');
     }
     decorateNavigation();decorateCommercial();

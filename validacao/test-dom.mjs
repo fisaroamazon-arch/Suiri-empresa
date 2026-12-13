@@ -599,6 +599,29 @@ click('[data-comercial-tab="receber"]');click('[data-suiri-acao="receber"]');inp
 click('[data-suiri-acao="csv"]');await esperar(()=>calls.some(x=>x.download));click('[data-suiri-acao="pdf-comercial"]');await esperar(()=>calls.some(x=>x.pdf));assert.match(calls.find(x=>x.pdf).pdf,/27,02/);console.log('CSV trigger / PDF report content: PASS (renderer mocked)');
 win.abrirModalGerenciarCardapio();input('cardapio-texto','Água mineral; 5,00\nSuco de uva - R$ 12,50');click('[data-suiri-acao="preview-cardapio"]');assert.match(el('cardapio-preview').textContent,/2 itens válidos/);click('#btn-importar-cardapio');await esperar(()=>el('lista-itens-cardapio-gerenciar').textContent.includes('Suco de uva'));console.log('text menu preview and save: PASS');
 nav('configuracoes');win.aplicarTemaSuiri('escuro');assert.equal(win.document.documentElement.dataset.tema,'escuro');win.aplicarTemaSuiri('claro');assert.equal(win.document.documentElement.dataset.tema,'claro');assert.equal(win.document.documentElement.dataset.theme,'light');console.log('manual light/dark: V4 setting, reference CSS and both selectors synchronized PASS');
+{
+    const login=el('visual-login'), ajustes=el('suiri-visual');
+    for (const seletor of [login,ajustes]) {
+        assert.deepEqual(Array.from(seletor.options,o=>o.text),['Ametista (padrão)','Atlântico','Âmbar']);
+        assert.equal(seletor.value,'leve');
+    }
+    for (const estilo of ['elegante-1','elegante-2']) {
+        ajustes.value=estilo;
+        ajustes.dispatchEvent(new win.Event('change'));
+        assert.equal(login.value,estilo);
+        assert.equal(win.document.documentElement.dataset.visual,estilo);
+        assert.equal(sel('.suiri-assinatura-rodape span').textContent,login.selectedOptions[0].text);
+        assert.equal(win.localStorage.getItem('suiri_visual'),estilo);
+    }
+    click('#config-visual [data-suiri-visual-leve]');
+    assert.equal(win.localStorage.getItem('suiri_visual'),'leve');
+    assert.equal(win.document.documentElement.dataset.visual,'leve');
+    assert.equal(ajustes.value,'leve');
+    assert.equal(login.selectedOptions[0].text,'Ametista (padrão)');
+    assert.equal(sel('.suiri-assinatura-rodape span').textContent,'Ametista');
+    assert.equal(win.document.documentElement.dataset.tema,'claro');
+    console.log('Ametista padrão, troca de estilos e sincronização entre acesso e ajustes PASS');
+}
 // The released backend keeps the existing ranking visible until the module migration is installed.
 await esperar(() => !el('suiri-ranking').hidden && el('suiri-ranking-ajustes').hidden);
 for (const arquivo of ['06_PONTUACAO_TAREFAS','09_CONFIGURACAO_MODULOS','10_RANKING_POR_EMPRESA']) {
