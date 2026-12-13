@@ -239,7 +239,13 @@
         cartao.querySelector('[onclick="fazerLogoff()"]'), cartao.querySelector('.suiri-zona-exclusao'),
         el('fila-antiga-aviso')], 'configuracoes');
     agrupar('navegacao', 'Atalhos do menu', [el('suiri-ajustes-navegacao')]);
-    const principais = ['aparencia', 'notificacoes', 'conta'];
+    const familia = agrupar('familia', 'Vincular Suíri Família', [], 'configuracoes');
+    const regrasFamilia = agrupar('integracao-familia', 'Suíri Família e dia do pagamento', []);
+    regrasFamilia.setAttribute('data-suiri-admin', '');
+    const limparFamilia = window.suiriFamilia.montar(familia, false);
+    const limparRegrasFamilia = window.suiriFamilia.montar(regrasFamilia, true);
+    let sessaoFamilia;
+    const principais = ['aparencia', 'notificacoes', 'familia', 'conta'];
     function podeAbrirSecao(chave) {
         if (principais.includes(chave)) return true;
         if (chave === 'registros') return suiriPodeConsultarEquipe();
@@ -260,7 +266,7 @@
         menu.append(botao);
         botoes.set(chave, botao);
     }
-    cartao.append(aparencia, avisos, conta);
+    cartao.append(aparencia, avisos, familia, conta);
 
     function prepararMenu() {
         for (const [chave, botao] of botoes) {
@@ -271,6 +277,12 @@
     }
 
     function atualizarVisibilidade() {
+        const chaveSessao = [usuarioAtual?.id,empresaAtualId].join('/');
+        if (chaveSessao !== sessaoFamilia) {
+            sessaoFamilia = chaveSessao;
+            limparFamilia();
+            limparRegrasFamilia();
+        }
         for (const [id, grupo] of grupos) {
             grupo.hidden = areas.get(id) === 'configuracoes' ? id !== secaoAtual : !podeAbrirSecao(id);
             if (grupo.hidden) grupo.open = false;

@@ -110,7 +110,9 @@ assert.equal(el('suiri-menu-ajustes').getAttribute('aria-current'), 'page');
 assert.equal(el('suiri-tela-nome').textContent, 'Ajustes');
 assert.ok(!el('conteudo-configuracoes').classList.contains('oculto'));
 assert.deepEqual([...el('suiri-menu-configuracoes').querySelectorAll('[data-secao-config]')].map(b => b.dataset.secaoConfig),
-    ['aparencia','notificacoes','conta']);
+    ['aparencia','notificacoes','familia','conta']);
+assert.ok(el('conteudo-minha-empresa').contains(el('suiri-config-integracao-familia')));
+assert.ok(el('conteudo-configuracoes').contains(el('suiri-config-familia')));
 assert.equal(sel('#suiri-nav [data-tela-suiri="admin"] span:last-child').textContent, 'Equipe');
 assert.equal(el('suiri-menu-empresa').textContent.trim(), 'Minha empresa');
 assert.equal(el('suiri-menu-empresa').hidden, false);

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR" data-visual="leve">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="referrer" content="no-referrer">
+    <meta name="robots" content="noindex,nofollow">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self'; connect-src https://xmtgkqecouemctfzstvg.supabase.co; style-src 'self'; font-src 'self'; img-src 'self' data:">
+    <title>Vincular conta | Suíri Empresa</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="visual-suiri.css">
+    <link rel="stylesheet" href="familia.css">
+</head>
+<body class="familia-portal">
+    <main class="familia-painel">
+        <header><small>Suíri Empresa</small><h1>Vincular ao Suíri Família</h1></header>
+        <form id="acesso-familia" method="post" hidden>
+            <p class="familia-nota">Entre com sua conta do trabalho. A senha fica no serviço de autenticação do Empresa.</p>
+            <label>E-mail cadastrado na empresa<input type="email" autocomplete="username" id="email" required></label>
+            <label id="senha-rotulo">Senha da conta profissional<input type="password" id="senha" autocomplete="current-password" required></label>
+            <label id="codigo-rotulo" hidden>Código enviado por e-mail<input id="codigo" type="text" autocomplete="one-time-code" inputmode="numeric" maxlength="10" disabled></label>
+            <button type="submit" class="btn-principal">Conferir vínculo</button>
+            <button type="button" id="alternativa" class="btn-secundario">Receber código por e-mail</button>
+        </form>
+        <form id="consentimento" method="post" hidden>
+            <div class="familia-resumo"><strong id="empresa"></strong><p id="destino"></p></div>
+            <p class="familia-nota">Só autorize se reconhecer o perfil de destino. Você pode cancelar o vínculo nos ajustes do Empresa.</p>
+            <div id="escolhas"></div>
+            <button type="submit" class="btn-principal">Autorizar e vincular</button>
+            <button type="button" id="cancelar" class="btn-secundario">Cancelar</button>
+        </form>
+        <p class="familia-aviso" role="status" id="estado"></p>
+        <footer class="familia-nota">Ao terminar, volte ao Suíri Família neste aparelho.</footer>
+    </main>
+    <script src="vendor/supabase.js"></script>
+    <script src="suiri-config.js"></script>
+    <script src="app-familia.js"></script>
+    <script src="vincular-familia.js"></script>
+</body>
+</html>

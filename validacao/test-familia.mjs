@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict';
+import {readFileSync,readdirSync} from 'node:fs';
+import {criarBanco,como} from './test-db.mjs';
+
+for(const tipo of ['uuid','bigint']){
+    const db=await criarBanco(tipo);
+    try{
+        await db.exec('create role service_role');
+        for(const n of ['06','09','10','11','12','15','17','18','19','20','25','30','32','34','37']){
+            const arq=readdirSync('banco').find(x=>x.startsWith(n+'_'));
+            await db.exec(readFileSync('banco/'+arq,'utf8'));
+        }
+        const migration=readFileSync('supabase/migrations/20261213114927_suiri_familia_integracao.sql','utf8');
+        await db.exec(migration);
+        await db.exec(migration);
+        const acesso=readFileSync('supabase/migrations/20261213120543_suiri_familia_acesso_interno.sql','utf8');
+        await db.exec(acesso);
+        await db.exec(acesso);
+        const cnpj='19131243000197',outro='00000000000191';
+        async function criar(doc){
+            const id=crypto.randomUUID();
+            await db.query('insert into auth.users(id) values($1)',[id]);
+            const {rows:[r]}=await como(db,id,'select suiri_vincular_empresa($1,$2,$3) a',[doc,'Teste','{"nome_fantasia":"Restaurante"}']);
+            return {id,empresa:r.a.empresa_id};
+        }
+        const adm=await criar(cnpj),eu=await criar(cnpj),fora=await criar(outro);
+        const pref=async (u,acao='consultar',dados={})=>(await como(db,u.id,
+            'select suiri_familia_preferencias_v1($1,$2) r',[acao,JSON.stringify(dados)])).rows[0].r;
+        const hash='b'.repeat(64);
+        const trocar=async (acao,dados={},h=hash)=>{
+            await db.exec("set role service_role");
+            try{return (await db.query('select suiri_familia_troca_v1($1,$2,$3) r',[acao,h,JSON.stringify(dados)])).rows[0].r;}
+            finally{await db.exec('reset role');}
+        };
+        const campos=['financeiro','folgas','tempo','xp','retroativo','missoes','estatisticas'];
+        const dados={usuario:eu.id,cnpj,campos,destino:'F***'};
+        assert.deepEqual((await pref(eu)).permitido,[]);
+        await assert.rejects(pref(eu,'empresa',{campos,dia:5}));
+        await assert.rejects(pref(adm,'empresa',{campos,dia:32}));
+        await assert.rejects(pref(adm,'empresa',{campos}));
+        await pref(adm,'empresa',{campos,dia:5,seguinte:true});
+        assert.deepEqual((await pref(fora)).permitido,[]);
+        assert.equal((await pref(eu,'pessoal',{campos})).preferencia.length,7);
+        assert.equal((await trocar('conferir',dados)).estado,'disponivel');
+        await assert.rejects(trocar('autorizar',{...dados,cnpj:outro}));
+        await assert.rejects(como(db,eu.id,"select suiri_familia_troca_v1('sincronizar',$1,'{}')",[hash]));
+        await assert.rejects(como(db,eu.id,'select * from suiri_private.familia_pessoa'));
+        assert.equal((await trocar('autorizar',dados)).estado,'vinculado');
+        assert.equal((await trocar('sincronizar',{},'f'.repeat(64))).estado,'sem_vinculo');
+        assert.equal((await trocar('sincronizar')).estado,'vinculado');
+        console.log(tipo,'Instalação, permissões e troca passaram.');
+        const sync=()=>trocar('sincronizar');
+        const datas=(await db.query(`select (current_date-2)::text ontem, current_date::text hoje,(current_date+1)::text amanha,
+            (current_date+2)::text outra,(current_date+3)::text extra,
+            suiri_private.familia_data('2028-01-30',31,true)::text fev,
+            suiri_private.familia_data('2027-02-01',30,false)::text fev2,
+            suiri_private.familia_data('2026-12-31',5,true)::text virada`)).rows[0];
+        assert.deepEqual([datas.fev,datas.fev2,datas.virada],['2028-02-29','2027-02-28','2027-01-05']);
+        await db.exec("set suiri.interno='sim'");
+        await db.query(`update perfis set salario_base=3000,dias_folga_semana=array[extract(dow from current_date)::int::text,
+            extract(dow from current_date+1)::int::text,extract(dow from current_date+2)::int::text] where id=$1`,[eu.id]);
+        await db.query(`insert into livro_ponto(empresa_id,perfil_id,data_registro,status_turno)
+            values($1,$2,current_date+1,'atestado'),($1,$2,current_date+2,'presente'),($1,$2,current_date+3,'folga')`,[eu.empresa,eu.id]);
+        await db.query(`insert into vales(empresa_id,perfil_id,valor,observacao,data_vale,pago)
+            values ($1,$2,200,'não publicar',current_date-2,false),($1,$2,99,'pago',current_date-2,true)`,[eu.empresa,eu.id]);
+        await db.query(`insert into itens_comprados(empresa_id,perfil_id,descricao_item,valor_unitario,valor_final,data_compra)
+            values($1,$2,'não publicar',100,80,current_date-2)`,[eu.empresa,eu.id]);
+        const inicial=await sync();
+        assert.ok(inicial.folgas.includes(datas.hoje)&&inicial.folgas.includes(datas.extra));
+        assert.ok(!inicial.folgas.includes(datas.amanha)&&!inicial.folgas.includes(datas.outra));
+        assert.equal(inicial.financeiro.renda_fixa_centavos,300000);
+        assert.deepEqual(inicial.financeiro.debitos.map(d=>d.valor_centavos),[8000,20000]);
+        await db.exec('reset suiri.interno');
+        const fechar=async (assinatura=null)=>(await como(db,adm.id,
+            "select public.suiri_fechar_pagamento_v1($1,current_date-2,current_date-2,$2,false) r",
+            [eu.id,assinatura])).rows[0].r;
+        await fechar((await fechar()).previa);
+        const confirmado=await sync(),folha=confirmado.financeiro.folhas[0];
+        assert.equal(folha.liquido_centavos,272000);
+        assert.equal(folha.bruto_centavos,300000);
+        assert.equal(confirmado.financeiro.debitos.length,2);
+        confirmado.financeiro.debitos.forEach((d,i)=>{
+            assert.equal(d.fechamento,folha.id);assert.equal(d.data,folha.data);
+            assert.equal(d.id,inicial.financeiro.debitos[i].id);
+        });
+        await pref(adm,'empresa',{campos,dia:12});
+        assert.equal((await sync()).financeiro.folhas[0].data,folha.data);
+        await db.exec("set suiri.interno='sim'");
+        await db.exec("update suiri_private.vigencia_pontos_jornada set desde=now()-interval '5 days',taxa_atual_desde=now()-interval '5 days'");
+        await db.exec("alter table livro_ponto disable trigger suiri_zz_proteger_descansos");
+        const h=t=>datas.ontem+'T'+t+':00-03:00';
+        await db.query(`insert into livro_ponto(empresa_id,perfil_id,data_registro,status_turno,horario_entrada,horario_saida,suiri_descansos)
+            values($1,$2,current_date-2,'presente',$3,$4,$5)`,[eu.empresa,eu.id,h('08:00'),h('10:00'),JSON.stringify([{inicio:h('08:30'),fim:h('09:00')}])]);
+        await db.exec('alter table livro_ponto enable trigger suiri_zz_proteger_descansos');
+        for (const [k,inicio,fim] of [[0,'08:00','09:15'],[1,'09:00','09:30']]){
+            const execucao=crypto.randomUUID();
+            await db.query(`insert into suiri_private.atividade_pontos(empresa_id,perfil_id,execucao,inicio,fim) values($1,$2,$3,$4,$5)`,
+                [eu.empresa,eu.id,execucao,h(inicio),h(fim)]);
+            const tarefa={titulo:'Reposição',assumido_por:k?adm.id:eu.id,ajudantes:[eu.id],suiri_execucao_pontos:execucao,
+                instrucao:'não publicar',subitens:[{texto:'Água',feito_por:eu.id,concluido:true,duracao_segundos:10},
+                    {texto:'não publicar',feito_por:adm.id,concluido:true}]};
+            await db.query(`insert into suiri_historico_tarefas(empresa_id,tarefa_id,concluida_em,registro) values($1,$2,$3,$4)`,
+                [eu.empresa,crypto.randomUUID(),h(fim),JSON.stringify(tarefa)]);
+        }
+        await db.exec('reset suiri.interno');
+        const rel=await sync();
+        assert.equal(rel.missoes.length,2);
+        assert.equal(rel.missoes[0].papel,'ajudante');
+        assert.equal(rel.missoes[0].subtarefas[0].titulo,'Água');
+        assert.equal(JSON.stringify(rel).includes('não publicar'),false);
+        assert.deepEqual(rel.dias,[{dia:datas.ontem,xp_centesimos:3600,segundos:3600}]);
+        assert.deepEqual((await sync()).dias,rel.dias);
+        await pref(adm,'empresa',{campos:['folgas','xp','retroativo'],dia:5});
+        const limitado=await sync();
+        assert.ok(!limitado.financeiro&&!limitado.missoes&&limitado.dias[0].segundos===undefined);
+        await pref(adm,'empresa',{campos,dia:5});
+        assert.ok(!(await sync()).financeiro);
+        await pref(eu,'desvincular');
+        assert.equal((await sync()).estado,'sem_vinculo');
+        await assert.rejects(trocar('autorizar',dados));
+        const hash2='d'.repeat(64);
+        await trocar('autorizar',{...dados,campos:['missoes','financeiro']},hash2);
+        assert.deepEqual((await trocar('sincronizar',{},hash2)).missoes,[]);
+        await db.query('update suiri_private.vinculos_empresa set ativo=false where usuario_id=$1',[eu.id]);
+        await db.query('update suiri_private.vinculos_empresa set ativo=true where usuario_id=$1',[eu.id]);
+        assert.equal((await trocar('sincronizar',{},hash2)).estado,'sem_vinculo');
+        console.log(tipo,'Folha, consumo, vales, folgas, XP, histórico, privacidade e revogação passaram.');
+    } catch(e) {console.error(e.message, e.detail,e.where,e.position,e.stack?.split('\n').slice(0,3));process.exitCode=1;}
+    finally{await db.close();}
+}
