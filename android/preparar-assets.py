@@ -61,6 +61,7 @@ def preparar(projeto, destino, ambiente, revisao):
             raise ValueError('Use uma versão no formato 4.4.3.')
         config['versaoApp'] = versao_app
     arquivos = set(['index.html', 'manifest.json', 'sw.js', 'marca-suiri.png',
+                    'vincular-familia.html', 'vincular-familia.js',
                     'icon-192x192.png', 'icon-512x512.png',
                     'android/android-web.js', 'android/android-web.css'])
     index = (projeto / 'index.html').read_text(encoding='utf-8')

@@ -2,3 +2,7 @@ project_id = "suiri-empresa"
 
 [functions.suiri-enviar-push]
 verify_jwt = false
+
+[functions.suiri-familia]
+# O gateway exige JWT. Além disso, o portal valida o usuário e a sincronização exige a chave do vínculo.
+verify_jwt = true

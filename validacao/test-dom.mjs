@@ -110,7 +110,9 @@ assert.equal(el('suiri-menu-ajustes').getAttribute('aria-current'), 'page');
 assert.equal(el('suiri-tela-nome').textContent, 'Ajustes');
 assert.ok(!el('conteudo-configuracoes').classList.contains('oculto'));
 assert.deepEqual([...el('suiri-menu-configuracoes').querySelectorAll('[data-secao-config]')].map(b => b.dataset.secaoConfig),
-    ['aparencia','notificacoes','conta']);
+    ['aparencia','notificacoes','familia','conta']);
+assert.ok(el('conteudo-minha-empresa').contains(el('suiri-config-integracao-familia')));
+assert.ok(el('conteudo-configuracoes').contains(el('suiri-config-familia')));
 assert.equal(sel('#suiri-nav [data-tela-suiri="admin"] span:last-child').textContent, 'Equipe');
 assert.equal(el('suiri-menu-empresa').textContent.trim(), 'Minha empresa');
 assert.equal(el('suiri-menu-empresa').hidden, false);
@@ -440,6 +442,7 @@ detalheAoVivo.open = true;
 assert.match(detalheAoVivo.textContent, /Conferir materiais/);
 assert.match(detalheAoVivo.textContent, /Feita às.*Duração de/);
 assert.match(detalheAoVivo.textContent, /Item que ficará pendente.*Opcional/s);
+assert.deepEqual([...detalheAoVivo.querySelectorAll('li')].map(item => item.dataset.estado), ['concluida', 'nao-iniciada']);
 await win.carregarPainelAoVivo();
 assert.equal(sel('#lista-historico-diario details').open, true);
 const formPeriodo = el('suiri-historico-form');
@@ -471,13 +474,13 @@ console.log('Ao vivo e Missão: Pegar expande, subtarefas iniciam, finalizam e r
 
 const staffFoco = users[emailsTeste.staff];
 const {rows: [missaoMista, missaoParalela]} = await db.query(`insert into tarefas
-    (empresa_id, titulo, status, criado_por, assumido_por, hora_inicio, subitens)
-    values ($1,'Separar materiais','em_andamento',$2,$3,now(),$4),
-           ($1,'Repor o balcão','em_andamento',$2,$3,now(),'[]')
+    (empresa_id, titulo, status, criado_por, assumido_por, hora_inicio, subitens, instrucao)
+    values ($1,'Separar materiais','em_andamento',$2,$3,$5,$4,'Conferir <caixas> no depósito'),
+           ($1,'Repor o balcão','em_andamento',$2,$3,now(),'[]',null)
     returning id`, [empresaMissao, adminMissao, staffFoco.id, JSON.stringify([
     {id: 'obrigatoria', texto: 'Separar caixas'},
     {id: 'extra', texto: 'Organizar etiquetas', opcional: true}
-])]);
+]), hojeOperacao + 'T10:00:00-03:00']);
 const {rows: [pontoFoco]} = await db.query(`insert into livro_ponto
     (empresa_id, perfil_id, data_registro, status_turno, horario_entrada)
     values ($1,$2,$3,'presente',now()) returning id`, [empresaMissao, staffFoco.id, hojeOperacao]);
@@ -489,6 +492,38 @@ assert.ok(aoVivoFoco);
 assert.equal(aoVivoFoco.querySelector('.obrigatorias').getAttribute('aria-valuemax'), '1');
 assert.equal(aoVivoFoco.querySelector('.extras').getAttribute('aria-valuemax'), '1');
 assert.equal(el('suiri-missao-rapida').hidden, true);
+
+const quadroFoco = () => sel(`#grade-colaboradores-painel details[data-colaborador="${staffFoco.id}"]`);
+const historicoFoco = () => [...el('lista-historico-diario').querySelectorAll('details')]
+    .find(item => item.querySelector('summary').textContent.includes('Separar materiais'));
+assert.equal(quadroFoco().open, false);
+click(quadroFoco().querySelector('summary'));
+await esperar(() => quadroFoco().querySelector('.colab-missao-detalhes'));
+assert.equal(quadroFoco().querySelectorAll('.colab-missao-detalhes').length, 2);
+assert.equal(quadroFoco().querySelector('.missao-instrucao').textContent, 'Conferir <caixas> no depósito');
+assert.match(quadroFoco().textContent, /Sem subtarefas registradas/);
+assert.equal(quadroFoco().querySelector('.colab-missao-detalhes button'), null);
+click(historicoFoco().querySelector('summary'));
+for (const [acao, estado, rotulo] of [
+    ['iniciar_item', 'iniciada', 'Em execução'],
+    ['concluir_item', 'concluida', 'Concluída'],
+    ['reabrir_item', 'nao-iniciada', 'Não iniciada']
+]) {
+    await como(db, staffFoco.id, "select suiri_acao_tarefa_v1($1,$2,'obrigatoria')", [missaoMista.id, acao]);
+    await win.carregarTarefas({atualizarPainel:false});
+    await win.carregarPainelAoVivo();
+    for (const painel of [quadroFoco(), historicoFoco()]) {
+        assert.equal(painel.open, true);
+        const itens = [...painel.querySelectorAll('.linha-tempo-subitens li')];
+        assert.deepEqual(itens.map(item => item.dataset.estado), [estado, 'nao-iniciada']);
+        assert.equal(itens[0].querySelector('span').textContent, rotulo);
+        assert.match(itens[1].textContent, /Não iniciada.*Opcional/s);
+    }
+}
+click(quadroFoco().querySelector('summary'));
+await win.carregarPainelAoVivo();
+assert.equal(quadroFoco().open, false);
+assert.equal(historicoFoco().open, true);
 
 await abrir(staffFoco);
 await win.carregarTarefas();
@@ -566,6 +601,29 @@ click('[data-comercial-tab="receber"]');click('[data-suiri-acao="receber"]');inp
 click('[data-suiri-acao="csv"]');await esperar(()=>calls.some(x=>x.download));click('[data-suiri-acao="pdf-comercial"]');await esperar(()=>calls.some(x=>x.pdf));assert.match(calls.find(x=>x.pdf).pdf,/27,02/);console.log('CSV trigger / PDF report content: PASS (renderer mocked)');
 win.abrirModalGerenciarCardapio();input('cardapio-texto','Água mineral; 5,00\nSuco de uva - R$ 12,50');click('[data-suiri-acao="preview-cardapio"]');assert.match(el('cardapio-preview').textContent,/2 itens válidos/);click('#btn-importar-cardapio');await esperar(()=>el('lista-itens-cardapio-gerenciar').textContent.includes('Suco de uva'));console.log('text menu preview and save: PASS');
 nav('configuracoes');win.aplicarTemaSuiri('escuro');assert.equal(win.document.documentElement.dataset.tema,'escuro');win.aplicarTemaSuiri('claro');assert.equal(win.document.documentElement.dataset.tema,'claro');assert.equal(win.document.documentElement.dataset.theme,'light');console.log('manual light/dark: V4 setting, reference CSS and both selectors synchronized PASS');
+{
+    const login=el('visual-login'), ajustes=el('suiri-visual');
+    for (const seletor of [login,ajustes]) {
+        assert.deepEqual(Array.from(seletor.options,o=>o.text),['Ametista (padrão)','Atlântico','Âmbar']);
+        assert.equal(seletor.value,'leve');
+    }
+    for (const estilo of ['elegante-1','elegante-2']) {
+        ajustes.value=estilo;
+        ajustes.dispatchEvent(new win.Event('change'));
+        assert.equal(login.value,estilo);
+        assert.equal(win.document.documentElement.dataset.visual,estilo);
+        assert.equal(sel('.suiri-assinatura-rodape span').textContent,login.selectedOptions[0].text);
+        assert.equal(win.localStorage.getItem('suiri_visual'),estilo);
+    }
+    click('#config-visual [data-suiri-visual-leve]');
+    assert.equal(win.localStorage.getItem('suiri_visual'),'leve');
+    assert.equal(win.document.documentElement.dataset.visual,'leve');
+    assert.equal(ajustes.value,'leve');
+    assert.equal(login.selectedOptions[0].text,'Ametista (padrão)');
+    assert.equal(sel('.suiri-assinatura-rodape span').textContent,'Ametista');
+    assert.equal(win.document.documentElement.dataset.tema,'claro');
+    console.log('Ametista padrão, troca de estilos e sincronização entre acesso e ajustes PASS');
+}
 // The released backend keeps the existing ranking visible until the module migration is installed.
 await esperar(() => !el('suiri-ranking').hidden && el('suiri-ranking-ajustes').hidden);
 for (const arquivo of ['06_PONTUACAO_TAREFAS','09_CONFIGURACAO_MODULOS','10_RANKING_POR_EMPRESA']) {

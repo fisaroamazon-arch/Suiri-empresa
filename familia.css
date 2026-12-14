@@ -1,0 +1,49 @@
+.familia-painel { min-width:0; color:var(--cor-texto); overflow-wrap:anywhere; }
+.familia-painel [hidden] {display:none!important}
+.familia-painel .familia-resumo {
+    padding:14px 16px; border-radius:14px; margin-block:8px 16px;
+    background:var(--accent-soft); color:var(--accent-text);
+}
+.familia-resumo strong {font-size:15px}
+.familia-resumo p {margin:5px 0 0; font-size:13px; color:inherit}
+.familia-painel form {margin:0; display:grid; grid-template-columns:minmax(0,1fr); gap:10px}
+.familia-painel h3 {font-size:16px; margin:8px 0 0}
+.familia-painel :is(button,input,select) {min-height:44px; margin:0}
+.familia-painel button {width:100%; font-size:13px; padding:10px}
+.familia-painel .familia-nota, .familia-opcoes small {
+    color:var(--texto-suave); display:block; margin:0; font-size:12px; font-weight:400; line-height:1.5;
+}
+.familia-opcoes label {
+    display:flex; gap:12px; align-items:center; padding:13px 0; cursor:pointer;
+    border-bottom:1px solid var(--line); text-align:left; margin:0;
+}
+.familia-opcoes strong {display:block; margin-bottom:3px; font-size:14px; color:var(--cor-texto)}
+.familia-opcoes input[type=checkbox] {flex:0 0 20px; width:20px; height:20px; min-height:0; margin:0}
+.familia-grade {display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))}
+.familia-painel :is(.familia-grade,#acesso-familia) label {
+    display:grid; grid-template-columns:minmax(0,1fr); gap:5px; font-size:13px; font-weight:600;
+}
+.familia-aviso {color:var(--accent-text); margin-top:12px; font-size:13px; font-weight:600}
+.familia-portal {display:grid; place-items:center; min-height:100dvh; margin:0; padding:16px}
+.familia-portal main {
+    width:min(100%,440px); border:var(--vidro-borda); padding:20px; border-radius:20px;
+    box-shadow:var(--suiri-sombra); background:var(--vidro-bg);
+}
+.familia-portal header {
+    padding:18px 20px; background:var(--suiri-topo-degrade); color:white;
+    margin:-20px -20px 18px; border-radius:20px 20px 0 0;
+}
+.familia-portal header small {font-size:13px; color:#fff}
+.familia-portal header h1 {color:#fff; margin:3px 0 0; font-size:21px}
+.familia-portal input {min-width:0; font-size:16px}
+.familia-portal footer {text-align:center; margin:14px 0 0}
+.familia-semanas {display:grid; gap:9px; margin-bottom:4px}
+.familia-semana {
+    display:flex; flex-wrap:wrap; align-items:baseline; gap:5px 12px;
+    border:var(--vidro-borda); border-radius:13px; padding:12px 14px;
+    background:var(--surface-subtle); color:var(--cor-texto);
+    font-variant-numeric:tabular-nums;
+}
+.familia-semana small {flex-basis:100%; color:var(--texto-suave); font-size:12px}
+.familia-semana strong {color:var(--accent-text); font-size:17px}
+.familia-semana span {margin-left:auto; font-weight:600}
