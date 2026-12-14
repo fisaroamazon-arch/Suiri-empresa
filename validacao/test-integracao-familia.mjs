@@ -9,10 +9,11 @@ const desafio=createHash('sha256').update(chave).digest('hex');
 const auth='Bearer token-de-teste';
 let alvo='M***',antigo=false;
 const chamadas=[];
-const backend=criarServico('https://empresa.test','servidor','publica',async(url,op)=>{
+const backend=criarServico('https://empresa.test','servidor','publica-do-ambiente',async(url,op)=>{
     const b=op.body && JSON.parse(op.body);
     if (url.endsWith('/auth/v1/user')) {
         assert.equal(op.headers.Authorization,auth);
+        assert.equal(op.headers.apikey,'publica-do-ambiente');
         return Response.json({id:'conta-teste',last_sign_in_at:new Date(Date.now()-(antigo?900000:0)).toISOString()});
     }
     if(url.endsWith('/functions/v1/suiri-empresa')){
@@ -25,7 +26,7 @@ const backend=criarServico('https://empresa.test','servidor','publica',async(url
     chamadas.push(b);
     if (b.p_acao==='conferir') return Response.json({estado:'disponivel',empresa:'Exemplo',permitido:['xp','financeiro'],preferencia:['xp']});
     return Response.json({estado:'vinculado'});
-});
+},createHash('sha256').update('publica').digest('hex'));
 const post=(body,headers={})=>backend(new Request('https://empresa.test',{method:'POST',
     headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)}));
 assert.equal((await post({acao:'conferir',pedido})).status,401);
@@ -45,7 +46,20 @@ assert.equal((await autorizar(permissoes)).status,200);
 assert.equal((await autorizar([...permissoes,'indevida'])).status,409);
 assert.equal((await post({acao:'sincronizar',chave})).status,401);
 assert.equal((await post({acao:'sincronizar',chave},{Authorization:auth})).status,401);
-assert.equal((await post({acao:'sincronizar',chave},{Authorization:'Bearer publica'})).status,200);
+// A chave de ambiente serve ao Auth. A troca exige o JWT do contrato e a chave do vínculo.
+for(const acao of ['sincronizar','desvincular']){
+    const antes=chamadas.length;
+    const headers={Authorization:'Bearer publica'};
+    assert.equal((await post({acao,chave},{Authorization:'Bearer publica-do-ambiente'})).status,401);
+    assert.equal((await post({acao,chave},{Authorization:'Bearer publica-alterada'})).status,401);
+    assert.equal((await post({acao,chave},{Authorization:'Basic publica'})).status,401);
+    assert.equal((await post({acao,chave},{...headers,Origin:'https://fisaroamazon-arch.github.io'})).status,401);
+    assert.equal((await post({acao,chave:'curta'},headers)).status,401);
+    assert.equal(chamadas.length,antes);
+    assert.equal((await post({acao,chave},headers)).status,200);
+    assert.equal(chamadas.at(-1).p_acao,acao);
+    assert.equal(chamadas.length,antes+1);
+}
 assert.deepEqual(chamadas.at(-1).p_dados,{});
 const js=nome=>readFileSync(nome,'utf8');
 const dom=new JSDOM(js('vincular-familia.html'),{

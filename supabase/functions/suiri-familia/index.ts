@@ -15,7 +15,10 @@ async function resumo(chave:string) {
     return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
 }
 
-export function criarServico(url:string,servico:string,publica:string,consultar=fetch) {
+// O JWT público legado usado entre servidores pode diferir da chave de ambiente
+// usada pelo Auth. Na rotação, atualize esta impressão SHA-256 e o cofre do Família juntos.
+const shaAnonEmpresa = '2b77e4e1c9f7ea2e31364ddf8663df4b445047f09e11007f6c5d66fc85693d9b';
+export function criarServico(url:string,servico:string,publica:string,consultar=fetch,shaAnon=shaAnonEmpresa) {
     async function enviar(acao:string,hash:string,dados:Record<string,unknown>) {
         const r=await consultar(url+'/rest/v1/rpc/suiri_familia_troca_v1',{
             method:'POST',redirect:'error',signal:AbortSignal.timeout(17500),
@@ -37,10 +40,11 @@ export function criarServico(url:string,servico:string,publica:string,consultar=
             if (raw.length>4096) return responder(400,{erro:'formato'});
             const b=JSON.parse(raw);
             if (b?.acao==='sincronizar'||b?.acao==='desvincular') {
-                // O JWT público do projeto identifica a API no gateway. A chave aleatória de
-                // 256 bits, exclusiva do servidor Família, é a credencial de cada vínculo.
-                if (origemReq || !publica || req.headers.get('authorization')!=='Bearer '+publica
-                    || !hex(b.chave)) return responder(401,{erro:'chave'});
+                // O gateway valida o JWT. Aqui exigimos o JWT exato do contrato e a
+                // chave individual de 256 bits do vínculo, sem admitir chamadas do navegador.
+                const auth=req.headers.get('authorization')||'';
+                if (origemReq || !hex(b.chave) || !hex(shaAnon) || !auth.startsWith('Bearer ')
+                    || await resumo(auth.slice(7))!==shaAnon) return responder(401,{erro:'chave'});
                 return await enviar(b.acao,await resumo(b.chave),{});
             }
             if (!['conferir','autorizar'].includes(b?.acao)||!hex(b.pedido))
