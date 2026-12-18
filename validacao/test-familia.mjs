@@ -19,6 +19,7 @@ for(const tipo of ['uuid','bigint']){
         const semanal=readFileSync('supabase/migrations/20261213124053_suiri_contribuicoes_semanais.sql','utf8');
         await db.exec(semanal);
         await db.exec(semanal);
+        await db.exec(readFileSync('supabase/migrations/20261218221546_contribuicoes_por_mes.sql','utf8'));
         const cnpj='19131243000197',outro='00000000000191';
         async function criar(doc){
             const id=crypto.randomUUID();
@@ -166,6 +167,29 @@ for(const tipo of ['uuid','bigint']){
         assert.deepEqual(fixas.map(s=>[s.inicio,s.fim,s.segundos_trabalhados,s.missoes_concluidas,s.parcial]),[
             ['2025-01-13','2025-01-19',null,0,true],['2025-01-06','2025-01-12',9900,1,true],
             ['2024-12-30','2025-01-05',6300,0,false]]);
+        assert.equal(fixas[1].por_mes,undefined);
+        assert.deepEqual(fixas[2].por_mes,{
+            '2024-12':{missoes_concluidas:0,segundos_trabalhados:null},
+            '2025-01':{missoes_concluidas:0,segundos_trabalhados:6300}
+        });
+        // Virada do mês durante um turno com uma única pausa atravessando a meia-noite.
+        await db.exec("set suiri.interno='sim';alter table livro_ponto disable trigger suiri_zz_proteger_descansos");
+        await db.query(`insert into livro_ponto(empresa_id,perfil_id,data_registro,status_turno,horario_entrada,horario_saida,suiri_descansos)
+            values ($1,$2,'2025-02-28','presente','2025-02-28 22:00-03','2025-03-01 06:00-03',$3)`,
+            [eu.empresa,eu.id,JSON.stringify([{inicio:'2025-02-28T23:45:00-03',fim:'2025-03-01T00:15:00-03'}])]);
+        await db.exec('alter table livro_ponto enable trigger suiri_zz_proteger_descansos;reset suiri.interno');
+        for (const fim of ['2025-02-28 23:59-03','2025-03-01 00:00-03','2025-03-01 06:00-03']){
+            await db.query(`insert into suiri_historico_tarefas(empresa_id,tarefa_id,concluida_em,registro)
+                values($1,$2,$3,$4)`,[eu.empresa,crypto.randomUUID(),fim,JSON.stringify({
+                    suiri_finalizado_por:eu.id,assumido_por:eu.id,suiri_execucao_pontos:crypto.randomUUID()})]);
+        }
+        const virada=(await db.query(`select suiri_private.familia_semanas(p,'2025-02-24 00:00-03','2025-03-02 18:00-03')->0 s
+            from perfis p where id=$1`,[eu.id])).rows[0].s;
+        assert.deepEqual(virada.por_mes,{
+            '2025-02':{missoes_concluidas:1,segundos_trabalhados:6300},
+            '2025-03':{missoes_concluidas:2,segundos_trabalhados:20700}
+        });
+        assert.deepEqual([virada.segundos_trabalhados,virada.missoes_concluidas],[27000,3]);
         await pref(eu,'pessoal',{campos:[]});
         await pref(eu,'pessoal',{campos:somente});
         assert.equal((await trocar('sincronizar',{},hash3)).estado,'sem_vinculo');
