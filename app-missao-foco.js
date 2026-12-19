@@ -53,7 +53,7 @@
         const faixas = grupos.map(({nome, feitos, total, classe}) =>
             `<span class="suiri-missao-faixa ${classe}" role="progressbar" aria-label="${nome}"
                 aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${feitos}">
-                <span style="--fracao:${feitos / total}"></span>
+                <span ${feitos && feitos < total && !tarefa.suiri_pausa_inicio ? 'data-em-curso' : ''} style="--fracao:${feitos / total}"></span>
             </span>`).join('');
         const legenda = grupos.map(({nome, feitos, total, classe}) =>
             `<span class="${classe}"><span class="suiri-missao-legenda-nome">${nome} </span>${classe === 'extras' ? '+' : ''}${feitos}/${total}</span>`).join('');
@@ -64,7 +64,7 @@
     }
 
     function permiteAnimar() {
-        return document.documentElement.dataset.visual?.startsWith('elegante-')
+        return document.documentElement.dataset.movimento !== 'reduzido'
             && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     }
 
@@ -83,14 +83,16 @@
 
     function animarProgresso(container, anteriores) {
         if (!anteriores?.size || !permiteAnimar()) return;
-        const elegante2 = document.documentElement.dataset.visual === 'elegante-2';
+        const duracao = {leve: 460, 'elegante-1': 580, 'elegante-2': 680}[document.documentElement.dataset.visual];
         for (const faixa of container.querySelectorAll('.suiri-missao-faixa')) {
             const preenchimento = faixa.firstElementChild;
             const anterior = anteriores.get(chaveDaFaixa(faixa));
             const atual = preenchimento.style.getPropertyValue('--fracao');
             if (anterior !== undefined && anterior !== atual) {
+                const avancou = Number(atual) > Number(anterior);
+                preenchimento.toggleAttribute('data-avancou', avancou);
                 preenchimento.animate?.([{transform: `scaleX(${anterior})`}, {transform: `scaleX(${atual})`}],
-                    {duration: elegante2 ? 320 : 220, easing: 'ease-out'});
+                    {duration: avancou ? duracao : 260, easing: 'cubic-bezier(.23,.8,.24,1)'});
             }
         }
     }
@@ -174,8 +176,7 @@
         tarefaDoChecklist = tarefa.id;
         for (const botao of checklist.querySelectorAll('[data-subitem]')) {
             if (estados.get(botao.dataset.subitem) === 'concluir_item' && botao.dataset.acao === 'reabrir_item') {
-                botao.closest('li').animate?.([{opacity: .68, transform: 'translateY(3px)'}, {opacity: 1, transform: 'none'}],
-                    {duration: 200, easing: 'ease-out'});
+                botao.closest('li').classList.add('suiri-item-concluido');
             }
         }
         if (subitem) {
@@ -258,6 +259,14 @@
         seletor.replaceChildren();
         listaAnterior = undefined;
     }
+
+    // Reabrir a mesma missão não deve repetir a confirmação do último item.
+    function limparDestaque(evento) {
+        if (evento.animationName === 'suiri-reflexo') evento.target.removeAttribute('data-avancou');
+        if (evento.animationName === 'suiri-marca-feita') evento.target.closest('li')?.classList.remove('suiri-item-concluido');
+    }
+    document.addEventListener('animationend', limparDestaque);
+    document.addEventListener('animationcancel', limparDestaque);
 
     voltar.addEventListener('click', () => dialogo.close());
     atalho.addEventListener('click', () => abrir(idSelecionado));

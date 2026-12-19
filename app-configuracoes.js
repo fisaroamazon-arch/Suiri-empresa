@@ -228,7 +228,7 @@
     gamificacao.setAttribute('data-suiri-admin', '');
     gamificacao.addEventListener('toggle', () => { if (gamificacao.open) recompensas.abrir(); });
     const aparencia = agrupar('aparencia', 'Aparência', [el('suiri-tema').closest('.suiri-ajuste'),
-        el('suiri-visual').closest('.suiri-visual-ajustes'), el('suiri-gestos').closest('.suiri-ajuste')], 'configuracoes');
+        el('suiri-visual'), el('suiri-gestos').closest('.suiri-ajuste')], 'configuracoes');
     const notificacoes = pagina.querySelector('.suiri-alertas-ajustes');
     notificacoes.querySelector('h2')?.remove();
     notificacoes.classList.remove('cartao-geral');
