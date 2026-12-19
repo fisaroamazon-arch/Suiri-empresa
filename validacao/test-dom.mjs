@@ -611,6 +611,8 @@ nav('configuracoes');win.aplicarTemaSuiri('escuro');assert.equal(win.document.do
 {
     const login = el('visual-login'), ajustes = el('suiri-visual');
     const selecionado = painel => painel.querySelector('[data-suiri-visual]:checked').value;
+    const pessoal = () => JSON.parse(win.localStorage.getItem('suiri:empresa:aparencia:v1:' + users[emailsTeste.admin].id)).valor;
+    assert.equal(pessoal().tema, 'claro');
     const cenas = () => [...win.document.querySelectorAll('[data-suiri-cena]')];
     for (const painel of [login, ajustes]) {
         assert.deepEqual([...painel.querySelectorAll('label strong')].map(n => n.textContent), ['Ametista','Atlântico','Âmbar']);
@@ -627,7 +629,8 @@ nav('configuracoes');win.aplicarTemaSuiri('escuro');assert.equal(win.document.do
         assert.equal(selecionado(ajustes), estilo);
         assert.equal(win.document.documentElement.dataset.visual, estilo);
         assert.equal(sel('.suiri-assinatura-rodape span').textContent, nome);
-        assert.equal(win.localStorage.getItem('suiri_visual'), estilo);
+        assert.equal(pessoal().visual, estilo);
+        assert.equal(win.localStorage.getItem('suiri_visual'), null);
         assert.ok(cenas().every(c => c.dataset.suiriCena === estilo && c.querySelector(elemento)));
         const ids = cenas().flatMap(c => [...c.querySelectorAll('[id]')].map(n => n.id));
         assert.equal(ids.length, new Set(ids).size);
@@ -636,7 +639,8 @@ nav('configuracoes');win.aplicarTemaSuiri('escuro');assert.equal(win.document.do
     const animacoes = login.querySelector('[data-suiri-movimento]');
     assert.equal(animacoes.checked, true);
     click(animacoes);
-    assert.equal(win.localStorage.getItem('suiri_movimento'), 'reduzido');
+    assert.equal(pessoal().movimento, 'reduzido');
+    assert.equal(win.localStorage.getItem('suiri_movimento'), null);
     assert.equal(ajustes.querySelector('[data-suiri-movimento]').checked, false);
     assert.equal(win.suiriMissaoFoco.capturarProgresso(avulsoProgresso).size, 0);
     click(ajustes.querySelector('[data-suiri-movimento]'));
