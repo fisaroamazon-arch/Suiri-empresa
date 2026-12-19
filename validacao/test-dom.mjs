@@ -386,6 +386,8 @@ barraPessoa2.animate = () => assert.fail('Progresso sem alteração foi animado.
 barraPessoa1.style.setProperty('--fracao', '1');
 win.suiriMissaoFoco.animarProgresso(avulsoProgresso, anteriorProgresso);
 assert.equal(barrasAnimadas, 1);
+assert.ok(barraPessoa1.hasAttribute('data-avancou'));
+assert.equal(barraPessoa2.hasAttribute('data-avancou'), false);
 win.document.documentElement.dataset.visual = 'leve';
 click('[data-missao-voltar]');
 assert.equal(foco().open, false);
@@ -410,9 +412,14 @@ await acionarTarefa(botoesItens()[0]);
 assert.deepEqual(botoesItens().map(b => b.textContent), ['Fazer novamente', 'Iniciar']);
 assert.equal(botoesItens()[0].dataset.acao, 'reabrir_item');
 assert.equal(foco().querySelector('.suiri-missao-faixa.extras').getAttribute('aria-valuenow'), '1');
+for (const alvo of [foco(), el('suiri-missao-rapida'), cardMissao(rotinaAoVivo)]) {
+    assert.ok(alvo.querySelector('.suiri-missao-faixa.extras > [data-em-curso]'));
+}
+assert.ok(foco().querySelector('.suiri-item-concluido .missao-item-marca'));
 await acionarTarefa(foco().querySelector('[data-acao="reabrir_item"]'));
 assert.deepEqual(botoesItens().map(b => b.textContent), ['Iniciar', 'Iniciar']);
 assert.equal(foco().querySelector('.suiri-missao-faixa.extras').getAttribute('aria-valuenow'), '0');
+assert.equal(foco().querySelector('[data-avancou], [data-em-curso], .suiri-item-concluido'), null);
 await acionarTarefa(botoesItens()[0]);
 await acionarTarefa(botoesItens()[0]);
 const finalizarTarefa = cardMissao(rotinaAoVivo).querySelector('.missao-acoes .btn-concluir');
@@ -602,27 +609,42 @@ click('[data-suiri-acao="csv"]');await esperar(()=>calls.some(x=>x.download));cl
 win.abrirModalGerenciarCardapio();input('cardapio-texto','Água mineral; 5,00\nSuco de uva - R$ 12,50');click('[data-suiri-acao="preview-cardapio"]');assert.match(el('cardapio-preview').textContent,/2 itens válidos/);click('#btn-importar-cardapio');await esperar(()=>el('lista-itens-cardapio-gerenciar').textContent.includes('Suco de uva'));console.log('text menu preview and save: PASS');
 nav('configuracoes');win.aplicarTemaSuiri('escuro');assert.equal(win.document.documentElement.dataset.tema,'escuro');win.aplicarTemaSuiri('claro');assert.equal(win.document.documentElement.dataset.tema,'claro');assert.equal(win.document.documentElement.dataset.theme,'light');console.log('manual light/dark: V4 setting, reference CSS and both selectors synchronized PASS');
 {
-    const login=el('visual-login'), ajustes=el('suiri-visual');
-    for (const seletor of [login,ajustes]) {
-        assert.deepEqual(Array.from(seletor.options,o=>o.text),['Ametista (padrão)','Atlântico','Âmbar']);
-        assert.equal(seletor.value,'leve');
+    const login = el('visual-login'), ajustes = el('suiri-visual');
+    const selecionado = painel => painel.querySelector('[data-suiri-visual]:checked').value;
+    const cenas = () => [...win.document.querySelectorAll('[data-suiri-cena]')];
+    for (const painel of [login, ajustes]) {
+        assert.deepEqual([...painel.querySelectorAll('label strong')].map(n => n.textContent), ['Ametista','Atlântico','Âmbar']);
+        assert.equal(selecionado(painel), 'leve');
     }
-    for (const estilo of ['elegante-1','elegante-2']) {
-        ajustes.value=estilo;
-        ajustes.dispatchEvent(new win.Event('change'));
-        assert.equal(login.value,estilo);
-        assert.equal(win.document.documentElement.dataset.visual,estilo);
-        assert.equal(sel('.suiri-assinatura-rodape span').textContent,login.selectedOptions[0].text);
-        assert.equal(win.localStorage.getItem('suiri_visual'),estilo);
+    assert.equal(cenas().length, 4);
+    assert.ok(cenas().every(c => c.querySelector('svg .se-aviao')));
+    click('#suiri-abrir-cenas');
+    assert.ok(el('config-visual').open);
+    for (const [estilo, nome, elemento] of [['elegante-1','Atlântico','.se-barco'], ['elegante-2','Âmbar','.se-placa'], ['leve','Ametista','.se-aviao']]) {
+        const painel = estilo === 'elegante-1' ? ajustes : login;
+        click(painel.querySelector('input[value="' + estilo + '"]'));
+        assert.equal(selecionado(login), estilo);
+        assert.equal(selecionado(ajustes), estilo);
+        assert.equal(win.document.documentElement.dataset.visual, estilo);
+        assert.equal(sel('.suiri-assinatura-rodape span').textContent, nome);
+        assert.equal(win.localStorage.getItem('suiri_visual'), estilo);
+        assert.ok(cenas().every(c => c.dataset.suiriCena === estilo && c.querySelector(elemento)));
+        const ids = cenas().flatMap(c => [...c.querySelectorAll('[id]')].map(n => n.id));
+        assert.equal(ids.length, new Set(ids).size);
     }
-    click('#config-visual [data-suiri-visual-leve]');
-    assert.equal(win.localStorage.getItem('suiri_visual'),'leve');
-    assert.equal(win.document.documentElement.dataset.visual,'leve');
-    assert.equal(ajustes.value,'leve');
-    assert.equal(login.selectedOptions[0].text,'Ametista (padrão)');
-    assert.equal(sel('.suiri-assinatura-rodape span').textContent,'Ametista');
-    assert.equal(win.document.documentElement.dataset.tema,'claro');
-    console.log('Ametista padrão, troca de estilos e sincronização entre acesso e ajustes PASS');
+    assert.equal(win.document.documentElement.dataset.tema, 'claro');
+    const animacoes = login.querySelector('[data-suiri-movimento]');
+    assert.equal(animacoes.checked, true);
+    click(animacoes);
+    assert.equal(win.localStorage.getItem('suiri_movimento'), 'reduzido');
+    assert.equal(ajustes.querySelector('[data-suiri-movimento]').checked, false);
+    assert.equal(win.suiriMissaoFoco.capturarProgresso(avulsoProgresso).size, 0);
+    click(ajustes.querySelector('[data-suiri-movimento]'));
+    assert.equal(win.document.documentElement.dataset.movimento, 'ativo');
+    assert.equal(animacoes.checked, true);
+    click('#fechar-aparencia-login');
+    assert.equal(el('config-visual').open, false);
+    console.log('Três cenários, prévias, padrão Ametista, persistência, animações e sincronização entre acesso e ajustes PASS');
 }
 // The released backend keeps the existing ranking visible until the module migration is installed.
 await esperar(() => !el('suiri-ranking').hidden && el('suiri-ranking-ajustes').hidden);

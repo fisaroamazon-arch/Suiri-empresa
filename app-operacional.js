@@ -1538,7 +1538,13 @@ window.desenharTarefas = function(tarefas) {
         && realizacoesMissao?.empresa === empresaAtualId && realizacoesMissao.completo;
     const contEmServico = document.getElementById('lista-tarefas-em-servico');
     const contConcluidasMain = document.getElementById('lista-tarefas-concluidas-main');
-    if(contEmServico) contEmServico.innerHTML = '';
+    const sessaoItens = JSON.stringify([usuarioAtual?.id, empresaAtualId]);
+    const progressoAnterior = contEmServico?.dataset.progressoSessao === sessaoItens
+        ? window.suiriMissaoFoco?.capturarProgresso(contEmServico) : null;
+    if (contEmServico) {
+        contEmServico.dataset.progressoSessao = sessaoItens;
+        contEmServico.innerHTML = '';
+    }
     if(contConcluidasMain) contConcluidasMain.innerHTML = '';
 
     const statusCat = {
@@ -1575,6 +1581,8 @@ window.desenharTarefas = function(tarefas) {
 
         const participa = tarefa.assumido_por === usuarioAtual.id || ajudantesLista.includes(usuarioAtual.id);
         const podeRegistrar = emAndamento && !pausada && (participa || podeGerirTarefas);
+        const mostrarProgresso = emAndamento && subitens.length && (participa || podeGerirTarefas);
+        if (mostrarProgresso) card.dataset.progressoTarefa = tarefa.id;
         const temObrigatoriosPendentes = subitens.some(item => itemObrigatorio(tarefa, item) && !item.concluido);
         let textoStatus = '';
         let acoes = '';
@@ -1699,6 +1707,7 @@ window.desenharTarefas = function(tarefas) {
                 ${ultima ? `<p class="missao-metadados">Última realização · ${esc(formatarRealizacaoExata(ultima))}</p>` : ''}
                 ${detalhesExecucao.length ? `<p class="missao-metadados">${detalhesExecucao.join(' · ')}</p>` : ''}
                 ${instrucaoDaMissao(tarefa)}
+                ${mostrarProgresso ? window.suiriMissaoFoco?.progresso(tarefa) || '' : ''}
                 ${itens ? `<ul class="missao-itens">${itens}</ul>` : ''}
                 ${relatoColaborativo ? `<p class="missao-metadados">${relatoColaborativo}</p>` : ''}
                 <button type="button" class="missao-historico-link" onclick="window.abrirHistoricoMissao(${tarefaJS})">Ver histórico</button>
@@ -1737,6 +1746,7 @@ window.desenharTarefas = function(tarefas) {
     if (totalConcluidasGeral === 0 && contConcluidasMain) {
         contConcluidasMain.innerHTML = '<p class="missao-vazio">Nenhuma tarefa concluída no turno.</p>';
     }
+    if (progressoAnterior) window.suiriMissaoFoco?.animarProgresso(contEmServico, progressoAnterior);
     window.suiriMissaoFoco?.atualizar(tarefas);
 };
 
@@ -2446,7 +2456,7 @@ window.carregarAvisos = async function() {
         card.className = 'cartao-lista cartao-aviso';
         card.id = 'aviso-mural-' + aviso.id;
         if (!avisosJaDestacados.has(aviso.id)) {
-            if (document.documentElement.dataset.visual === 'leve' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            if (document.documentElement.dataset.visual === 'leve' || document.documentElement.dataset.movimento === 'reduzido' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
                 avisosJaDestacados.add(aviso.id);
             } else {
                 card.dataset.avisoNovo = '';
