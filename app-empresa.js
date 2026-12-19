@@ -538,21 +538,10 @@ window.abrirRecuperacaoSuiri = function() {
 function suiriAtualizarAjustes() {
     suiriEl('ajustes-empresa-nome').textContent = dadosEmpresaAtual?.nome_fantasia || 'Sua empresa';
     suiriEl('ajustes-empresa-cnpj').textContent = dadosEmpresaAtual?.cnpj || '';
-    suiriEl('suiri-tema').value = localStorage.getItem('suiri_tema') || 'sistema';
     suiriEl('suiri-gestos').checked = suiriGestoMenuAtivo();
     suiriAplicarPermissoes();
     window.suiriConfiguracoes?.atualizar();
 }
-window.aplicarTemaSuiri = function(tema) {
-    if (!['sistema','claro','escuro'].includes(tema)) tema = 'sistema';
-    localStorage.setItem('suiri_tema',tema);
-    const escuro = tema === 'escuro' || (tema === 'sistema' && matchMedia('(prefers-color-scheme: dark)').matches);
-    document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro';
-    document.querySelector('meta[name="theme-color"]').content = escuro ? '#101827' : '#edf4f6';
-};
-window.aplicarTemaSuiri(localStorage.getItem('suiri_tema') || 'sistema');
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change',() => window.aplicarTemaSuiri(localStorage.getItem('suiri_tema') || 'sistema'));
-
 window.carregarComercialSuiri = async function() {
     if (!suiriComercial()) return;
     const loading = suiriEl('comercial-status'); loading.textContent = 'Atualizando dados…';
@@ -759,7 +748,6 @@ function suiriMontarUI() {
         const {error}=await cliente.auth.updateUser({password:senha});if(error)throw error;
         suiriEl('modal-recuperacao-suiri').classList.add('oculto');window.mostrarToast('Nova senha salva. Entre com ela no próximo acesso.');
     });});
-    suiriEl('suiri-tema').addEventListener('change',e=>window.aplicarTemaSuiri(e.target.value));
     suiriEl('suiri-gestos').addEventListener('change',e=>localStorage.setItem('suiri_gesto_menu',e.target.checked?'sim':'nao'));
     suiriEl('cardapio-arquivo').addEventListener('change',async e=>{
         const f=e.target.files[0];if(!f)return;if(f.size>1024*1024)return suiriErro(new Error('O arquivo deve ter até 1 MB.'));

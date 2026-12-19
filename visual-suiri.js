@@ -44,7 +44,6 @@
     const renderCommercial=window.suiriRenderComercial;
     if(typeof renderCommercial==='function')window.suiriRenderComercial=function(...args){const out=renderCommercial.apply(this,args);decorateCommercial();return out;};
 
-    const chaveVisual = 'suiri_visual';
     const estiloAtual = document.createElement('span');
     // Mantém os valores de suiri_visual já gravados no aparelho.
     const nomesVisuais = {leve:'Ametista', 'elegante-1':'Atlântico', 'elegante-2':'Âmbar'};
@@ -60,7 +59,8 @@
             <label class="se-movimento">
                 <span>Animações<small hidden>Movimento reduzido pelo aparelho</small></span>
                 <input type="checkbox" role="switch" data-suiri-movimento>
-            </label>`);
+            </label>
+            <small data-suiri-salvamento role="status"></small>`);
     }
     const seletoresVisuais = document.querySelectorAll('[data-suiri-visual]');
 
@@ -80,59 +80,45 @@
         return visual;
     }
 
-    function salvarVisual(valor) {
-        const visual = aplicarVisual(valor);
-        try { localStorage.setItem(chaveVisual, visual); } catch {}
-    }
-
-    const chaveMovimento = 'suiri_movimento';
     const movimentoSistema = matchMedia('(prefers-reduced-motion: reduce)');
+    const coresSistema = matchMedia('(prefers-color-scheme: dark)');
     const controlesMovimento = document.querySelectorAll('[data-suiri-movimento]');
-    let movimentoSalvo;
-    function aplicarMovimento() {
-        const ativo = !movimentoSistema.matches && movimentoSalvo !== 'reduzido';
-        document.documentElement.dataset.movimento = ativo ? 'ativo' : 'reduzido';
+    const opcoesCor = document.querySelectorAll('#tema-interface, #suiri-tema');
+    const avisos = document.querySelectorAll('[data-suiri-salvamento]');
+
+    window.suiriAparencia.conectar(({visual, tema, movimento}, aviso) => {
+        const escuro = tema === 'escuro' || (tema === 'sistema' && coresSistema.matches);
+        const raiz = document.documentElement;
+        raiz.dataset.tema = escuro ? 'escuro' : 'claro';
+        raiz.dataset.theme = escuro ? 'dark' : 'light';
+        for (const opcao of opcoesCor) opcao.value = tema;
+        const ativo = !movimentoSistema.matches && movimento !== 'reduzido';
+        raiz.dataset.movimento = ativo ? 'ativo' : 'reduzido';
         for (const controle of controlesMovimento) {
             controle.checked = ativo;
             controle.disabled = movimentoSistema.matches;
             controle.closest('label').querySelector('small').hidden = !movimentoSistema.matches;
         }
+        aplicarVisual(visual);
+        for (const texto of avisos) texto.textContent = aviso;
+    });
+
+    for (const regra of [movimentoSistema, coresSistema]) {
+        regra.addEventListener('change', window.suiriAparencia.renovar);
     }
-    try { movimentoSalvo = localStorage.getItem(chaveMovimento); } catch {}
-    aplicarMovimento();
-    movimentoSistema.addEventListener('change', aplicarMovimento);
+    window.aplicarTemaSuiri = tema => window.suiriAparencia.alterar({tema});
+    for (const opcao of opcoesCor) {
+        opcao.addEventListener('change', () => window.aplicarTemaSuiri(opcao.value));
+    }
+    for (const seletor of seletoresVisuais) {
+        seletor.addEventListener('change', () => window.suiriAparencia.alterar({visual:seletor.value}));
+    }
     for (const controle of controlesMovimento) {
-        controle.addEventListener('change', () => {
-            movimentoSalvo = controle.checked ? 'ativo' : 'reduzido';
-            aplicarMovimento();
-            try { localStorage.setItem(chaveMovimento, movimentoSalvo); } catch {}
-        });
+        controle.addEventListener('change', () => window.suiriAparencia.alterar({
+            movimento:controle.checked ? 'ativo' : 'reduzido'
+        }));
     }
 
-    let visualSalvo;
-    try { visualSalvo = localStorage.getItem(chaveVisual); } catch {}
-    aplicarVisual(visualSalvo);
-    seletoresVisuais.forEach(seletor => {
-        seletor.addEventListener('change', () => salvarVisual(seletor.value));
-    });
-    window.addEventListener('storage', evento => {
-        if (evento.key === chaveVisual || evento.key === null) aplicarVisual(evento.newValue);
-        if (evento.key === chaveMovimento || evento.key === null) {
-            movimentoSalvo = evento.newValue;
-            aplicarMovimento();
-        }
-    });
-
-    // Keep V4's theme preference and both selectors in sync. No authentication state is changed.
-    const applyTheme=window.aplicarTemaSuiri;
-    window.aplicarTemaSuiri=function(preferencia){
-        applyTheme(preferencia);
-        atualizarCorNavegador();
-        document.documentElement.dataset.theme=document.documentElement.dataset.tema==='escuro'?'dark':'light';
-        const atual=localStorage.getItem('suiri_tema') || 'sistema';
-        for(const id of ['tema-interface','suiri-tema']){const select=document.getElementById(id);if(select)select.value=atual;}
-    };
-    window.aplicarTemaSuiri(localStorage.getItem('suiri_tema')||localStorage.getItem('suiri:aparencia')||'sistema');
     const dialog=document.getElementById('config-visual');
     let previousFocus;
     function abrirAparencia() {
@@ -145,7 +131,6 @@
         try{dialog.close();}catch{dialog.removeAttribute('open');}
         dialog.classList.remove('suiri-dialog-fallback');previousFocus?.focus();
     });
-    document.getElementById('tema-interface')?.addEventListener('change',e=>window.aplicarTemaSuiri(e.target.value));
     document.getElementById('abrir-ajustes-marca')?.addEventListener('click',()=>window.alternarTelas('configuracoes'));
     const titulos = [
         ['.cartao-ponto > h3','operacao'],['#secao-quadro-avisos summary','aviso'],['#secao-tarefas h3','tarefas'],

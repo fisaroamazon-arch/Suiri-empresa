@@ -2105,6 +2105,7 @@ window.iniciarAppSeguro = async function() {
         if (usuarioAtual?.id !== usuarioId) return;
         perfilAtual = null;
         empresaAtualId = null;
+        window.suiriAparencia?.sair();
         telaApp?.classList.add('oculto'); telaLogin?.classList.remove('oculto');
         const erro = document.getElementById('msg-erro');
         const falhaDeRede = !navigator.onLine || /failed to fetch|networkerror|load failed/i.test(e.message || '');
@@ -2115,6 +2116,7 @@ window.iniciarAppSeguro = async function() {
         document.getElementById('vinculo-pendente')?.classList.toggle('oculto', falhaDeRede || e.code === 'VINCULO_INATIVO');
         return;
     }
+    window.suiriAparencia?.entrar(usuarioAtual);
     window.atualizarVisibilidadePonto?.();
     window.suiriDesenharNav?.();
     document.getElementById('abertura-suiri')?.classList.add('oculto');
@@ -2286,6 +2288,7 @@ let sessaoSuiriRecarregando = false;
 window.recarregarSessaoSuiri = function() {
     if (sessaoSuiriRecarregando) return;
     sessaoSuiriRecarregando = true;
+    window.suiriAparencia?.sair();
     document.body.classList.add('suiri-sessao-transicao');
     usuarioAtual = null;
     perfilAtual = null;
@@ -2315,6 +2318,7 @@ window.verificarSessao = async function() {
         if (!cliente) throw new Error('A conexão com o serviço de login está indisponível.');
         const {data: {session}, error} = await cliente.auth.getSession();
         if (error) throw error;
+        window.suiriAparencia?.preparar(session?.user);
         if (session?.user) {
             usuarioAtual = session.user;
             await window.iniciarApp();
@@ -2357,6 +2361,7 @@ if (cliente && cliente.auth) {
         } else if (event === 'PASSWORD_RECOVERY') {
             setTimeout(() => window.abrirRecuperacaoSuiri(), 0);
         } else if (event === 'SIGNED_OUT') {
+            window.suiriAparencia?.sair();
             window.pararInterfaceSuiri?.();
             usuarioAtual = null; perfilAtual = null; empresaAtualId = null;
             window.suiriMissaoFoco?.limpar();
