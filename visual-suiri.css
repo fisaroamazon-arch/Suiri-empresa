@@ -865,9 +865,7 @@ html[data-visual="elegante-2"] #lista-tarefas .missao-turno { background: var(--
     overflow-wrap: anywhere;
 }
 .missao-ultima-realizacao { color: var(--cor-texto); font-weight: 550; }
-.missao-urgente, .missao-status { color: var(--cor-texto); font-weight: 650; }
-.missao-urgente { color: #914407; }
-html[data-tema="escuro"] .missao-urgente { color: var(--cor-alerta); }
+.missao-status { color: var(--cor-texto); font-weight: 650; }
 .missao-tarefa .suiri-prazo-aviso:not([hidden]) {
     display: block;
     color: var(--cor-erro);
@@ -1716,6 +1714,130 @@ html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) #tela-app .suiri
 }
 
 @keyframes suiri-preencher-barra { from { transform:scaleX(0); } }
+
+/* O fundo identifica a prioridade em todos os temas, inclusive com os detalhes abertos. */
+[data-prioridade="1"] {
+    --missao-inicio: #ff923e; --missao-fundo: #ffce98; --missao-borda: #ed5808;
+    --missao-placa: #832800; --missao-luz: #ff8038; --missao-ritmo: 1.55s; --missao-minimo: .12;
+}
+[data-prioridade="2"] {
+    --missao-inicio: #ffdf62; --missao-fundo: #fff0ad; --missao-borda: #daa71b;
+    --missao-placa: #644604; --missao-luz: #ffda39; --missao-ritmo: 3.2s; --missao-minimo: .42;
+}
+[data-prioridade="3"] {
+    --missao-inicio: #9ce5b6; --missao-fundo: #d7f6df; --missao-borda: #31a66d;
+    --missao-placa: #135338; --missao-luz: #67f6a6; --missao-ritmo: 5.6s; --missao-minimo: .62;
+}
+html[data-tema="escuro"] [data-prioridade="1"] { --missao-inicio: #823604; --missao-fundo: #472415; }
+html[data-tema="escuro"] [data-prioridade="2"] { --missao-inicio: #5c4909; --missao-fundo: #352e16; }
+html[data-tema="escuro"] [data-prioridade="3"] { --missao-inicio: #155138; --missao-fundo: #163529; }
+:is(.missao-tarefa, #suiri-missao-rapida, #suiri-missao-foco, .drag-item)[data-prioridade] {
+    --missao-papel: linear-gradient(115deg, var(--missao-inicio), var(--missao-fundo) 85%);
+    --cor-texto: #211c18;
+    --texto-suave: #413527;
+    --accent-text: #38270f;
+    --line: #32251030;
+    --cor-erro: #811025;
+    color: var(--cor-texto);
+}
+html[data-tema="escuro"] :is(.missao-tarefa, #suiri-missao-rapida, #suiri-missao-foco, .drag-item)[data-prioridade] {
+    --cor-texto: #fffaf1;
+    --texto-suave: #fff0dc;
+    --accent-text: #fff6e9;
+    --line: #fff4db45;
+    --cor-erro: #ffcecf;
+}
+#lista-tarefas .missao-tarefa[data-prioridade] {
+    background: var(--missao-papel) !important;
+    border-block-start: 0 !important;
+    border-inline-start: 4px solid var(--missao-borda) !important;
+    border-radius: 13px;
+    margin-block: 8px;
+    padding-block: 12px 8px;
+}
+#lista-tarefas .missao-turno .missao-tarefa { margin-inline: 7px; }
+#lista-tarefas .missao-tarefa:not([data-em-aberto]) {
+    background: color-mix(in srgb, var(--missao-fundo) 44%, var(--vidro-bg)) !important;
+}
+#lista-tarefas .missao-tarefa.tarefa-atrasada-alerta[data-prioridade] {
+    border-inline-start-color: var(--cor-erro) !important;
+}
+.missao-tarefa-resumo .missao-prioridade { margin-bottom: 7px; }
+.missao-tarefa .btn-concluir { background: #135f4b; }
+.missao-tarefa .suiri-missao-titulo-abrir { min-height: 30px; text-decoration: underline; text-underline-offset: 3px; }
+.missao-tarefa .missao-acoes .btn-acao { margin-top: 0; }
+.missao-tarefa .missao-acoes .btn-iniciar { min-width: 82px; }
+[data-prioridade] .suiri-missao-progresso {
+    --missao-cor-obrigatorias: #104f3b;
+    --missao-cor-extras: #4a246a;
+    --missao-trilho: #25183229;
+}
+html[data-tema="escuro"] [data-prioridade] .suiri-missao-progresso {
+    --missao-cor-obrigatorias: #a4f6d9;
+    --missao-cor-extras: #f3ddff;
+    --missao-trilho: #ffffff38;
+}
+[data-prioridade] .missao-itens :is(.missao-item-opcional, [aria-label]),
+[data-prioridade] .drag-handle { color: var(--texto-suave); }
+html[data-visual] #suiri-missao-rapida[data-prioridade],
+#lista-drag-tarefas .drag-item[data-prioridade],
+#suiri-missao-foco[data-prioridade] .suiri-missao-foco-pagina { background: var(--missao-papel); }
+#suiri-missao-foco[data-prioridade] .suiri-missao-foco-topo { background: transparent; }
+.suiri-missao-foco-estado { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-top: 4px; }
+.drag-item > span { min-width: 0; overflow-wrap: anywhere; }
+.missao-categoria-toggle[aria-expanded="true"] .missao-prioridade { display: none; }
+.missao-prioridade {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 9px;
+    border: 1px solid var(--missao-luz);
+    border-radius: 6px;
+    background: var(--missao-placa);
+    color: #fff;
+    box-shadow: inset 0 1px 3px #0003, 0 1px 2px #0002;
+    font: 800 11px/1.2 Inter, sans-serif;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+:is(.missao-categoria-toggle, .drag-item, #suiri-missao-rapida) .missao-prioridade {
+    font-size: 10px; letter-spacing: .05em; padding: 4px 6px; gap: 5px;
+}
+.missao-prioridade::before {
+    content: "";
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 0 2px var(--missao-luz), 0 0 9px 3px var(--missao-luz);
+}
+/* A luz pulsa sem apagar a palavra. O reflexo tem recorte próprio para não cortar o menu. */
+@media (prefers-reduced-motion: no-preference) {
+    :is([data-em-aberto], .suiri-missao-foco-estado, .missao-categoria-toggle) .missao-prioridade::before,
+    :is([data-em-aberto], .suiri-missao-foco-estado, .missao-categoria-toggle) .missao-prioridade::after {
+        animation: missao-pulsar var(--missao-ritmo) ease-in-out infinite;
+    }
+    :is([data-em-aberto], .suiri-missao-foco-estado, .missao-categoria-toggle) .missao-prioridade::after {
+        content: "";
+        position: absolute; inset: -1px;
+        border-radius: inherit;
+        box-shadow: inset 0 0 6px var(--missao-luz), 0 0 9px var(--missao-borda);
+        pointer-events: none;
+    }
+    .missao-tarefa[data-em-aberto][data-prioridade="1"] { position: relative; }
+    .missao-tarefa[data-em-aberto][data-prioridade="1"]::before {
+        content: "";
+        position: absolute; inset: 0;
+        border-radius: inherit;
+        background: linear-gradient(110deg, transparent 38%, #fff6 49%, transparent 60%) 100% 0 / 300% 100% no-repeat;
+        pointer-events: none;
+        animation: missao-reflexo 4.65s ease-in-out infinite;
+    }
+}
+@keyframes missao-pulsar { 0%, 100% { opacity: var(--missao-minimo); } 50% { opacity: 1; } }
+@keyframes missao-reflexo { 0% { background-position: 100% 0; } 36%, 100% { background-position: 0 0; } }
 
 /* A barra só cresce com uma alteração de valor. A luz respeita a parte já preenchida. */
 .suiri-missao-faixa > span {

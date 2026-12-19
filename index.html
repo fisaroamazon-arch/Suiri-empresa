@@ -41,7 +41,10 @@
                     <span class="suiri-missao-avatar" aria-hidden="true"></span>
                     <div>
                         <h2 id="suiri-missao-foco-titulo"></h2>
-                        <span class="suiri-missao-foco-status" role="status"></span>
+                        <div class="suiri-missao-foco-estado">
+                            <span class="missao-prioridade"></span>
+                            <span class="suiri-missao-foco-status" role="status"></span>
+                        </div>
                     </div>
                 </div>
                 <div class="suiri-missao-foco-progresso"></div>
@@ -166,6 +169,7 @@
                 <strong></strong>
                 <span class="suiri-missao-rapida-progresso"></span>
             </span>
+            <span class="missao-prioridade"></span>
         </button>
 
         <!-- Controles usados pelas rotinas de navegação existentes -->
@@ -944,7 +948,7 @@
                         <select id="select-prioridade" aria-label="Prioridade" style="flex: 1;">
                             <option value="1">Urgente</option>
                             <option value="2">Moderada</option>
-                            <option value="3" selected>Tranquilidade</option>
+                            <option value="3" selected>Leve</option>
                         </select>
                     </div>
 
