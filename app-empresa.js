@@ -152,13 +152,15 @@ window.processarFilaOffline = async function() {
             else if (item.tipo === 'consumo_rpc') query = cliente.rpc('suiri_lancar_consumo',p);
             else if (item.tipo === 'ponto_update') query = window.enviarSaidaPonto(p);
             else if (item.tipo === 'tarefa_concluir') query = window.enviarConclusaoTarefaSuiri(p);
-            else if (item.tipo === 'tarefa_update') query = cliente.from('tarefas').update(p.dados).eq('id',p.id);
+            else if (item.tipo === 'tarefa_update') query = window.enviarAlteracaoTarefaSuiri(p);
+            else if (item.tipo === 'tarefa_unir') query = cliente.rpc('suiri_unir_tarefa_v1', p);
             else if (item.tipo === 'aviso_leitura') query = cliente.rpc('suiri_ler_aviso',{p_id:String(p.id)});
             else { window.mostrarToast('Há uma ação offline desconhecida. Ela foi preservada para revisão.', 'erro'); break; }
             const r = await query;
-            if (item.tipo === 'tarefa_concluir' && !r.error && suiriChaveFila() === chave) {
-                if (r.data) window.celebrarConclusaoSuiri(p.execucao);
-                else window.mostrarToast('Uma tarefa da fila offline já mudou. Confira o estado atual.', 'info');
+            if (['tarefa_concluir', 'tarefa_update', 'tarefa_unir'].includes(item.tipo)
+                && !r.error && suiriChaveFila() === chave) {
+                if (!r.data) window.mostrarToast('Uma tarefa da fila offline já mudou. Confira o estado atual.', 'info');
+                else if (item.tipo === 'tarefa_concluir') window.celebrarConclusaoSuiri(p.execucao);
             }
             if (r.error) {
                 let repetida = false;

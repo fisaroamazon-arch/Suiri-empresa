@@ -31,9 +31,7 @@
     }
 
     function pertenceAoUsuario(tarefa) {
-        const id = usuarioAtual?.id;
-        return tarefa.status === 'em_andamento' && (tarefa.assumido_por === id
-            || (Array.isArray(tarefa.ajudantes) && tarefa.ajudantes.includes(id)));
+        return tarefa.status === 'em_andamento' && participaDaMissao(tarefa);
     }
 
     function contarItens(tarefa) {
@@ -132,20 +130,21 @@
 
     function renderizarFoco(tarefa) {
         const pausada = !!tarefa.suiri_pausa_inicio;
-        const gerencia = window.podeSuiri('tarefas');
-        const controla = tarefa.assumido_por === usuarioAtual.id || gerencia;
+        const controla = tarefa.assumido_por === usuarioAtual.id;
         const {obrigatorias} = contarItens(tarefa);
         const podeFinalizar = !pausada && obrigatorias.feitos === obrigatorias.total;
-        const mensagem = pausada ? 'Pausada'
-            : controla && podeFinalizar ? 'Pronta para finalizar' : 'Em andamento';
+        const mensagem = pausada ? 'Pausada' : !controla
+            ? 'Ajudante · ' + window.obterNomeColaborador(tarefa.assumido_por, 'Quem iniciou') + ' finaliza'
+            : podeFinalizar ? 'Pronta para finalizar' : 'Em andamento';
         titulo.textContent = tarefa.titulo;
         titulo.title = tarefa.titulo;
+        aplicarPrioridadeMissao(dialogo, tarefa);
         if (status.textContent !== mensagem) status.textContent = mensagem;
         atualizarAvatar(dialogo.querySelector('.suiri-missao-avatar'));
         atualizarBarra(painelProgresso, tarefa);
         pausa.hidden = finalizar.hidden = !controla;
         pausa.textContent = pausada ? 'Retomar' : 'Pausar';
-        finalizar.disabled = !podeFinalizar || !!finalizando;
+        finalizar.disabled = !controla || !podeFinalizar || !!finalizando;
         finalizar.title = !pausada && !podeFinalizar ? 'Conclua as subtarefas obrigatórias primeiro.' : '';
 
         const opcoes = tarefas.map(item => `<option value="${esc(item.id)}">${esc(item.titulo)}</option>`).join('');
@@ -155,7 +154,7 @@
         escolha.hidden = tarefas.length <= 1;
         seletor.value = idSelecionado;
 
-        const {itens} = renderizarChecklistMissao(tarefa, !pausada, gerencia);
+        const {itens} = renderizarChecklistMissao(tarefa, !pausada);
         const instrucao = instrucaoDaMissao(tarefa);
         const horarios = [
             tarefa.suiri_inicio_previsto && 'Início previsto às ' + tarefa.suiri_inicio_previsto.slice(0, 5),
@@ -202,7 +201,9 @@
         if (!tarefa) return;
 
         const {obrigatorias, extras} = contarItens(tarefa);
+        const prioridade = aplicarPrioridadeMissao(atalho, tarefa);
         const descricao = [
+            'prioridade ' + prioridade.toLowerCase(),
             obrigatorias.total && `${obrigatorias.feitos} de ${obrigatorias.total} obrigatórias`,
             extras.total && `${extras.feitos} de ${extras.total} opcionais`,
             tarefa.suiri_pausa_inicio && 'Pausada'
@@ -243,6 +244,10 @@
         sessao = idSelecionado = undefined;
         atalho.hidden = true;
         atalho.removeAttribute('aria-label');
+        for (const alvo of [atalho, dialogo]) {
+            delete alvo.dataset.prioridade;
+            alvo.querySelector('.missao-prioridade').textContent = '';
+        }
         atalho.querySelector('strong').textContent = titulo.textContent = titulo.title = '';
         for (const avatar of [atalho.querySelector('.suiri-missao-avatar'), dialogo.querySelector('.suiri-missao-avatar')]) {
             avatar.replaceChildren();

@@ -296,7 +296,16 @@ try {
         suiri_pausa_inicio:'2026-02-02T03:00:00Z', suiri_prazo_execucao:'2026-02-02T03:15:00Z'};
     const concluidaAgenda = {...basePrazo, id:'agenda-concluida', status:'concluida', hora_fim:'2026-02-01T02:45:00Z',
         recorrente:true, suiri_intervalo_reinicio_dias:30, horario_reinicio:'07:15'};
+    pendentePrazo.prioridade = 1;
+    noturnaPrazo.prioridade = '2';
+    concluidaAgenda.prioridade = '1';
     win.desenharTarefas([pendentePrazo, noturnaPrazo, pausadaPrazo, concluidaAgenda]);
+    const prioridades = [pendentePrazo, noturnaPrazo, pausadaPrazo, concluidaAgenda].map(t =>
+        [cardMissao(t).dataset.prioridade, cardMissao(t).querySelector('.missao-prioridade').textContent]);
+    assert.deepEqual(prioridades, [['1','Urgente'], ['2','Moderada'], ['3','Leve'], ['1','Urgente']]);
+    assert.equal(cardMissao(concluidaAgenda).hasAttribute('data-em-aberto'), false);
+    assert.equal(sel('[aria-controls="lista-tarefas-abertura"] .missao-prioridade').textContent, '1 urgente');
+    assert.equal(sel('[aria-controls="lista-tarefas-concluidas-main"] .missao-prioridade'), null);
     assert.equal(cardMissao(pendentePrazo).querySelector('.suiri-prazo-aviso'), null);
     assert.equal(cardMissao(noturnaPrazo).querySelector('.suiri-prazo-aviso').hidden, true);
     assert.equal(cardMissao(pausadaPrazo).querySelector('.suiri-prazo-aviso'), null);
@@ -316,11 +325,14 @@ const prepararRotinas = fila.then(async () => {
     for (const arquivo of ['06_PONTUACAO_TAREFAS', '15_EXECUCAO_E_EDICAO_DE_TAREFAS', '27_AGENDA_DE_ROTINAS']) {
         await db.exec(fs.readFileSync(`banco/${arquivo}.sql`, 'utf8'));
     }
+    await db.exec(fs.readFileSync('supabase/migrations/20261219154809_execucao_missoes_por_participante.sql', 'utf8'));
 });
 fila = prepararRotinas.then(() => {}, () => {});
 await prepararRotinas;
 win.toggleFormDelegar();
 input('input-tarefa', 'Rotina QA do Ao vivo');
+assert.equal(el('select-prioridade').selectedOptions[0].textContent, 'Leve');
+input('select-prioridade', '1');
 input('input-inicio-previsto', '08:20');
 input('input-horario-limite-alerta', '10:30');
 const intervaloReinicio = el('select-intervalo-reinicio');
@@ -338,6 +350,8 @@ assert.equal(rotinaAoVivo.suiri_inicio_previsto, '08:20:00');
 assert.equal(rotinaAoVivo.suiri_intervalo_reinicio_dias, 30);
 assert.equal(rotinaAoVivo.subitens[0].opcional, true);
 win.editarTarefaCompleta(rotinaAoVivo.id);
+assert.equal(el('select-prioridade').value, '1');
+input('select-prioridade', '2');
 assert.equal(el('input-inicio-previsto').value, '08:20');
 assert.equal(intervaloReinicio.value, '30');
 el('check-tarefa-itens-obrigatorios').checked = false;
@@ -356,6 +370,8 @@ const acionarTarefa = botao => vm.runInContext(
 ).call(botao);
 const pegar = cardMissao(rotinaAoVivo).querySelector('.btn-iniciar');
 assert.equal(pegar.textContent, 'Pegar');
+assert.equal(sel('[aria-controls="lista-tarefas-abertura"] .missao-prioridade'), null);
+assert.equal(win.verificarPontoParaOperar(), true, 'O livro ponto não muda com as ações de execução');
 const inicioTarefa = acionarTarefa(pegar);
 assert.match(el('confirmar-operacao-titulo').textContent, /iniciar esta tarefa/);
 assert.equal(el('confirmar-operacao-detalhe').textContent, 'Rotina QA do Ao vivo');
@@ -372,6 +388,10 @@ assert.deepEqual([...foco().querySelectorAll('.suiri-missao-foco-checklist h3')]
 assert.match(foco().querySelector('.missao-instrucao').textContent, /Orientação da operação/);
 assert.equal(win.document.querySelectorAll('#lista-tarefas .missao-turno').length, 3);
 assert.equal(el('suiri-missao-rapida').hidden, false);
+for (const alvo of [foco(), el('suiri-missao-rapida'), cardMissao(rotinaAoVivo)]) {
+    assert.equal(alvo.dataset.prioridade, '2');
+    assert.equal(alvo.querySelector('.missao-prioridade').textContent, 'Moderada');
+}
 assert.equal(foco().querySelector('.suiri-missao-faixa.extras').getAttribute('aria-valuemax'), '2');
 assert.equal(foco().querySelector('.suiri-missao-faixa.obrigatorias'), null);
 const avulsoProgresso = win.document.createElement('div');
@@ -432,10 +452,10 @@ await tentativaFinalizacao;
 assert.equal((await db.query('select status from tarefas where id=$1', [rotinaAoVivo.id])).rows[0].status, 'em_andamento');
 await win.carregarPainelAoVivo();
 assert.doesNotMatch(el('lista-historico-diario').textContent, /Rotina QA do Ao vivo/);
-await como(db, adminMissao, 'update tarefas set ajudantes=array[$2::uuid] where id=$1', [rotinaAoVivo.id, muralStaff.id]);
+await como(db, muralStaff.id, 'update tarefas set ajudantes=array[$2::uuid] where id=$1', [rotinaAoVivo.id, muralStaff.id]);
 await como(db, adminMissao, `update tarefas set status='concluida', hora_fim=$2 where id=$1`,
     [rotinaAoVivo.id, hojeOperacao + 'T10:03:00-03:00']);
-await como(db, adminMissao, "update tarefas set status='pendente', hora_inicio=null, hora_fim=null where id=$1", [rotinaAoVivo.id]);
+await como(db, adminMissao, "update tarefas set status='pendente', assumido_por=null, ajudantes='{}', hora_inicio=null, hora_fim=null where id=$1", [rotinaAoVivo.id]);
 await win.carregarTarefas();
 assert.equal(foco().open, false);
 await win.carregarPainelAoVivo();
@@ -467,8 +487,9 @@ await db.query('delete from suiri_historico_tarefas where tarefa_id=$1', [rotina
 await db.query('delete from tarefas where id=$1', [rotinaAoVivo.id]);
 const {rows: [missaoCelebracao]} = await como(db, adminMissao, `
     insert into tarefas (empresa_id,titulo,criado_por,assumido_por,status,hora_inicio)
-    values ($1,'Conclusão para celebrar',$2,$2,'em_andamento',now()) returning id
+    values ($1,'Conclusão para celebrar',$2,null,'pendente',null) returning id
 `, [empresaMissao, adminMissao]);
+await como(db, adminMissao, "update tarefas set status='em_andamento',assumido_por=$2,hora_inicio=now() where id=$1", [missaoCelebracao.id,adminMissao]);
 await win.carregarTarefas();
 const conclusaoCelebracao = win.concluirTarefa(missaoCelebracao.id);
 click('[data-operacao-confirmar]');
@@ -479,15 +500,48 @@ await db.query('delete from tarefas where id=$1', [missaoCelebracao.id]);
 await win.carregarTarefas();
 console.log('Ao vivo e Missão: Pegar expande, subtarefas iniciam, finalizam e reabrem, e a tarefa exige confirmação: PASS');
 
+win.abrirModalTarefaAutonoma();
+input('input-autonoma-titulo', 'Autônoma da gestão');
+win.adicionarCampoSubitemAutonomo();
+sel('#container-campos-subitens-autonoma .input-subitem-dinamico').value = 'Revisar salão';
+await win.salvarTarefaAutonoma();
+await win.carregarTarefas();
+const {rows: [autonomaAdmin]} = await db.query("select id from tarefas where titulo='Autônoma da gestão'");
+assert.equal(win.suiriMissaoFoco.abrir(autonomaAdmin.id), true);
+assert.equal(sel('[data-missao-finalizar]').disabled, true);
+assert.equal(cardMissao(autonomaAdmin).querySelector('.missao-acoes .btn-concluir'), null);
+await win.concluirTarefa(autonomaAdmin.id);
+assert.equal(el('confirmar-operacao-suiri').open, false);
+await acionarTarefa(foco().querySelector('[data-acao="iniciar_item"]'));
+await acionarTarefa(foco().querySelector('[data-acao="concluir_item"]'));
+assert.equal(sel('[data-missao-finalizar]').disabled, false);
+await responderOperacao('[data-missao-finalizar]', /finalizar esta tarefa/);
+await esperar(() => !foco().open);
+await fila;
+assert.equal((await db.query('select status from tarefas where id=$1', [autonomaAdmin.id])).rows[0].status,'concluida');
+assert.equal((await db.query('select id from avisos where tarefa_autonoma_id=$1', [autonomaAdmin.id])).rows.length,0);
+await db.query('delete from suiri_historico_tarefas where tarefa_id=$1', [autonomaAdmin.id]);
+await db.query('delete from tarefas where id=$1', [autonomaAdmin.id]);
+console.log('Autônoma do administrador exige checklist e finaliza sem segundo aprovador: PASS');
+
 const staffFoco = users[emailsTeste.staff];
 const {rows: [missaoMista, missaoParalela]} = await db.query(`insert into tarefas
     (empresa_id, titulo, status, criado_por, assumido_por, hora_inicio, subitens, instrucao)
-    values ($1,'Separar materiais','em_andamento',$2,$3,$5,$4,'Conferir <caixas> no depósito'),
-           ($1,'Repor o balcão','em_andamento',$2,$3,now(),'[]',null)
-    returning id`, [empresaMissao, adminMissao, staffFoco.id, JSON.stringify([
+    values ($1,'Separar materiais','pendente',$2,null,null,$3,'Conferir <caixas> no depósito'),
+           ($1,'Repor o balcão','pendente',$2,null,null,'[]',null)
+    returning id`, [empresaMissao, adminMissao, JSON.stringify([
     {id: 'obrigatoria', texto: 'Separar caixas'},
     {id: 'extra', texto: 'Organizar etiquetas', opcional: true}
-]), hojeOperacao + 'T10:00:00-03:00']);
+])]);
+await win.carregarTarefas();
+const pegarDesatualizado = acionarTarefa(cardMissao(missaoParalela).querySelector('.btn-iniciar'));
+assert.equal(el('confirmar-operacao-suiri').open, true);
+await como(db, staffFoco.id, `update tarefas set status='em_andamento', assumido_por=$1, hora_inicio=$2
+    where id=any($3::uuid[])`, [staffFoco.id, hojeOperacao + 'T10:00:00-03:00', [missaoMista.id, missaoParalela.id]]);
+click('[data-operacao-confirmar]');
+await pegarDesatualizado;
+assert.equal((await db.query('select assumido_por from tarefas where id=$1',[missaoParalela.id])).rows[0].assumido_por, staffFoco.id);
+assert.equal(foco().open, false);
 const {rows: [pontoFoco]} = await db.query(`insert into livro_ponto
     (empresa_id, perfil_id, data_registro, status_turno, horario_entrada)
     values ($1,$2,$3,'presente',now()) returning id`, [empresaMissao, staffFoco.id, hojeOperacao]);
@@ -499,6 +553,39 @@ assert.ok(aoVivoFoco);
 assert.equal(aoVivoFoco.querySelector('.obrigatorias').getAttribute('aria-valuemax'), '1');
 assert.equal(aoVivoFoco.querySelector('.extras').getAttribute('aria-valuemax'), '1');
 assert.equal(el('suiri-missao-rapida').hidden, true);
+assert.match(cardMissao(missaoMista).textContent, /Unir-se/);
+assert.match(cardMissao(missaoMista).textContent, /Editar tarefa/);
+assert.doesNotMatch(cardMissao(missaoMista).textContent, /Reiniciar Tarefa|Pausar|Finalizar tarefa/);
+assert.equal(cardMissao(missaoMista).querySelector('.missao-acao-item'), null);
+assert.doesNotMatch(cardMissao(missaoParalela).textContent, /Pausar|Finalizar tarefa/);
+await win.concluirTarefa(missaoParalela.id);
+assert.equal(el('confirmar-operacao-suiri').open, false);
+await acionarTarefa(cardMissao(missaoMista).querySelector('button[onclick*="entrarComoAjudante"]'));
+const equipeFoco = (await db.query('select assumido_por, ajudantes from tarefas where id=$1',[missaoMista.id])).rows[0];
+assert.deepEqual(equipeFoco, {assumido_por: staffFoco.id, ajudantes: [adminMissao]});
+assert.equal(win.suiriMissaoFoco.abrir(missaoMista.id), true);
+assert.ok(foco().querySelector('.missao-acao-item'));
+assert.equal(sel('[data-missao-finalizar]').hidden, true);
+assert.equal(sel('[data-missao-pausa]').hidden, true);
+assert.equal(sel('[data-missao-finalizar]').disabled, true);
+assert.match(sel('.suiri-missao-foco-status').textContent, /Ajudante/);
+assert.doesNotMatch(cardMissao(missaoMista).textContent, /Unir-se|Pausar|Finalizar tarefa/);
+click('[data-missao-voltar]');
+
+// Uma entrada adiada deve acrescentar apenas quem pediu, sem trocar o responsável.
+Object.defineProperty(win.navigator, 'onLine', {value:false, configurable:true});
+await win.entrarComoAjudante(missaoParalela.id);
+assert.equal(win.obterFilaOffline().at(-1).tipo, 'tarefa_unir');
+assert.equal(win.suiriMissaoFoco.abrir(missaoParalela.id), false);
+Object.defineProperty(win.navigator, 'onLine', {value:true, configurable:true});
+await win.processarFilaOffline();
+await fila;
+assert.equal(win.obterFilaOffline().length, 0);
+assert.deepEqual((await db.query('select assumido_por, ajudantes from tarefas where id=$1',[missaoParalela.id])).rows[0],
+    {assumido_por: staffFoco.id, ajudantes: [adminMissao]});
+await win.concluirTarefa(missaoParalela.id);
+assert.equal(el('confirmar-operacao-suiri').open, false);
+console.log('Missão em andamento: disputa por Pegar e Unir-se offline preservam o responsável: PASS');
 
 const quadroFoco = () => sel(`#grade-colaboradores-painel details[data-colaborador="${staffFoco.id}"]`);
 const historicoFoco = () => [...el('lista-historico-diario').querySelectorAll('details')]
@@ -1069,8 +1156,9 @@ const empresaGPS = (await como(db, users[emailsTeste.admin].id, 'select id from 
 const [missaoDispensa, missaoAjudaDispensa] = (await como(db, adminRel, `
     insert into tarefas(empresa_id,titulo,criado_por,assumido_por,status,hora_inicio)
     values ($1,'Pegar com dispensa de ponto',$2,null,'pendente',null),
-           ($1,'Ajudar com dispensa de ponto',$2,$2,'em_andamento',now()) returning id
+           ($1,'Ajudar com dispensa de ponto',$2,null,'pendente',null) returning id
 `, [empresaGPS, adminRel])).rows;
+await como(db, adminRel, "update tarefas set status='em_andamento',assumido_por=$2,hora_inicio=now() where id=$1", [missaoAjudaDispensa.id,adminRel]);
 function editarComoAdmin(sql, parametros) {
     const alteracao = fila.then(() => como(db, adminRel, sql, parametros));
     fila = alteracao.then(() => {}, () => {});
@@ -1152,8 +1240,8 @@ await responderOperacao('#btn-ponto-descanso', /iniciar o momento de descanso/);
 await esperar(() => el('status-ponto').textContent.includes('Em descanso'));
 await assert.rejects(() => registrarDescanso(funcionarioGPS, true, 0), {code: '40001'});
 await assert.rejects(() => como(db, funcionarioGPS, `
-    insert into tarefas (empresa_id, titulo, criado_por, assumido_por, status, autonoma)
-    values ($1, 'Tarefa no descanso', $2, $2, 'em_andamento', true)
+    insert into tarefas (empresa_id, titulo, criado_por, assumido_por, status, autonoma, hora_inicio)
+    values ($1, 'Tarefa no descanso', $2, $2, 'em_andamento', true, now())
 `, [empresaGPS, funcionarioGPS]), {code: '22023'});
 assert.equal(win.verificarPontoParaOperar(), false);
 await alterarLivrePonto(false);
