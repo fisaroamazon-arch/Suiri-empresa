@@ -316,21 +316,24 @@ window.emitirRelatorioComprasModal = function() {
 };
 
 window.carregarPedidosCompra = async function() {
+    const uid = usuarioAtual?.id, empresa = empresaAtualId;
     await window.suiriCategorias?.carregar();
-    const temPermissao = perfilAtual?.is_admin || perfilAtual?.is_socio || perfilAtual?.is_gerente;
     const container = document.getElementById('lista-pedidos');
-    if (!container) return;
-
-    if (!temPermissao) {
-        container.innerHTML = '';
+    if (!container || uid !== usuarioAtual?.id || empresa !== empresaAtualId) return;
+    // Todos podem solicitar reposição; somente quem possui a permissão de compras vê a lista de equipe.
+    if (!uid || !empresa || !window.podeSuiri('compras')) {
+        container.replaceChildren();
         return;
     }
-
-    const { data } = await cliente.from('pedidos_compra')
-        .select('*')
+    const { data,error } = await cliente.from('pedidos_compra')
+        .select('*').eq('empresa_id',empresa)
         .or('status.eq.pendente,lido.eq.false')
         .order('criado_em', { ascending: false });
-
+    if (uid !== usuarioAtual?.id || empresa !== empresaAtualId || !window.podeSuiri('compras')) return;
+    if (error) {
+        container.innerHTML = '<p class="status-texto">Não foi possível consultar as solicitações.</p>';
+        return;
+    }
     if (!data || data.length === 0) {
         container.innerHTML = '<p class="status-texto" style="text-align: center;">Nenhuma solicitação pendente no momento.</p>';
         return;

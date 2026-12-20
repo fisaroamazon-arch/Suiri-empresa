@@ -7,6 +7,8 @@
     const sugestoes = suiriEl('dropdown-autocomplete-consumo');
     const solicitacoes = suiriEl('meu-consumo-solicitacoes');
     const sino = suiriEl('btn-consumo-pendencias');
+    const central = suiriEl('central-aprovacoes-consumo');
+    central?.addEventListener('click', () => sino.click());
     const modal = suiriEl('modal-consumo-pendencias');
     const revisoes = suiriEl('consumo-revisao-lista');
     const pagina = 15;
@@ -193,6 +195,9 @@
         badge.textContent = total > 99 ? '99+' : String(total);
         badge.classList.toggle('oculto', !total);
         sino.setAttribute('aria-label', total ? `Aprovações de consumo, ${total} pendentes` : 'Aprovações de consumo');
+        const centralBadge = suiriEl('central-aprovacoes-contador');
+        if (centralBadge) {centralBadge.textContent=badge.textContent;centralBadge.classList.toggle('oculto',!total);}
+        central?.setAttribute('aria-label', sino.getAttribute('aria-label'));
     }
 
     async function carregarGestao({listar = false, mais = false} = {}) {
@@ -260,6 +265,7 @@
     window.atualizarConsumoSuiri = async function(atualizarCatalogo = false) {
         const atual = prepararSessao();
         sino.classList.toggle('oculto', !atual || !podeRevisar());
+        central?.classList.toggle('oculto', !atual || !podeRevisar());
         if (!atual || !navigator.onLine) return;
         const tarefas = [carregarPessoal()];
         if (atualizarCatalogo) tarefas.push(window.inicializarCardapioConsumo());

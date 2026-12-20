@@ -185,6 +185,7 @@ window.processarFilaOffline = async function() {
 
 const suiriTelas = [
     ['operacao','conteudo-operacional','☀','Missão'],
+    ['central','conteudo-central','◈','Central de Comando'],
     ['painel','conteudo-painel-ao-vivo','♙','Ao vivo'],
     ['gestao','conteudo-gestao-compras-contas','▦','Gestão'],
     ['relatorios','conteudo-relatorios','▥','Relatórios'],
@@ -193,11 +194,11 @@ const suiriTelas = [
     ['configuracoes','conteudo-configuracoes','☷','Ajustes'],
     ['empresa','conteudo-minha-empresa','▥','Minha empresa']
 ];
-const suiriTelasNaoConfiguraveis = ['configuracoes','empresa'];
+const suiriTelasNaoConfiguraveis = ['configuracoes','empresa','central'];
 const suiriPodeConsultarEquipe = () => ['ponto','financeiro'].some(window.podeSuiri);
 let suiriTelaAtual = 'operacao';
 function suiriTelasPermitidas() {
-    return suiriTelas.filter(([id]) => ['operacao','perfil','configuracoes'].includes(id) ||
+    return suiriTelas.filter(([id]) => ['operacao','central','perfil','configuracoes'].includes(id) ||
         (id === 'admin' ? !!perfilAtual?.is_admin || suiriPodeConsultarEquipe() || window.podeSuiri('setores') :
         id === 'empresa' ? !!perfilAtual?.is_admin || ['compras','gestao','contas'].some(window.podeSuiri) :
         id === 'painel' ? window.podeSuiri('inspecao') :
@@ -225,14 +226,15 @@ window.alternarTelas = function(tela, secaoGestao) {
     else if (tela === 'painel') suiriAbrirEquipeAntigo();
     else if (tela === 'admin' && !suiriPodeConsultarEquipe()) window.prepararTelaAdministracao();
     else if (!suiriTelasNaoConfiguraveis.includes(tela)) suiriAlternarAntigo(tela);
-    if (['admin','empresa','configuracoes'].includes(tela)) suiriEl('btn-tarefa-autonoma')?.classList.add('oculto');
+    if (['central','admin','empresa','configuracoes'].includes(tela)) suiriEl('btn-tarefa-autonoma')?.classList.add('oculto');
     suiriEl(suiriTelas.find(t => t[0] === tela)[1])?.classList.remove('oculto');
     suiriEl('cabecalho-topo-usuario')?.classList.toggle('oculto',tela !== 'operacao');
     suiriTelaAtual = tela;
     suiriDesenharNav(); suiriAplicarPermissoes();
     if (tela === 'relatorios') window.suiriPrepararRelatorios?.();
     if (tela !== 'gestao') window.fecharLeitorCameraGestao?.();
-    if (tela === 'operacao') { window.atualizarConsumoSuiri?.(true); window.suiriCentral?.carregar(true); }
+    if (tela === 'central') window.suiriCentral?.abrirSecao(secaoGestao || 'resumo');
+    else if (tela === 'operacao') window.suiriCentral?.carregar();
     if (tela === 'gestao') {
         suiriMostrarBlocoGestao(secaoGestao);
         if (suiriComercial()) window.carregarComercialSuiri();
@@ -311,8 +313,10 @@ function suiriOrdemPadraoNav() {
     return [...new Set([...modelo.filter(id => catalogo.includes(id)), ...catalogo])];
 }
 function suiriTelasNoMenu() {
-    const permitidas = suiriTelasPermitidas().filter(([id]) => !suiriTelasNaoConfiguraveis.includes(id));
-    const ordem = window.suiriNavegacao?.atalhos() ?? suiriOrdemPadraoNav();
+    const permitidas = suiriTelasPermitidas().filter(([id]) => !suiriTelasNaoConfiguraveis.includes(id) || id === 'central');
+    const ordem = [...(window.suiriNavegacao?.atalhos() ?? suiriOrdemPadraoNav())].filter(id => id !== 'central');
+    // A Central é estrutural: aparece mesmo em empresas com atalhos antigos personalizados.
+    ordem.splice(Math.max(0, ordem.indexOf('operacao') + 1), 0, 'central');
     return ordem.map(id => permitidas.find(tela => tela[0] === id)).filter(Boolean);
 }
 function suiriDesenharNav() {

@@ -10,18 +10,18 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     
     <!-- Supabase, Biblioteca de PDF e Leitor de Código de Barras / QR Code -->
-    <script src="vendor/supabase.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="vendor/html2pdf.bundle.min.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="vendor/zxing.min.js?v=5ab860edd982-e195db2867a2"></script>
+    <script src="vendor/supabase.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="vendor/html2pdf.bundle.min.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="vendor/zxing.min.js?v=dd1ecff937f0-5110f59c1ed7"></script>
     
     <!-- Conexão com o CSS -->
-    <link rel="stylesheet" href="style.css?v=5ab860edd982-e195db2867a2">
-    <link rel="stylesheet" href="marca.css?v=5ab860edd982-e195db2867a2">
-    <link rel="stylesheet" href="visual-suiri.css?v=5ab860edd982-e195db2867a2">
-    <link rel="stylesheet" href="cenas-trabalho.css?v=5ab860edd982-e195db2867a2">
-    <link rel="stylesheet" href="familia.css?v=5ab860edd982-e195db2867a2">
-    <link rel="stylesheet" href="relatorios.css?v=5ab860edd982-e195db2867a2">
-    <link rel="stylesheet" href="android/android-web.css?v=5ab860edd982-e195db2867a2">
+    <link rel="stylesheet" href="style.css?v=dd1ecff937f0-5110f59c1ed7">
+    <link rel="stylesheet" href="marca.css?v=dd1ecff937f0-5110f59c1ed7">
+    <link rel="stylesheet" href="visual-suiri.css?v=dd1ecff937f0-5110f59c1ed7">
+    <link rel="stylesheet" href="cenas-trabalho.css?v=dd1ecff937f0-5110f59c1ed7">
+    <link rel="stylesheet" href="familia.css?v=dd1ecff937f0-5110f59c1ed7">
+    <link rel="stylesheet" href="relatorios.css?v=dd1ecff937f0-5110f59c1ed7">
+    <link rel="stylesheet" href="android/android-web.css?v=dd1ecff937f0-5110f59c1ed7">
 </head>
 <body>
     <dialog id="config-visual" aria-labelledby="config-visual-titulo"><div class="suiri-dialog-cabecalho"><h2 id="config-visual-titulo">Aparência</h2><button type="button" id="fechar-aparencia-login" aria-label="Fechar configurações">×</button></div><label class="opcao-tema" for="tema-interface"><span>Modo de cor</span><select id="tema-interface"><option value="sistema">Automático</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>
@@ -904,20 +904,97 @@
             </section>
         </main>
 
-        <main id="conteudo-operacional">
+        <!-- CENTRAL DE COMANDO: supervisão e operações secundárias, fora das missões. -->
+        <main id="conteudo-central" class="oculto" aria-labelledby="central-pagina-titulo">
+            <div class="central-pagina-cabecalho">
+                <h2 id="central-pagina-titulo">Central de Comando</h2>
+                <nav class="central-secoes" aria-label="Seções da Central de Comando">
+                    <button type="button" data-central-secao="resumo" aria-controls="central-secao-resumo" aria-pressed="true">Visão geral</button>
+                    <button type="button" data-central-secao="avisos" aria-controls="central-secao-avisos" aria-pressed="false">Avisos e aprovações</button>
+                    <button type="button" data-central-secao="solicitacoes" aria-controls="central-secao-solicitacoes" aria-pressed="false">Solicitações</button>
+                </nav>
+            </div>
+            <div id="central-secao-resumo">
             <section id="suiri-central" class="cartao-geral suiri-central" hidden aria-labelledby="suiri-central-titulo">
-                <header class="central-cabecalho"><h3 id="suiri-central-titulo">Central de comando</h3><button type="button" id="suiri-central-atualizar" class="btn-secundario" aria-label="Atualizar central">↻</button></header>
+                <header class="central-cabecalho"><h3 id="suiri-central-titulo">Indicadores</h3><button type="button" id="suiri-central-atualizar" class="btn-secundario" aria-label="Atualizar central">↻</button></header>
                 <div id="suiri-central-visoes" class="central-visoes" hidden><button type="button" data-central-visao="empresa" aria-pressed="true">Empresa</button><button type="button" data-central-visao="pessoal" aria-pressed="false">Minha jornada</button></div>
-                <label class="central-periodo">Período<select id="suiri-central-periodo"><option value="hoje">Hoje</option><option value="semana">Semana atual</option><option value="mes">Mês atual</option><option value="personalizado">Personalizado</option></select></label>
-                <form id="suiri-central-datas" hidden class="central-datas"><label>De<input id="suiri-central-inicio" type="date" required></label><label>Até<input id="suiri-central-fim" type="date" required></label><button class="btn-secundario" type="submit">Aplicar</button></form>
-                <p id="suiri-central-status" role="status"></p><div id="suiri-central-dados"></div>
                 <section id="suiri-inteligente" class="suiri-inteligente" hidden aria-labelledby="intel-titulo">
                     <header class="central-cabecalho"><h4 id="intel-titulo">Suíri Inteligente</h4><button type="button" id="intel-atualizar" class="btn-secundario" aria-label="Atualizar recomendações">↻</button></header>
                     <p id="intel-estado" class="intel-evidencia" role="status"></p>
                     <div id="intel-dados" class="intel-grid"></div>
                     <details id="intel-detalhe" hidden><summary>Recomendações e decisões</summary><div id="intel-lista"></div><div id="intel-historico" hidden></div></details>
                 </section>
+                <label class="central-periodo">Período<select id="suiri-central-periodo"><option value="hoje">Hoje</option><option value="semana">Semana atual</option><option value="mes">Mês atual</option><option value="personalizado">Personalizado</option></select></label>
+                <form id="suiri-central-datas" hidden class="central-datas"><label>De<input id="suiri-central-inicio" type="date" required></label><label>Até<input id="suiri-central-fim" type="date" required></label><button class="btn-secundario" type="submit">Aplicar</button></form>
+                <p id="suiri-central-status" role="status"></p><div id="suiri-central-dados"></div>
             </section>
+            </div>
+            <div id="central-secao-avisos" hidden>
+                <section class="cartao-geral central-acoes">
+                    <h3>Avisos e aprovações</h3>
+                    <button type="button" class="btn-secundario" id="central-abrir-notificacoes">Ver notificações</button>
+                    <button type="button" class="btn-secundario oculto" id="central-aprovacoes-consumo">Aprovações de consumo <span id="central-aprovacoes-contador" class="oculto"></span></button>
+                </section>
+            <details class="suiri-mural" id="secao-quadro-avisos" hidden>
+                <summary>Mural de avisos <span id="mural-contador" class="suiri-mural-contador"></span></summary>
+                <div id="lista-avisos"></div>
+            </details>
+
+                <p id="central-mural-vazio" class="cartao-geral">Nenhum aviso disponível.</p>
+            </div>
+            <div id="central-secao-solicitacoes" hidden>
+            <button type="button" class="btn-secundario suiri-atalho-lancar-vale oculto" id="atalho-vale-missao" data-suiri-permissao="financeiro" onclick="window.abrirLancamentoValeColaborador()">
+                Lançar vale
+            </button>
+
+            <section class="cartao-geral suiri-consumo" id="secao-meu-consumo">
+                <div class="consumo-cabecalho"><h3>Meu consumo</h3><span>30% de desconto</span></div>
+                <form id="form-meu-consumo" class="suiri-form">
+                    <div class="autocomplete-container">
+                        <label for="input-meu-consumo-desc">Produto</label>
+                        <input id="input-meu-consumo-desc" required maxlength="180" placeholder="Busque ou digite um item novo" autocomplete="off" aria-controls="dropdown-autocomplete-consumo">
+                        <div id="dropdown-autocomplete-consumo" class="autocomplete-dropdown"></div>
+                    </div>
+                    <div class="suiri-grid">
+                        <label>Preço por unidade (R$)<input id="input-meu-consumo-valor" inputmode="decimal" placeholder="0,00" required></label>
+                        <label>Quantidade<input id="input-meu-consumo-qtd" type="number" min="1" max="9999" step="1" value="1" required></label>
+                    </div>
+                    <p id="meu-consumo-origem" class="consumo-nota"></p>
+                    <div class="consumo-total"><span>Total com desconto</span><output id="meu-consumo-total" aria-live="polite">—</output></div>
+                    <button type="submit" class="btn-principal">Registrar consumo</button>
+                </form>
+                <details id="meu-consumo-solicitacoes">
+                    <summary>Minhas solicitações <span id="meu-consumo-pendentes"></span></summary>
+                    <div id="meu-consumo-historico" aria-live="polite"></div>
+                    <div class="consumo-acoes">
+                        <button type="button" id="meu-consumo-anterior" class="btn-secundario oculto">Anterior</button>
+                        <button type="button" id="meu-consumo-mais" class="btn-secundario oculto">Próxima página</button>
+                    </div>
+                </details>
+            </section>
+
+            <section class="area-seccao" id="secao-compras">
+                <h3 style="color: var(--cor-pedido); margin-bottom: 8px;">Pedidos de reposição</h3>
+                <div class="form-insercao">
+                    <div class="flex-linha-mobile" style="margin-bottom: 6px;">
+                        <input type="text" id="input-pedido" placeholder="Item em falta..." style="flex: 2;">
+                        <select id="select-categoria-pedido" aria-label="Categoria do produto" style="flex: 2;">
+                            <option value="Frutos do mar" selected>Frutos do mar</option>
+                            <option value="Proteínas, carboidratos e cereais">Proteínas, carboidratos e cereais</option>
+                            <option value="Hortaliças">Hortaliças</option>
+                            <option value="Produtos de limpeza e similares">Produtos de limpeza e similares</option>
+                            <option value="Bebidas">Bebidas</option>
+                        </select>
+                        <button class="btn-pedido" onclick="criarPedidoCompra()" style="flex: 1; margin-top:0;">Avisar</button>
+                    </div>
+                </div>
+                <div id="lista-pedidos"></div>
+            </section>
+
+            </div>
+        </main>
+
+        <main id="conteudo-operacional">
             <button type="button" id="btn-ponto-encerrar-anterior" class="btn-secundario oculto">Encerrar turno anterior</button>
             <section id="cartao-registro-ponto" class="cartao-geral cartao-ponto" aria-labelledby="ponto-titulo">
                 <h3 id="ponto-titulo">Registro de ponto</h3>
@@ -927,15 +1004,6 @@
                 <button type="button" id="btn-ponto-descanso" class="btn-secundario oculto">Iniciar momento de descanso</button>
                 <button id="btn-ponto-saida" class="btn-erro oculto">Encerrar Expediente</button>
             </section>
-
-            <details class="suiri-mural" id="secao-quadro-avisos" hidden>
-                <summary>Mural de avisos <span id="mural-contador" class="suiri-mural-contador"></span></summary>
-                <div id="lista-avisos"></div>
-            </details>
-
-            <button type="button" class="btn-secundario suiri-atalho-lancar-vale oculto" id="atalho-vale-missao" onclick="window.abrirLancamentoValeColaborador()">
-                Lançar vale
-            </button>
 
             <!-- TAREFAS OPERACIONAIS -->
             <section class="cartao-geral" id="secao-tarefas">
@@ -1111,55 +1179,6 @@
                     <button type="button" class="btn-secundario missao-historico-mais" hidden>Carregar mais</button>
                 </dialog>
             </section>
-
-            <hr class="divisor">
-
-            <!-- REPOSIÇÃO E ESTOQUE (SOLICITAR ITEM FALTANTE POR CATEGORIA) -->
-            <section class="cartao-geral suiri-consumo" id="secao-meu-consumo">
-                <div class="consumo-cabecalho"><h3>Meu consumo</h3><span>30% de desconto</span></div>
-                <form id="form-meu-consumo" class="suiri-form">
-                    <div class="autocomplete-container">
-                        <label for="input-meu-consumo-desc">Produto</label>
-                        <input id="input-meu-consumo-desc" required maxlength="180" placeholder="Busque ou digite um item novo" autocomplete="off" aria-controls="dropdown-autocomplete-consumo">
-                        <div id="dropdown-autocomplete-consumo" class="autocomplete-dropdown"></div>
-                    </div>
-                    <div class="suiri-grid">
-                        <label>Preço por unidade (R$)<input id="input-meu-consumo-valor" inputmode="decimal" placeholder="0,00" required></label>
-                        <label>Quantidade<input id="input-meu-consumo-qtd" type="number" min="1" max="9999" step="1" value="1" required></label>
-                    </div>
-                    <p id="meu-consumo-origem" class="consumo-nota"></p>
-                    <div class="consumo-total"><span>Total com desconto</span><output id="meu-consumo-total" aria-live="polite">—</output></div>
-                    <button type="submit" class="btn-principal">Registrar consumo</button>
-                </form>
-                <details id="meu-consumo-solicitacoes">
-                    <summary>Minhas solicitações <span id="meu-consumo-pendentes"></span></summary>
-                    <div id="meu-consumo-historico" aria-live="polite"></div>
-                    <div class="consumo-acoes">
-                        <button type="button" id="meu-consumo-anterior" class="btn-secundario oculto">Anterior</button>
-                        <button type="button" id="meu-consumo-mais" class="btn-secundario oculto">Próxima página</button>
-                    </div>
-                </details>
-            </section>
-
-            <section class="area-seccao" id="secao-compras">
-                <h3 style="color: var(--cor-pedido); margin-bottom: 8px;">Reposição & Estoque</h3>
-                <div class="form-insercao">
-                    <div class="flex-linha-mobile" style="margin-bottom: 6px;">
-                        <input type="text" id="input-pedido" placeholder="Item em falta..." style="flex: 2;">
-                        <select id="select-categoria-pedido" aria-label="Categoria do produto" style="flex: 2;">
-                            <option value="Frutos do mar" selected>Frutos do mar</option>
-                            <option value="Proteínas, carboidratos e cereais">Proteínas, carboidratos e cereais</option>
-                            <option value="Hortaliças">Hortaliças</option>
-                            <option value="Produtos de limpeza e similares">Produtos de limpeza e similares</option>
-                            <option value="Bebidas">Bebidas</option>
-                        </select>
-                        <button class="btn-pedido" onclick="criarPedidoCompra()" style="flex: 1; margin-top:0;">Avisar</button>
-                    </div>
-                </div>
-                <div id="lista-pedidos"></div>
-            </section>
-
-            <hr class="divisor">
 
         </main>
 
@@ -1725,39 +1744,39 @@
     </dialog>
 
     <!-- CONEXÃO COM OS ARQUIVOS JAVASCRIPT DIVIDIDOS (ARQUITETURA SUIRI 2.0) -->
-    <script src="suiri-config.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="android/android-web.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-core.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-operacional.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-gestao.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-pagamentos.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="cardapio-original.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-empresa.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-missao-foco.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-categorias.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-avatares.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-marca-empresa.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-realtime.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-interface.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-segmentos.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-navegacao.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-ranking.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-notificacoes.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-consumo.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-relatorios-exportacao.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-relatorios-dados.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-relatorios.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="cenas-trabalho.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="aparencia-conta.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="visual-suiri.js?v=5ab860edd982-e195db2867a2"></script>
+    <script src="suiri-config.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="android/android-web.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-core.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-operacional.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-gestao.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-pagamentos.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="cardapio-original.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-empresa.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-missao-foco.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-categorias.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-avatares.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-marca-empresa.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-realtime.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-interface.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-segmentos.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-navegacao.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-ranking.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-notificacoes.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-consumo.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-relatorios-exportacao.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-relatorios-dados.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-relatorios.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="cenas-trabalho.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="aparencia-conta.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="visual-suiri.js?v=dd1ecff937f0-5110f59c1ed7"></script>
 
-    <script src="app-recompensas.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-familia.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-central.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-inteligente.js?v=5ab860edd982-e195db2867a2"></script>
-    <script src="app-configuracoes.js?v=5ab860edd982-e195db2867a2"></script>
+    <script src="app-recompensas.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-familia.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-central.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-inteligente.js?v=dd1ecff937f0-5110f59c1ed7"></script>
+    <script src="app-configuracoes.js?v=dd1ecff937f0-5110f59c1ed7"></script>
 
-    <script src="app-convites.js?v=5ab860edd982-e195db2867a2"></script>
+    <script src="app-convites.js?v=dd1ecff937f0-5110f59c1ed7"></script>
 
     <!-- REGISTRO DO SERVICE WORKER (PWA) PROTEGIDO CONTRA ERRO FILE:// -->
     <script>

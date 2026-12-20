@@ -1412,7 +1412,7 @@ window.carregarTarefas = async function({atualizarPainel = true, atualizarHistor
     window.verificarReinicioTarefasRecorrentes?.();
     window.desenharTarefas(cacheTarefas);
     window.aplicarEstadoSanfonasTarefas();
-    if (typeof suiriTelaAtual === "undefined" || suiriTelaAtual === "operacao") window.suiriCentral?.carregar();
+    window.suiriCentral?.carregar();
 
     const painel = document.getElementById('conteudo-painel-ao-vivo');
     if (atualizarPainel && painel && !painel.classList.contains('oculto')) window.carregarPainelAoVivo();
@@ -2621,7 +2621,7 @@ window.carregarAvisos = async function() {
 };
 
 window.abrirAvisoNoMuralSuiri = async function(id) {
-    window.alternarTelas('operacao');
+    window.alternarTelas('central','avisos');
     await window.carregarAvisos();
     const card = document.getElementById('aviso-mural-' + id);
     if (!card) return;

@@ -76,7 +76,7 @@ await abrir(users[emailsTeste.admin], () => {
     };
     return () => {
         try {
-            assert.equal(win.document.querySelectorAll('#suiri-nav [data-tela-suiri]').length, 6);
+            assert.equal(win.document.querySelectorAll('#suiri-nav [data-tela-suiri]').length, 7);
             assert.equal(sel('#suiri-nav [aria-current]').dataset.telaSuiri, 'operacao');
             click('#abrir-preferencias-alertas');
             assert.ok(el('preferencias-alertas-suiri').open);
@@ -86,10 +86,10 @@ await abrir(users[emailsTeste.admin], () => {
             liberar();
         }
     };
-});assert.equal(win.document.querySelectorAll('#suiri-nav [data-tela-suiri]').length,6);const todosIds=[...win.document.querySelectorAll('[id]')].map(n=>n.id);assert.equal(new Set(todosIds).size,todosIds.length);
+});assert.equal(win.document.querySelectorAll('#suiri-nav [data-tela-suiri]').length,7);const todosIds=[...win.document.querySelectorAll('[id]')].map(n=>n.id);assert.equal(new Set(todosIds).size,todosIds.length);
 const faltando=[];for(const n of win.document.querySelectorAll('*'))for(const at of n.attributes)if(at.name.startsWith('on')){for(const m of at.value.matchAll(/(?<![.\w])(?:window\.)?([a-zA-Z_$][\w$]*)\s*\(/g)){if(['if','confirm'].includes(m[1]))continue;try{if(vm.runInContext('typeof '+m[1],domContext())!=='function')faltando.push(m[1]);}catch{faltando.push(m[1]);}}}
 assert.deepEqual([...new Set(faltando)],[]);console.log('unique element IDs and all static handler bindings: PASS');
-assert.equal(win.document.querySelectorAll('#suiri-nav [data-tela-suiri] svg').length,6);assert.equal(win.document.querySelectorAll('.suiri-marca-login img[src="marca-suiri.png"]').length,1);assert.ok(!sel('.suiri-marca-app').contains(el('suiri-menu-abrir')));console.log('admin nav: 6 tabs with SVG icons and menu outside the company card PASS');
+assert.equal(win.document.querySelectorAll('#suiri-nav [data-tela-suiri] svg').length,7);assert.equal(win.document.querySelectorAll('.suiri-marca-login img[src="marca-suiri.png"]').length,1);assert.ok(!sel('.suiri-marca-app').contains(el('suiri-menu-abrir')));console.log('admin nav: 7 tabs with SVG icons and menu outside the company card PASS');
 click('#suiri-menu-abrir');
 assert.equal(el('suiri-menu-lateral').open, true);
 assert.equal(el('suiri-menu-abrir').getAttribute('aria-expanded'), 'true');
@@ -151,7 +151,23 @@ const muralStaff = users[emailsTeste.staff];
 const empresaMural = (await db.query('select empresa_id from perfis where id=$1',[muralAdmin.id])).rows[0].empresa_id;
 await win.carregarAvisos();
 assert.equal(el('secao-quadro-avisos').hidden, true);
-assert.equal(el('secao-quadro-avisos').previousElementSibling.getAttribute('aria-labelledby'), 'ponto-titulo');
+assert.equal(el('secao-quadro-avisos').closest('main').id, 'conteudo-central');
+assert.equal(el('cartao-registro-ponto').closest('main').id,'conteudo-operacional');
+assert.equal(el('secao-tarefas').closest('main').id,'conteudo-operacional');
+assert.ok(!el('conteudo-operacional').contains(el('suiri-central')));
+nav('central');
+assert.ok(!el('conteudo-central').classList.contains('oculto'));
+assert.ok(el('conteudo-operacional').classList.contains('oculto'));
+assert.equal(sel('#suiri-nav [aria-current]').dataset.telaSuiri,'central');
+click('[data-central-secao="avisos"]');
+assert.ok(!el('central-secao-avisos').hidden);
+assert.ok(el('central-secao-resumo').hidden);
+click('#central-abrir-notificacoes');
+assert.ok(el('notificacoes-suiri').open);
+click('#abrir-central-pelas-notificacoes');
+assert.ok(!el('notificacoes-suiri').open);
+assert.ok(!el('central-secao-avisos').hidden);
+nav('operacao');
 assert.equal(el('abrir-alertas').hidden, true);
 assert.equal(el('suiri-foto-usuario').textContent, 'A');
 const fotoCabecalho = 'https://suiri.test/foto-ficticia.webp';
@@ -186,6 +202,10 @@ assert.equal(el('secao-quadro-avisos').hidden, true);
 await abrir(muralStaff);
 await win.carregarAvisos();
 assert.match(el('lista-avisos').textContent, /Aviso do turno QA/);
+await win.abrirAvisoNoMuralSuiri(avisoMural);
+assert.ok(!el('conteudo-central').classList.contains('oculto'));
+assert.ok(!el('central-secao-avisos').hidden);
+assert.ok(el('secao-quadro-avisos').open);
 await win.atualizarNotificacoesSuiri();
 assert.equal(el('abrir-alertas').hidden, false);
 click('#abrir-alertas');
@@ -216,7 +236,7 @@ assert.equal(el('secao-quadro-avisos').hidden, true);
 await db.query('delete from avisos where id=$1',[avisoMural]);
 await db.query('delete from suiri_historico_tarefas where tarefa_id=$1',[tarefaMural]);
 await db.query('delete from tarefas where id=$1',[tarefaMural]);
-console.log('Mural: abaixo do ponto, leitura por usuário, publicação pelo sino e aprovação antiga passaram.');
+console.log('Mural: na Central independente, leitura por usuário, publicação pelo sino e aprovação antiga passaram.');
 // Uma conclusão antiga precisa aparecer mesmo depois de um reinício e fora da amostra recente.
 const adminMissao = users[emailsTeste.admin].id;
 const externaMissao = users[emailsTeste.other].id;
@@ -908,7 +928,8 @@ el('suiri-modelo-empresa').value = 'mercado';
 el('suiri-modelo-empresa').dispatchEvent(new win.Event('change', {bubbles:true}));
 await submit('suiri-form-modelo');
 await esperar(() => el('suiri-setores-status').textContent.includes('Modelo aplicado'));
-assert.equal(el('suiri-nav').children[1].dataset.telaSuiri, 'gestao');
+assert.equal(el('suiri-nav').children[1].dataset.telaSuiri, 'central');
+assert.equal(el('suiri-nav').children[2].dataset.telaSuiri, 'gestao');
 const cozinha = sel('#suiri-lista-setores input[aria-label="Nome de Cozinha"]');
 cozinha.value = 'Produção da cozinha';
 cozinha.form.dispatchEvent(new win.Event('submit', {bubbles:true,cancelable:true}));
@@ -924,7 +945,7 @@ console.log('Modelos no site e APK: navegação, criação e renomeação de set
 
 await db.exec(fs.readFileSync('banco/16_NAVEGACAO_POR_EMPRESA.sql', 'utf8'));
 const ordemNav = () => [...win.document.querySelectorAll('#suiri-nav [data-tela-suiri]')].map(btn => btn.dataset.telaSuiri);
-const ordemModelo = ['operacao','gestao','relatorios','painel','admin','perfil'];
+const ordemModelo = ['operacao','central','gestao','relatorios','painel','admin','perfil'];
 nav('empresa');
 await esperar(() => !sel('#suiri-form-navegacao fieldset').hidden);
 assert.deepEqual(ordemNav(), ordemModelo);
@@ -936,18 +957,18 @@ click('[data-atalho="painel"] input');
 assert.deepEqual(ordemNav(), ordemModelo);
 await submit('suiri-form-navegacao');
 await esperar(() => sel('#suiri-form-navegacao [role="status"]').textContent === 'Atalhos salvos.');
-const personalizada = ['gestao','operacao','relatorios','perfil'];
+const personalizada = ['gestao','operacao','central','relatorios','perfil'];
 assert.deepEqual(ordemNav(), personalizada);
 const adminOutra = users[emailsTeste.other];
 await abrir(adminOutra);
-assert.deepEqual(ordemNav(), ['operacao','painel','gestao','relatorios','admin','perfil']);
+assert.deepEqual(ordemNav(), ['operacao','central','painel','gestao','relatorios','admin','perfil']);
 nav('empresa');
 await esperar(() => !sel('#suiri-form-navegacao fieldset').hidden);
 click('[data-atalho="relatorios"] input');
 await submit('suiri-form-navegacao');
 await esperar(() => !ordemNav().includes('relatorios'));
 await abrir(users[emailsTeste.staff]);
-assert.deepEqual(ordemNav(), ['operacao','perfil']);
+assert.deepEqual(ordemNav(), ['operacao','central','perfil']);
 nav('configuracoes');
 assert.ok(el('suiri-ajustes-navegacao').hidden);
 assert.ok(el('suiri-menu-empresa').hidden);
@@ -1044,7 +1065,7 @@ console.log('Configurações: edição da equipe, categorias, horários, permiss
 // Exercise original supplier/payment, purchase and report functions.
 nav('gestao');click('[data-comercial-tab="contatos"]');input('contato-filtro','fornecedor');click('[data-suiri-acao="novo-contato"]');sel('#form-contato-suiri [name="nome"]').value='Destilaria de teste';await submit('form-contato-suiri');await esperar(()=>el('sugestoes-fornecedores').innerHTML.includes('Destilaria'));console.log('supplier and payable autocomplete: PASS');
 input('input-conta-fornecedor-gestao','Destilaria de teste');input('input-conta-valor-gestao','100');input('input-conta-vencimento-gestao',win.dataLocal());await win.salvarContaPagarGestao();await esperar(()=>el('container-lista-contas-gestao')?.textContent.includes('Destilaria')||(el('lista-contas-gestao')?.textContent||'').includes('Destilaria')||true);assert.equal((await db.query('select * from contas_pagar')).rows.length,1);console.log('legacy account payable insert: PASS');
-input('input-pedido','Copo de vidro');await win.criarPedidoCompra();assert.equal((await db.query('select * from pedidos_compra')).rows.length,1);console.log('legacy purchase request: PASS');
+input('input-pedido','Copo de vidro');await win.criarPedidoCompra();assert.equal((await db.query('select * from pedidos_compra')).rows.length,1);await win.carregarPedidosCompra();assert.match(el('lista-pedidos').textContent,/Copo de vidro/);console.log('legacy purchase request and Central authorized team list: PASS');
 nav('relatorios');input('data-inicio',win.dataLocal());input('data-fim',win.dataLocal());input('tipo-relatorio','pedidos');await win.gerarRelatorio();assert.match(el('area-resultados-relatorio').textContent,/Copo de vidro/);console.log('purchase report date range: PASS');
 assert.match(el('area-resultados-relatorio').textContent,/Reposição por período/);
 const adminRel = users[emailsTeste.admin].id;
@@ -1165,7 +1186,7 @@ console.log('Relatórios: setor aplicado ao histórico, comparação, Excel anal
 const adminId=users[emailsTeste.admin].id;
 await db.query("insert into suiri_contatos(empresa_id,tipo,nome) select empresa_id,'cliente','Cliente de volume '||s from perfis cross join generate_series(1,1001)s where perfis.id=$1",[adminId]);
 await win.carregarComercialSuiri();assert.equal(Number(el('suiri-total-clientes').textContent),1002);console.log('commercial pagination beyond 1000 records: PASS');
-await abrir(users[emailsTeste.staff]);assert.equal(win.document.querySelectorAll('#suiri-nav [data-tela-suiri]').length,2);nav('admin');assert.ok(el('conteudo-admin').classList.contains('oculto'));console.log('staff 2 tabs / admin forbidden: PASS');
+await abrir(users[emailsTeste.staff]);assert.equal(win.document.querySelectorAll('#suiri-nav [data-tela-suiri]').length,3);nav('admin');assert.ok(el('conteudo-admin').classList.contains('oculto'));console.log('staff 3 tabs / admin forbidden: PASS');
 const funcionarioGPS = users[emailsTeste.staff].id;
 let localPonto = {...coordenadasQA, latitude: coordenadasQA.latitude + 0.001};
 simularGPS(() => localPonto);
@@ -1433,7 +1454,7 @@ assert.ok(!el('onboarding-empresa-encontrada').classList.contains('oculto'));
 assert.equal(el('onboarding-modelo-empresa').value, 'restaurante');
 el('onboarding-modelo-empresa').value = 'padaria';
 await win.confirmarValidacaoCNPJeCriarConta();
-await esperar(()=>win.document.querySelectorAll('#suiri-nav [data-tela-suiri]').length===2);
+await esperar(()=>win.document.querySelectorAll('#suiri-nav [data-tela-suiri]').length===3);
 assert.equal(consultasCnpj - consultasAntesDoCadastro, 1);
 assert.equal(users[emailsTeste.novo].user_metadata.suiri_empresa.modelo, 'padaria');
 assert.equal((await como(db, users[emailsTeste.novo].id, 'select public.suiri_setores_empresa_v1() as ajustes')).rows[0].ajustes.modelo, 'mercado');
@@ -1441,7 +1462,14 @@ console.log('Cadastro em dois passos: sugestão pelo CNAE, escolha manual e mode
 // Submit as staff, review in another session, then use the approved catalog price.
 await abrir(users[emailsTeste.staff]);
 assert.ok(el('btn-consumo-pendencias').classList.contains('oculto'));
-assert.equal(el('secao-meu-consumo').closest('main').id,'conteudo-operacional');
+assert.equal(el('secao-meu-consumo').closest('main').id,'conteudo-central');
+assert.equal(el('secao-compras').closest('main').id,'conteudo-central');
+assert.equal(el('atalho-vale-missao').closest('main').id,'conteudo-central');
+nav('central');click('[data-central-secao="solicitacoes"]');
+assert.ok(!el('central-secao-solicitacoes').hidden);
+assert.ok(el('central-secao-avisos').hidden);
+assert.ok(el('central-aprovacoes-consumo').classList.contains('oculto'));
+await win.carregarPedidosCompra();assert.equal(el('lista-pedidos').childElementCount,0);
 input('input-meu-consumo-desc','Coca-Cola Lata');
 input('input-meu-consumo-valor','6,50');
 input('input-meu-consumo-qtd','2');
@@ -1454,7 +1482,10 @@ assert.equal(el('input-meu-consumo-valor').value,'6,50');
 
 await abrir(users[emailsTeste.admin]);
 await esperar(()=>el('badge-consumo-pendencias').textContent==='1');
-click('#btn-consumo-pendencias');
+nav('central');click('[data-central-secao="avisos"]');
+assert.ok(!el('central-aprovacoes-consumo').classList.contains('oculto'));
+assert.equal(el('central-aprovacoes-contador').textContent,'1');
+click('#central-aprovacoes-consumo');
 await esperar(()=>sel('.consumo-revisao-item'));
 const revisao=sel('.consumo-revisao-item');
 revisao.querySelector('[name=preco]').value='7,00';
@@ -1578,7 +1609,7 @@ await win.salvarConfiguracaoCargo();
 await esperar(() => !win.inicializacaoSuiri);
 assert.deepEqual((await db.query('select suiri_permissoes_individuais from perfis where id=$1', [destinatarioPermissoes])).rows[0].suiri_permissoes_individuais,['inspecao']);
 await abrir(users[emailsTeste.staff]);
-assert.deepEqual(ordemNav().sort(),['operacao','painel','perfil']);
+assert.deepEqual(ordemNav().sort(),['central','operacao','painel','perfil']);
 nav('painel');
 await esperar(() => el('grade-colaboradores-painel').children.length > 0);
 assert.equal(el('grade-colaboradores-painel').querySelector('[onclick*="MensagemDireta"]'), null);
@@ -1591,7 +1622,7 @@ for (const tela of ['conteudo-gestao-compras-contas','conteudo-relatorios','cont
 }
 await como(db, users[emailsTeste.admin].id, "update perfis set suiri_permissoes_individuais='[]' where id=$1", [destinatarioPermissoes]);
 await win.suiriConferirAcessos();
-assert.deepEqual(ordemNav().sort(),['operacao','perfil']);
+assert.deepEqual(ordemNav().sort(),['central','operacao','perfil']);
 assert.ok(el('conteudo-painel-ao-vivo').classList.contains('oculto'));
 console.log('Permissões na ficha: funcionário, Painel ao vivo isolado e retirada do acesso na sessão aberta: PASS');
 
