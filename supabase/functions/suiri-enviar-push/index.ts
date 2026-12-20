@@ -1,6 +1,7 @@
 const titles: Record<string, string> = {
   mural: "Novo aviso no mural",
   mensagem: "Nova mensagem direta",
+  inteligente: "Suíri Inteligente: atenção necessária",
   vencimento: "Conta próxima do vencimento",
   atraso: "Conta em atraso",
   pagamento: "Pagamento registrado",
