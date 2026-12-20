@@ -77,7 +77,12 @@
     controlePonto.innerHTML = `<div><strong>Livro ponto</strong><p>Ao desativar, este perfil fica dispensado de registrar entrada e saída.</p></div>
         <input type="checkbox" id="suiri-config-livre-ponto">`;
     const pontoConfig = controlePonto.querySelector('input');
-    dadosColab.append(controlePonto, el('suiri-cargos-editor'), editorSetor, editorNome, editorContrato);
+    const controleMissao = document.createElement('label');
+    controleMissao.className = 'suiri-ajuste';
+    controleMissao.setAttribute('data-suiri-admin', '');
+    controleMissao.innerHTML = '<div><strong>Participa de missões</strong><p>Independente do livro ponto. Desativar preserva o histórico e impede novas execuções.</p></div><input type="checkbox" id="suiri-config-participa-missoes">';
+    const missaoConfig = controleMissao.querySelector('input');
+    dadosColab.append(controlePonto, controleMissao, el('suiri-cargos-editor'), editorSetor, editorNome, editorContrato);
 
     const padraoCargos = {administrador: 'Administrador', socio: 'Sócio', gerente: 'Gerente', funcionario: 'Funcionário'};
     let cargosEmpresa;
@@ -214,6 +219,36 @@
         }
     });
 
+    missaoConfig.addEventListener('change', async () => {
+        const id = el('suiri-config-colaborador').value, uid = usuarioAtual?.id, empresa = empresaAtualId;
+        if (!id || !perfilAtual?.is_admin || typeof mapaPerfis[id]?.suiri_participa_missoes !== 'boolean') return;
+        missaoConfig.disabled = true;
+        try {
+            const {data,error} = await cliente.from('perfis').update({suiri_participa_missoes:missaoConfig.checked})
+                .eq('empresa_id',empresa).eq('id',id).select('suiri_participa_missoes').single();
+            if (uid!==usuarioAtual?.id || empresa!==empresaAtualId) return;
+            if (error || !data) throw error || new Error('Alteração não confirmada');
+            mapaPerfis[id].suiri_participa_missoes=data.suiri_participa_missoes;
+            const opcao = [...(el('select-funcionario')?.options || [])].find(o=>o.value===id);
+            if(opcao){opcao.disabled=!data.suiri_participa_missoes;opcao.textContent=mapaPerfis[id].nome+(opcao.disabled?' (não participa de missões)':'');}
+            if (id===uid) {
+                perfilAtual.suiri_participa_missoes=data.suiri_participa_missoes;
+                if(!data.suiri_participa_missoes) el('btn-tarefa-autonoma')?.classList.add('oculto');
+                await window.carregarTarefas();
+                window.suiriCentral?.carregar(true);
+            }
+            window.mostrarToast('Participação nas missões atualizada.');
+        } catch(error) {
+            if (uid===usuarioAtual?.id && empresa===empresaAtualId) window.mostrarToast(error?.message || 'Não foi possível alterar a participação.', 'erro');
+        } finally {
+            if (uid===usuarioAtual?.id && empresa===empresaAtualId) {
+                const p=mapaPerfis[el('suiri-config-colaborador').value];
+                missaoConfig.checked=p?.suiri_participa_missoes!==false;
+                missaoConfig.disabled=!perfilAtual?.is_admin || typeof p?.suiri_participa_missoes!=='boolean';
+            }
+        }
+    });
+
     const catalogo = document.createElement('button');
     catalogo.type = 'button';
     catalogo.className = 'btn-secundario';
@@ -307,6 +342,8 @@
         const pessoa = podeEditarEquipe() && mapaPerfis[id];
         dadosColab.hidden = !pessoa;
         if (!pessoa) return;
+        missaoConfig.checked = pessoa.suiri_participa_missoes !== false;
+        missaoConfig.disabled = !perfilAtual.is_admin || typeof pessoa.suiri_participa_missoes !== "boolean";
         pontoConfig.checked = pessoa.suiri_livre_ponto !== false;
         pontoConfig.disabled = !perfilAtual.is_admin || typeof pessoa.suiri_livre_ponto !== 'boolean';
         if (perfilAtual.is_admin) {

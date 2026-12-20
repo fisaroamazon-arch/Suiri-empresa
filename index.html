@@ -905,6 +905,13 @@
         </main>
 
         <main id="conteudo-operacional">
+            <section id="suiri-central" class="cartao-geral suiri-central" hidden aria-labelledby="suiri-central-titulo">
+                <header class="central-cabecalho"><h3 id="suiri-central-titulo">Central de comando</h3><button type="button" id="suiri-central-atualizar" class="btn-secundario" aria-label="Atualizar central">↻</button></header>
+                <div id="suiri-central-visoes" class="central-visoes" hidden><button type="button" data-central-visao="empresa" aria-pressed="true">Empresa</button><button type="button" data-central-visao="pessoal" aria-pressed="false">Minha jornada</button></div>
+                <label class="central-periodo">Período<select id="suiri-central-periodo"><option value="hoje">Hoje</option><option value="semana">Semana atual</option><option value="mes">Mês atual</option><option value="personalizado">Personalizado</option></select></label>
+                <form id="suiri-central-datas" hidden class="central-datas"><label>De<input id="suiri-central-inicio" type="date" required></label><label>Até<input id="suiri-central-fim" type="date" required></label><button class="btn-secundario" type="submit">Aplicar</button></form>
+                <p id="suiri-central-status" role="status"></p><div id="suiri-central-dados"></div>
+            </section>
             <button type="button" id="btn-ponto-encerrar-anterior" class="btn-secundario oculto">Encerrar turno anterior</button>
             <section id="cartao-registro-ponto" class="cartao-geral cartao-ponto" aria-labelledby="ponto-titulo">
                 <h3 id="ponto-titulo">Registro de ponto</h3>
@@ -1740,6 +1747,7 @@
 
     <script src="app-recompensas.js?v=8882857e8611-5bbe07886853"></script>
     <script src="app-familia.js?v=8882857e8611-5bbe07886853"></script>
+    <script src="app-central.js?v=8882857e8611-5bbe07886853"></script>
     <script src="app-configuracoes.js?v=8882857e8611-5bbe07886853"></script>
 
     <script src="app-convites.js?v=8882857e8611-5bbe07886853"></script>

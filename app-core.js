@@ -416,6 +416,7 @@ window.lancarItemComprado = async function() {
 
 // ------------------ MODAL DE TAREFA AUTÔNOMA ------------------
 window.abrirModalTarefaAutonoma = function() {
+    if (perfilAtual?.suiri_participa_missoes === false) return window.mostrarToast("Seu perfil não participa de missões.", "erro");
     if (typeof window.somPop === 'function') window.somPop();
     const inTitulo = document.getElementById('input-autonoma-titulo');
     const inObs = document.getElementById('input-autonoma-obs');
@@ -599,7 +600,7 @@ window.fecharPainelPerfil = function() {
     else document.getElementById('btn-tela-painel')?.classList.add('oculto');
 
     const ehStaffSimples = !isAdmin && !isSocio && !isGerente && !podeVerGestao && !podeVerRelatorios;
-    document.getElementById('btn-tarefa-autonoma')?.classList.toggle('oculto', !ehStaffSimples);
+    document.getElementById('btn-tarefa-autonoma')?.classList.toggle('oculto', !ehStaffSimples || perfilAtual?.suiri_participa_missoes === false);
     
     document.getElementById('btn-tela-admin')?.classList.toggle('oculto', !['ponto','financeiro'].some(window.podeSuiri));
 
@@ -711,7 +712,7 @@ window.alternarTelas = function(tela) {
         else btnPainel?.classList.add('oculto');
 
         const ehStaffSimples = !isAdmin && !isSocio && !isGerente && !podeVerGestao && !podeVerRelatorios;
-        btnAutonoma?.classList.toggle('oculto', !ehStaffSimples);
+        btnAutonoma?.classList.toggle('oculto', !ehStaffSimples || perfilAtual?.suiri_participa_missoes === false);
         
         btnAdmin?.classList.toggle('oculto', !['ponto','financeiro'].some(window.podeSuiri));
     }
@@ -2116,6 +2117,7 @@ window.iniciarAppSeguro = async function() {
         document.getElementById('vinculo-pendente')?.classList.toggle('oculto', falhaDeRede || e.code === 'VINCULO_INATIVO');
         return;
     }
+    window.suiriCentral?.limpar();
     window.suiriAparencia?.entrar(usuarioAtual);
     window.atualizarVisibilidadePonto?.();
     window.suiriDesenharNav?.();
@@ -2192,7 +2194,7 @@ window.iniciarAppSeguro = async function() {
 
     const ehStaffSimples = !isAdmin && !isSocio && !isGerente && !podeVerGestao && !podeVerRelatorios;
     if (btnAutonoma) {
-        btnAutonoma.classList.toggle('oculto', !ehStaffSimples);
+        btnAutonoma.classList.toggle('oculto', !ehStaffSimples || perfilAtual?.suiri_participa_missoes === false);
     }
 
     const btnAdminTopo = document.getElementById('btn-tela-admin');
@@ -2241,7 +2243,11 @@ window.iniciarAppSeguro = async function() {
     if (selFuncTarefa) {
         const selecionado = selFuncTarefa.value;
         selFuncTarefa.innerHTML = '<option value="">Qualquer Pessoa</option>';
-        funcs?.forEach(f => selFuncTarefa.innerHTML += `<option value="${f.id}">${esc(f.nome)}</option>`);
+        funcs?.forEach(f => {
+            const opcao = new Option(f.nome + (f.suiri_participa_missoes === false ? ' (não participa de missões)' : ''), f.id);
+            opcao.disabled = f.suiri_participa_missoes === false;
+            selFuncTarefa.append(opcao);
+        });
         if ([...selFuncTarefa.options].some(opcao => opcao.value === selecionado)) selFuncTarefa.value = selecionado;
     }
 
@@ -2296,6 +2302,7 @@ window.recarregarSessaoSuiri = function() {
     try {
         window.pararInterfaceSuiri?.();
         window.suiriMissaoFoco?.limpar();
+        window.suiriCentral?.limpar();
         window.suiriLimparRelatorios?.();
         window.suiriLimparFinanceiroPerfil?.();
         window.fecharLeitorCameraGestao?.();
@@ -2305,6 +2312,7 @@ window.recarregarSessaoSuiri = function() {
 };
 
 window.fazerLogoff = async function() {
+    window.suiriCentral?.limpar();
     window.pararNotificacoesSuiri?.();
     if (cliente) await cliente.auth.signOut();
     window.recarregarSessaoSuiri();
