@@ -24,6 +24,7 @@
     const intervalo = (modo, hoje, inicio, fim) => {
         if (modo === 'semana') return {inicio:somarDia(hoje,-((new Date(hoje+'T12:00:00Z').getUTCDay()+6)%7)),fim:hoje};
         if (modo === 'mes') return {inicio:hoje.slice(0,7)+'-01',fim:hoje};
+        if (modo === 'ano') return {inicio:hoje.slice(0,4)+'-01-01',fim:hoje};
         if (modo === 'personalizado') return {inicio,fim};
         return {inicio:hoje,fim:hoje};
     };
@@ -81,8 +82,9 @@
         const ctx=contexto();
         if (!ctx) {window.suiriInteligente?.limpar();++sequencia;sessao='';corpo.replaceChildren();status.textContent='';painel.hidden=true;return;}
         if (sessao!==ctx) {
-            sessao=ctx;modo=gestao()?'empresa':'pessoal';period.value='hoje';ultima=0;
-            corpo.replaceChildren();el('suiri-central-inicio').value=el('suiri-central-fim').value=dia();
+            sessao=ctx;modo=gestao()?'empresa':'pessoal';const preferencia=window.suiriVisao?.ler('central');
+            period.value=['hoje','semana','mes','ano','personalizado'].includes(preferencia?.modo)?preferencia.modo:'hoje';ultima=0;
+            corpo.replaceChildren();el('suiri-central-inicio').value=preferencia?.inicio||dia();el('suiri-central-fim').value=preferencia?.fim||dia();
         }
         if (!gestao()) modo='pessoal';
         painel.hidden=false;
@@ -116,7 +118,7 @@
                 verMissoes?linhas(q('tarefas','id,titulo,status,assumido_por,ajudantes,destinado_a,setor_destinado,suiri_prazo_execucao,horario_limite_alerta,suiri_pausa_inicio').in('status',['pendente','em_andamento','aguardando_aprovacao']).order('id')):[],
                 verMissoes?linhas(q('tarefas','id,titulo,assumido_por,ajudantes,hora_fim,setor_destinado').eq('status','concluida').gte('hora_fim',limite(anterior.inicio)).lt('hora_fim',limite(somarDia(f.fim,1))).order('hora_fim').order('id')):[],
                 verMissoes?linhas(q('suiri_historico_tarefas','registro,concluida_em').gte('concluida_em',limite(anterior.inicio)).lt('concluida_em',limite(somarDia(f.fim,1))).order('concluida_em').order('id')):[],
-                verPonto&&pontoHistorico?consultaPonto(somarDia(f.inicio,-1),f.fim):[],
+                verPonto&&pontoHistorico?consultaPonto(somarDia(anterior.inicio,-1),f.fim):[],
                 verPonto?consultaPonto(pontoHistorico?somarDia(hoje,-1):hoje,hoje):[],
                 verContas?linhas(q('contas_pagar','id,data_vencimento').eq('status','pendente').lte('data_vencimento',hoje).order('id')):[]
             ]);
@@ -137,7 +139,7 @@
                 kpi(grid,'Aguardando aprovação',minhas.filter(t=>t.status==='aguardando_aprovacao').length,pessoal?botaoTarefas:()=>window.alternarTelas('central','avisos'));
             }
             if(verPonto){
-                const abertos=vivo.filter(p=>p.horario_entrada&&!p.horario_saida);
+                const abertos=vivo.filter(p=>p.horario_entrada&&!p.horario_saida&&(typeof mapaPerfis==='undefined'||mapaPerfis[p.perfil_id]?.suiri_livre_ponto!==false)&&(!pessoal||perfilAtual.suiri_livre_ponto!==false));
                 const pausa=new Set(abertos.filter(p=>Array.isArray(p.suiri_descansos)&&p.suiri_descansos.some(d=>!d.fim)).map(p=>p.perfil_id));
                 kpi(grid,'Em expediente',new Set(abertos.map(p=>p.perfil_id)).size,pessoal?()=>abrirMissao('cartao-registro-ponto'):tem('inspecao')?()=>window.alternarTelas('painel'):null);
                 kpi(grid,'Em pausa',pausa.size, null);
@@ -160,15 +162,31 @@
                     intervaloG.append(criar('h5','','Conclusões por setor'));
                     barras(intervaloG,[...setores].sort((a,b)=>b[1]-a[1]).map(([s,v])=>[window.suiriSegmentos?.rotulo(s,'Geral')||s,v]));
                 }
-                const detalhes=criar('details','central-concluidas');detalhes.open=manterAberto;detalhes.append(criar('summary','','Concluídas ('+historico.length+')'));const lista=criar('ul','');for(const t of historico.slice(0,50))lista.append(criar('li','',t.titulo||'Missão'));detalhes.append(lista);if(historico.length>50)detalhes.append(criar('p','','Mostrando as 50 mais recentes.'));intervaloG.append(detalhes);}
+                const detalhes=criar('details','central-concluidas');detalhes.append(criar('summary','','Concluídas ('+historico.length+')'));
+                if(window.suiriVisao){
+                    let montado=false;detalhes.addEventListener('toggle',()=>{if(!detalhes.open||montado)return;montado=true;window.suiriVisao.listaHistorico(detalhes,historico,t=>dia(new Date(t.hora_fim)),t=>criar('p','central-registro',t.titulo||'Missão'),window.suiriVisao.granularidade(f.inicio,f.fim));});
+                }else{const lista=criar('ul','');for(const t of historico.slice(0,50))lista.append(criar('li','',t.titulo||'Missão'));detalhes.append(lista);}
+                detalhes.open=manterAberto;intervaloG.append(detalhes);
+                if(!pessoal&&historico.length+anteriorTotal>=10&&historico.length!==anteriorTotal){
+                    const pct=window.suiriVisao?.variacao(historico.length,anteriorTotal);
+                    const alerta=criar('div','suiri-tendencia-card');alerta.append(criar('strong','','Análise do período'),criar('p','',historico.length>anteriorTotal?'Mais missões concluídas que no intervalo anterior.':'Menos missões concluídas que no intervalo anterior.'),criar('small','',(pct==null?'Sem base anterior suficiente para calcular percentual.':'Variação: '+pct.toLocaleString('pt-BR')+'%.')+' Compare a jornada, a quantidade de missões e os setores antes de avaliar pessoas.'));intervaloG.append(alerta);
+                }
+            }
+            if(verPonto&&pontoHistorico){
+                const atualHoras=ponto.reduce((s,p)=>s+tempoFechado(p,f),0),anteriorHoras=ponto.reduce((s,p)=>s+tempoFechado(p,anterior),0);
+                intervaloG.append(criar('h5','','Jornada · comparação'));
+                barras(intervaloG,[['Período selecionado (min)',Math.floor(atualHoras/60000)],['Anterior (min)',Math.floor(anteriorHoras/60000)]]);
+                intervaloG.append(criar('small','','Turnos encerrados; pausas descontadas. Registros anteriores são preservados.'));
+            }
             if(metricas.childElementCount)corpo.append(intervaloG);
             status.textContent='Atualizado às '+hora+' · '+(pessoal?'Minha jornada':'Empresa');
         }catch(err){if(chamada===sequencia&&contexto()===ctx){corpo.replaceChildren();status.textContent='Não foi possível consultar os indicadores. Tente atualizar.';ultima=0;}}
     }
     function agendar(forcar=false){clearTimeout(timer);timer=setTimeout(()=>void carregar(forcar),150);}
-    period.addEventListener('change',()=>void carregar(true));
+    const salvarPeriodo=()=>{const f=intervalo(period.value,dia(),el('suiri-central-inicio').value,el('suiri-central-fim').value);if(f.inicio&&f.fim&&f.inicio<=f.fim&&f.fim<=dia())window.suiriVisao?.salvar('central',{modo:period.value,inicio:f.inicio,fim:f.fim});};
+    period.addEventListener('change',()=>{salvarPeriodo();void carregar(true);});
     painel.querySelectorAll('[data-central-visao]').forEach(b=>b.addEventListener('click',()=>{modo=b.dataset.centralVisao;void carregar(true);}));
-    el('suiri-central-datas').addEventListener('submit',e=>{e.preventDefault();void carregar(true);});
+    el('suiri-central-datas').addEventListener('submit',e=>{e.preventDefault();salvarPeriodo();void carregar(true);});
     el('suiri-central-atualizar').addEventListener('click',()=>void carregar(true));
     window.addEventListener('offline',()=>void carregar(true));window.addEventListener('online',()=>agendar(true));
     document.addEventListener('visibilitychange',()=>{if(!document.hidden&&emFoco())agendar(true);});

@@ -126,13 +126,13 @@
 
     function consultaData(tabela, campos, coluna, inicio, fim, pessoa, colunaPessoa) {
         let consulta = cliente.from(tabela).select(campos).gte(coluna,inicio).lte(coluna,fim);
-        if (pessoa !== 'todos' && colunaPessoa) consulta = consulta.eq(colunaPessoa,pessoa);
+        if (pessoa !== 'todos' && colunaPessoa) consulta = Array.isArray(pessoa)?consulta.in(colunaPessoa,pessoa):consulta.eq(colunaPessoa,pessoa);
         return consulta.order(coluna).order('id');
     }
 
     function consultaInstante(tabela, campos, coluna, f, colunaPessoa) {
         let consulta = cliente.from(tabela).select(campos).gte(coluna,instanteDoDia(f.inicio)).lt(coluna,instanteSeguinte(f.fim));
-        if (f.pessoa !== 'todos' && colunaPessoa) consulta = consulta.eq(colunaPessoa,f.pessoa);
+        if (f.pessoa !== 'todos' && colunaPessoa) consulta = Array.isArray(f.pessoa)?consulta.in(colunaPessoa,f.pessoa):consulta.eq(colunaPessoa,f.pessoa);
         return consulta.order(coluna).order('id');
     }
 
@@ -155,7 +155,8 @@
 
     async function pessoasDoSetor(setor) {
         if (setor === 'todos') return null;
-        const pessoas = await registros(cliente.from('perfis').select('id').eq('empresa_id',empresaAtualId).eq('setor',setor).order('id'));
+        const q=cliente.from('perfis').select('id').eq('empresa_id',empresaAtualId);
+        const pessoas = await registros((Array.isArray(setor)?q.in('setor',setor):q.eq('setor',setor)).order('id'));
         return new Set(pessoas.map(p=>p.id));
     }
 
@@ -164,7 +165,7 @@
         const precisa = tipo => consultarTipo.includes(tipo);
         const {inicio,fim,pessoa,categoria} = f;
         const setorOk = id => !pessoasSetor || pessoasSetor.has(id);
-        const pessoaOk = id => pessoa === 'todos' || id === pessoa;
+        const pessoaOk = id => pessoa === 'todos' || (Array.isArray(pessoa)?pessoa.includes(id):id === pessoa);
         const inicioHistorico = isoMes(mes(fim) - 5);
         const inicioFinanceiro = seisMeses && inicioHistorico < inicio ? inicioHistorico : inicio;
         const tipoConsumo = precisa('financeiro') ? 'financeiro' : 'consumo';
@@ -205,7 +206,7 @@
         const pedidos = new Map();
         for (const p of [...pedidosCriados,...pedidosComprados]) {
             const dataBase = p.data_comprado || window.dataInstanteLocal(p.criado_em);
-            if (noPeriodo(dataBase,f) && setorOk(p.criado_por) && (categoria === 'todos' || (p.categoria || 'Frutos do mar') === categoria)) {
+            if (noPeriodo(dataBase,f) && setorOk(p.criado_por) && (categoria === 'todos' || (Array.isArray(categoria)?categoria.includes(p.categoria || 'Frutos do mar'):(p.categoria || 'Frutos do mar') === categoria))) {
                 pedidos.set(p.id,{...p,dataBase});
             }
         }
@@ -277,7 +278,7 @@
             graficos:[tendencia(f,'Conclusões por período','numero',[{rotulo:'Concluídas',linhas,data:t=>t.dia,valor:()=>1}]),
                 ranking('Conclusões por responsável','Tarefas',linhas,t=>({id:t.assumido_por,rotulo:nome(t.assumido_por)}),()=>1,'numero')],
             tabelas:[tabela('Tarefas concluídas',[['Tarefa'],['Responsável'],['Ajudantes'],['Tempo ativo','min'],['Conclusão']],
-                linhas.map(t=>[t.titulo,nome(t.assumido_por),(Array.isArray(t.ajudantes) ? t.ajudantes.map(id=>nome(id,'Colega')).join(', ') : '') || '—',t.tempo,dataHora(t.hora_fim)]))],
+                linhas.map(t=>[t.titulo,nome(t.assumido_por),(Array.isArray(t.ajudantes) ? t.ajudantes.map(id=>nome(id,'Colega')).join(', ') : '') || '—',t.tempo,dataHora(t.hora_fim)]))].map(t=>({...t,datas:linhas.map(l=>l.dia)})),
             nota:'O tempo ativo considera as pausas registradas. O ranking atribui cada tarefa ao responsável.'
         };
     }
@@ -323,7 +324,7 @@
         const metricas = [metrica('Vales em aberto',pendentes,'brl'),metrica('Vales quitados',quitados,'brl'),
             metrica('Consumo registrado',consumo,'brl'),metrica('Descontos do acerto',descontos,'brl')];
         let acerto;
-        const perfil = perfilPessoal || (f.pessoa === 'todos' || (pessoasSetor && !pessoasSetor.has(f.pessoa))
+        const perfil = perfilPessoal || (f.pessoa === 'todos' || Array.isArray(f.pessoa) || (pessoasSetor && !pessoasSetor.has(f.pessoa))
             ? null : mapaPerfis[f.pessoa]);
         if (perfil) {
             const diaria = perfil.tipo_contrato === 'freelance';

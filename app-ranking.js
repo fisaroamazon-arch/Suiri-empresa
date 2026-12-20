@@ -342,7 +342,7 @@
             nota.push('O acompanhamento individual de tempo começou em ' + formatoDia.format(new Date(data.atividade_desde)) + '.');
         }
         el('suiri-desempenho-nota').textContent = nota.join(' ');
-        if (dadosDoMes?.mes !== data.mes) periodoTarefas = atual ? 'hoje' : 'mes';
+        if (dadosDoMes?.mes !== data.mes) periodoTarefas = atual ? (window.suiriVisao?.ler('desempenho')?.tarefas==='mes'?'mes':'hoje') : 'mes';
         dadosDoMes = data;
         renderizarTarefasRealizadas();
         preencherLista(el('suiri-desempenho-turnos'), data.turnos.map(turno => [
@@ -363,6 +363,7 @@
             statusDesempenho.textContent = 'Selecione um mês válido.';
             return;
         }
+        window.suiriVisao?.salvar('desempenho',{mes,tarefas:periodoTarefas});
         statusDesempenho.textContent = 'Carregando seu desempenho…';
         try {
             const {data, error} = await cliente.rpc('suiri_meu_desempenho_v1', {p_mes: mes + '-01'});
@@ -393,7 +394,9 @@
     window.suiriAbrirRanking = () => {
         if (dialogo.open || !sessaoAtual() || !perfilAtual) return;
         mesDesempenho.max = mesAtual();
-        mesDesempenho.value = mesDesempenho.max;
+        const salvo=window.suiriVisao?.ler('desempenho');
+        mesDesempenho.value = /^\d{4}-(0[1-9]|1[0-2])$/.test(salvo?.mes||'')&&salvo.mes<=mesDesempenho.max?salvo.mes:mesDesempenho.max;
+        periodoTarefas=salvo?.tarefas==='mes'?'mes':'hoje';
         dialogo.showModal();
         void carregarDesempenho();
         if (!painel.hidden) void carregarRanking();
@@ -402,6 +405,7 @@
         const botao = evento.target.closest('[data-periodo-tarefas]');
         if (!botao || dadosDesempenho.hidden) return;
         periodoTarefas = botao.dataset.periodoTarefas;
+        window.suiriVisao?.salvar('desempenho',{mes:mesDesempenho.value,tarefas:periodoTarefas});
         renderizarTarefasRealizadas();
     });
     el('suiri-desempenho-anterior').addEventListener('click', () => mudarMes(-1));

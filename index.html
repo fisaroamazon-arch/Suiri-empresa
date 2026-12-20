@@ -10,18 +10,18 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     
     <!-- Supabase, Biblioteca de PDF e Leitor de Código de Barras / QR Code -->
-    <script src="vendor/supabase.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="vendor/html2pdf.bundle.min.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="vendor/zxing.min.js?v=e7ac21f631d4-5b85bd84aba7"></script>
+    <script src="vendor/supabase.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="vendor/html2pdf.bundle.min.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="vendor/zxing.min.js?v=190a3d57335c-2db9ef2b3021"></script>
     
     <!-- Conexão com o CSS -->
-    <link rel="stylesheet" href="style.css?v=e7ac21f631d4-5b85bd84aba7">
-    <link rel="stylesheet" href="marca.css?v=e7ac21f631d4-5b85bd84aba7">
-    <link rel="stylesheet" href="visual-suiri.css?v=e7ac21f631d4-5b85bd84aba7">
-    <link rel="stylesheet" href="cenas-trabalho.css?v=e7ac21f631d4-5b85bd84aba7">
-    <link rel="stylesheet" href="familia.css?v=e7ac21f631d4-5b85bd84aba7">
-    <link rel="stylesheet" href="relatorios.css?v=e7ac21f631d4-5b85bd84aba7">
-    <link rel="stylesheet" href="android/android-web.css?v=e7ac21f631d4-5b85bd84aba7">
+    <link rel="stylesheet" href="style.css?v=190a3d57335c-2db9ef2b3021">
+    <link rel="stylesheet" href="marca.css?v=190a3d57335c-2db9ef2b3021">
+    <link rel="stylesheet" href="visual-suiri.css?v=190a3d57335c-2db9ef2b3021">
+    <link rel="stylesheet" href="cenas-trabalho.css?v=190a3d57335c-2db9ef2b3021">
+    <link rel="stylesheet" href="familia.css?v=190a3d57335c-2db9ef2b3021">
+    <link rel="stylesheet" href="relatorios.css?v=190a3d57335c-2db9ef2b3021">
+    <link rel="stylesheet" href="android/android-web.css?v=190a3d57335c-2db9ef2b3021">
 </head>
 <body>
     <dialog id="config-visual" aria-labelledby="config-visual-titulo"><div class="suiri-dialog-cabecalho"><h2 id="config-visual-titulo">Aparência</h2><button type="button" id="fechar-aparencia-login" aria-label="Fechar configurações">×</button></div><label class="opcao-tema" for="tema-interface"><span>Modo de cor</span><select id="tema-interface"><option value="sistema">Automático</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>
@@ -925,7 +925,7 @@
                     <div id="intel-dados" class="intel-grid"></div>
                     <details id="intel-detalhe" hidden><summary>Recomendações e decisões</summary><div id="intel-lista"></div><div id="intel-historico" hidden></div></details>
                 </section>
-                <label class="central-periodo">Período<select id="suiri-central-periodo"><option value="hoje">Hoje</option><option value="semana">Semana atual</option><option value="mes">Mês atual</option><option value="personalizado">Personalizado</option></select></label>
+                <label class="central-periodo">Período<select id="suiri-central-periodo"><option value="hoje">Hoje</option><option value="semana">Semana atual</option><option value="mes">Mês atual</option><option value="ano">Ano atual</option><option value="personalizado">Personalizado</option></select></label>
                 <form id="suiri-central-datas" hidden class="central-datas"><label>De<input id="suiri-central-inicio" type="date" required></label><label>Até<input id="suiri-central-fim" type="date" required></label><button class="btn-secundario" type="submit">Aplicar</button></form>
                 <p id="suiri-central-status" role="status"></p><div id="suiri-central-dados"></div>
             </section>
@@ -1210,13 +1210,11 @@
                         </select>
                     </label>
 
-                    <fieldset class="relatorios-atalhos">
-                        <legend>Período</legend>
-                        <button type="button" class="btn-secundario" data-relatorio-periodo="7" aria-pressed="false">7 dias</button>
-                        <button type="button" class="btn-secundario" data-relatorio-periodo="30" aria-pressed="false">30 dias</button>
-                        <button type="button" class="btn-secundario" data-relatorio-periodo="mes" aria-pressed="false">Este mês</button>
-                        <button type="button" class="btn-secundario" data-relatorio-periodo="anterior" aria-pressed="false">Mês anterior</button>
-                    </fieldset>
+                    <label class="relatorios-campo" for="relatorios-periodo-atalho">Período
+                        <select id="relatorios-periodo-atalho">
+                            <option value="hoje">Hoje</option><option value="semana">Semana atual</option><option value="mes" selected>Mês atual</option><option value="anterior">Mês anterior</option><option value="ano">Ano atual</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="personalizado">Personalizado</option>
+                        </select>
+                    </label>
 
                     <div class="relatorios-grade-filtros">
                         <label class="relatorios-campo" for="data-inicio">De
@@ -1242,6 +1240,7 @@
                         </label>
                     </div>
                     <label class="relatorios-comparar"><input type="checkbox" id="relatorios-comparar">Comparar com o período anterior de mesma duração</label>
+                    <div id="relatorios-filtros-avancados"></div>
                     <button type="submit" id="relatorios-gerar" class="btn-principal">Gerar relatório</button>
                 </form>
             </section>
@@ -1252,6 +1251,7 @@
                     <h3 id="relatorios-resultado-titulo"></h3>
                     <p id="relatorios-resultado-contexto"></p>
                 </header>
+                <div id="area-resultados-relatorio"></div>
                 <div class="relatorios-exportar">
                     <label class="relatorios-campo" for="relatorios-formato">Formato do relatório
                         <select id="relatorios-formato">
@@ -1267,7 +1267,6 @@
                     </div>
                     <button type="button" class="btn-whats oculto" id="btn-whatsapp-fechamento">Enviar acerto ao colaborador</button>
                 </div>
-                <div id="area-resultados-relatorio"></div>
             </section>
         </main>
     </div>
@@ -1635,7 +1634,7 @@
                     <div><dt>Tarefas no mês</dt><dd id="suiri-desempenho-conclusoes"></dd></div>
                 </dl>
                 <p id="suiri-desempenho-nota"></p>
-                <details class="suiri-desempenho-detalhes" open>
+                <details class="suiri-desempenho-detalhes">
                     <summary>Tarefas realizadas</summary>
                     <div id="suiri-desempenho-filtro" role="group" aria-label="Período das tarefas">
                         <button type="button" class="btn-secundario" data-periodo-tarefas="hoje" aria-pressed="true">Hoje</button>
@@ -1745,41 +1744,42 @@
     </dialog>
 
     <!-- CONEXÃO COM OS ARQUIVOS JAVASCRIPT DIVIDIDOS (ARQUITETURA SUIRI 2.0) -->
-    <script src="suiri-config.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="android/android-web.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-core.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-operacional.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-gestao.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-pagamentos.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="cardapio-original.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-empresa.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-missao-foco.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-categorias.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-avatares.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-marca-empresa.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-realtime.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-interface.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-segmentos.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-navegacao.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-ranking.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-notificacoes.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-consumo.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-relatorios-exportacao.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-relatorios-dados.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-relatorios.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="cenas-trabalho.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="aparencia-conta.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="visual-suiri.js?v=e7ac21f631d4-5b85bd84aba7"></script>
+    <script src="suiri-config.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="android/android-web.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-core.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-operacional.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-gestao.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-pagamentos.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="cardapio-original.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-empresa.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-missao-foco.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-categorias.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-avatares.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-marca-empresa.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-realtime.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-interface.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-segmentos.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-navegacao.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-ranking.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-notificacoes.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-consumo.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-relatorios-exportacao.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-relatorios-dados.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-visao.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-relatorios.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="cenas-trabalho.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="aparencia-conta.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="visual-suiri.js?v=190a3d57335c-2db9ef2b3021"></script>
 
-    <script src="app-recompensas.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-familia.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-central.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-inteligente.js?v=e7ac21f631d4-5b85bd84aba7"></script>
-    <script src="app-configuracoes.js?v=e7ac21f631d4-5b85bd84aba7"></script>
+    <script src="app-recompensas.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-familia.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-central.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-inteligente.js?v=190a3d57335c-2db9ef2b3021"></script>
+    <script src="app-configuracoes.js?v=190a3d57335c-2db9ef2b3021"></script>
 
-    <script src="app-convites.js?v=e7ac21f631d4-5b85bd84aba7"></script>
+    <script src="app-convites.js?v=190a3d57335c-2db9ef2b3021"></script>
 
-    <script src="app-seletores.js?v=e7ac21f631d4-5b85bd84aba7"></script>
+    <script src="app-seletores.js?v=190a3d57335c-2db9ef2b3021"></script>
 
     <!-- REGISTRO DO SERVICE WORKER (PWA) PROTEGIDO CONTRA ERRO FILE:// -->
     <script>

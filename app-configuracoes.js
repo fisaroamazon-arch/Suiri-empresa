@@ -82,7 +82,25 @@
     controleMissao.setAttribute('data-suiri-admin', '');
     controleMissao.innerHTML = '<div><strong>Participa de missões</strong><p>Independente do livro ponto. Desativar preserva o histórico e impede novas execuções.</p></div><input type="checkbox" id="suiri-config-participa-missoes">';
     const missaoConfig = controleMissao.querySelector('input');
-    dadosColab.append(controlePonto, controleMissao, el('suiri-cargos-editor'), editorSetor, editorNome, editorContrato);
+    const cabFicha=document.createElement('div');cabFicha.className='suiri-ficha-cabecalho';
+    const nomeFicha=document.createElement('strong'),cargoFicha=document.createElement('small');cabFicha.append(nomeFicha,cargoFicha);
+    dadosColab.append(cabFicha);
+    const criarSecao=(nome,nodes,perm)=>{const d=document.createElement('details');d.className='suiri-ficha-secao';const summary=document.createElement('summary');summary.textContent=nome;d.append(summary,...nodes.filter(Boolean));if(perm==='admin')d.dataset.suiriAdmin='';else if(perm)d.dataset.suiriPermissao=perm;return d;};
+    const cadastro=criarSecao('Cadastro e dados pessoais',[editorNome],'admin');
+    const cargosPerfil=criarSecao('Cargos, permissões e setor',[el('suiri-cargos-editor'),editorSetor]);
+    const pontoFicha=criarSecao('Livro ponto e jornada',[controlePonto,el('inspecao-livre-ponto'),el('select-status-presenca-inspecao').closest('[data-suiri-permissao]'),el('bloco-ajuste-ponto-inspecao')],'ponto');
+    const missoesFicha=criarSecao('Missões e desempenho',[controleMissao,el('inspecao-ultimas-acoes').parentElement]);
+    const abrirRelatorio=document.createElement('button');abrirRelatorio.type='button';abrirRelatorio.className='btn-secundario';abrirRelatorio.textContent='Ver desempenho no período';abrirRelatorio.dataset.suiriPermissao='relatorios';abrirRelatorio.addEventListener('click',()=>{const id=el('suiri-config-colaborador').value;if(id&&mapaPerfis[id]&&window.podeSuiri('relatorios'))window.irParaRelatorioFuncionario(id,'produtividade');});missoesFicha.append(abrirRelatorio);
+    const financeiroFicha=criarSecao('Salário, vales e consumo',[editorContrato,el('inspecao-dados-financeiros'),el('inspecao-lista-consumo-fechamento').parentElement,el('atalho-vale-inspecao'),el('inspecao-botoes-quitar')],'financeiro');
+    const acessoFicha=criarSecao('Gerenciamento de acesso',[el('resultado-inspecao-colab').querySelector('[onclick*="resetarSenhaColaboradorModal"]').parentElement,el('resultado-inspecao-colab').querySelector('[onclick*="excluirColaboradorModal"]')],'admin');
+    // A ficha conserva todos os elementos e IDs usados pelas operações existentes.
+    dadosColab.append(cadastro,cargosPerfil,pontoFicha,missoesFicha,financeiroFicha,acessoFicha);
+    const registroOriginal=el('resultado-inspecao-colab');
+    registroOriginal.setAttribute('aria-hidden','true');
+    registroOriginal.hidden=true;
+    const campoLegado=el('select-inspecionar-colab');campoLegado.dataset.suiriNativo='';campoLegado.hidden=true;
+    document.querySelector('label[for="select-inspecionar-colab"]').hidden=true;
+
 
     const padraoCargos = {administrador: 'Administrador', socio: 'Sócio', gerente: 'Gerente', funcionario: 'Funcionário'};
     let cargosEmpresa;
@@ -106,12 +124,13 @@
     const inspecao = el('bloco-funcionarios-admin');
     inspecao.firstElementChild.remove();
     inspecao.classList.remove('cartao-geral', 'cartao-admin');
-    agrupar('registros', 'Registros, Livro ponto e pagamentos', [inspecao], 'admin');
+    agrupar('registros', 'Registros, Livro ponto e pagamentos', [], 'admin');
+    editorEquipe.append(inspecao);
     const vales = el('cartao-financeiro-gerencial');
     vales.hidden = false;
     vales.classList.remove('cartao-geral');
     agrupar('vales', 'Vales e consumo da equipe', [vales], 'admin');
-    agrupar('equipe', 'Cadastro, cargos e permissões', [editorCatalogo, editorEquipe], 'admin');
+    agrupar('equipe', 'Ficha individual da equipe', [editorCatalogo, editorEquipe], 'admin');
     agrupar('convites', 'Convidar funcionário', [], 'admin');
 
     const rotuloCargo = codigo => cargos.get(codigo) || padraoCargos[codigo];
@@ -283,9 +302,9 @@
     const principais = ['aparencia', 'notificacoes', 'familia', 'conta'];
     function podeAbrirSecao(chave) {
         if (principais.includes(chave)) return true;
-        if (chave === 'registros') return suiriPodeConsultarEquipe();
+        if (chave === 'registros') return false;
         if (chave === 'vales') return window.podeSuiri('financeiro');
-        if (chave === 'equipe') return podeEditarEquipe();
+        if (chave === 'equipe') return podeEditarEquipe() || suiriPodeConsultarEquipe();
         if (chave === 'categorias' && ['compras','gestao','contas'].some(window.podeSuiri)) return true;
         return !!perfilAtual?.is_admin;
     }
@@ -325,6 +344,7 @@
     }
 
     function mostrarArea(area, chave) {
+        if(area==='admin'&&(!chave||chave==='registros'))chave='equipe';
         if (area === 'configuracoes') {
             if (principais.includes(chave)) secaoAtual = chave;
             titulo.textContent = botoes.get(secaoAtual).textContent;
@@ -339,9 +359,15 @@
     }
 
     function selecionarColaborador(id) {
-        const pessoa = podeEditarEquipe() && mapaPerfis[id];
+        const pessoa = (podeEditarEquipe()||suiriPodeConsultarEquipe()) && mapaPerfis[id];
         dadosColab.hidden = !pessoa;
-        if (!pessoa) return;
+        const anterior=dadosColab.dataset.pessoa;dadosColab.dataset.pessoa=pessoa?id:'';
+        if(!pessoa||anterior!==id)dadosColab.querySelectorAll('details[open]').forEach(d=>d.open=false);
+        if (!pessoa) {nomeFicha.textContent='';cargoFicha.textContent='';return;}
+        if(anterior!==id){for(const k of ['inspecao-dados-financeiros','inspecao-lista-consumo-fechamento','inspecao-botoes-quitar','inspecao-ultimas-acoes'])el(k).replaceChildren();el('input-ajuste-ponto-entrada').value='';el('input-ajuste-ponto-saida').value='';el('input-ajuste-ponto-data').value=window.dataLocal();el('select-ajuste-ponto-status').value='presente';el('bloco-ajuste-ponto-inspecao').querySelector('[onclick*="salvarAjustePontoInspecao"]').disabled=true;}
+        nomeFicha.textContent=pessoa.nome||'Funcionário';cargoFicha.textContent=cargoDe(pessoa)+' · '+(window.suiriSegmentos?.rotulo(pessoa.setor)||pessoa.setor||'Sem setor');
+        cargosPerfil.hidden=!perfilAtual?.is_admin&&!window.podeSuiri('setores');
+        missoesFicha.hidden=!perfilAtual?.is_admin&&!window.podeSuiri('relatorios')&&!window.podeSuiri('financeiro');
         missaoConfig.checked = pessoa.suiri_participa_missoes !== false;
         missaoConfig.disabled = !perfilAtual.is_admin || typeof pessoa.suiri_participa_missoes !== "boolean";
         pontoConfig.checked = pessoa.suiri_livre_ponto !== false;
@@ -364,7 +390,7 @@
         });
         window.alternarCamposContratoInspecao(tipo);
     }
-    el('suiri-config-colaborador').addEventListener('change', e => selecionarColaborador(e.target.value));
+    el('suiri-config-colaborador').addEventListener('change', e => window.selecionarFuncionarioAdmin(e.target.value));
 
     const botaoSalvar = formulario.querySelector('button');
     const status = formulario.querySelector('[role="status"]');
