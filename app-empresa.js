@@ -217,6 +217,7 @@ function suiriCancelarTransicaoTela() {
 }
 
 window.alternarTelas = function(tela, secaoGestao) {
+    window.suiriSeletores?.fechar();
     if (tela === 'configuracoes' && secaoGestao) tela = window.suiriConfiguracoes?.areaDaSecao(secaoGestao) ?? tela;
     if (tela === 'gestao' && secaoGestao === 'vales') tela = 'admin';
     if (!suiriTransicaoTela?.atualizando) suiriCancelarTransicaoTela();
@@ -332,7 +333,9 @@ function suiriDesenharNav() {
     else empresa.removeAttribute('aria-current');
     if (suiriTelaAtual === 'configuracoes') ajustes.setAttribute('aria-current', 'page');
     else ajustes.removeAttribute('aria-current');
-    suiriEl('suiri-tela-nome').textContent = suiriTelas.find(([id]) => id === suiriTelaAtual)[3];
+    const nomeTela = suiriTelas.find(([id]) => id === suiriTelaAtual)[3];
+    suiriEl('suiri-tela-nome').textContent = nomeTela;
+    if(suiriEl('suiri-menu-contexto'))suiriEl('suiri-menu-contexto').textContent=nomeTela;
 }
 let suiriBlocoGestao = '';
 function suiriMostrarBlocoGestao(escolha = suiriBlocoGestao) {
@@ -776,12 +779,13 @@ function suiriMontarUI() {
     });
     // Show own consent dialogs with Escape, restore keyboard focus and contain Tab.
     let focoAnterior=null;
-    const observer=new MutationObserver(records=>{for(const rec of records){const el=rec.target;if(!el.id?.startsWith('modal-'))continue;if(!el.classList.contains('oculto') && rec.oldValue?.includes('oculto')){focoAnterior=document.activeElement;el.querySelector('input:not([type="hidden"]),select,button,textarea')?.focus();}}});
+    const observer=new MutationObserver(records=>{for(const rec of records){const el=rec.target;if(!el.id?.startsWith('modal-'))continue;if(!el.classList.contains('oculto') && rec.oldValue?.includes('oculto')){focoAnterior=document.activeElement;el.querySelector('input:not([type="hidden"]),select:not(.suiri-select-nativo),button,textarea')?.focus();}}});
     document.querySelectorAll('.modal-overlay').forEach(m=>observer.observe(m,{attributes:true,attributeFilter:['class'],attributeOldValue:true}));
     document.addEventListener('keydown',e=>{
+        if(document.getElementById('suiri-seletor-modal')?.open)return;
         const modal=[...document.querySelectorAll('.modal-overlay:not(.oculto)')].at(-1);if(!modal)return;
         if(e.key==='Escape' && modal.id!=='modal-recuperacao-suiri'){modal.classList.add('oculto');focoAnterior?.focus();}
-        if(e.key==='Tab'){const nodes=[...modal.querySelectorAll('button,input,select,textarea,summary,[tabindex="0"]')].filter(n=>!n.disabled && n.offsetParent!==null);const i=nodes.indexOf(document.activeElement);if((e.shiftKey&&i<=0)||(!e.shiftKey&&i===nodes.length-1)){e.preventDefault();nodes[e.shiftKey?nodes.length-1:0]?.focus();}}
+        if(e.key==='Tab'){const nodes=[...modal.querySelectorAll('button,input,select,textarea,summary,[tabindex="0"]')].filter(n=>!n.disabled && n.tabIndex>=0 && n.offsetParent!==null);const i=nodes.indexOf(document.activeElement);if((e.shiftKey&&i<=0)||(!e.shiftKey&&i===nodes.length-1)){e.preventDefault();nodes[e.shiftKey?nodes.length-1:0]?.focus();}}
     });
     const menu = suiriEl('suiri-menu-lateral');
     const abrirMenu = suiriEl('suiri-menu-abrir');
