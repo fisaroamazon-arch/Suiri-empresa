@@ -2021,12 +2021,19 @@ window.carregarPainelAoVivo = async function() {
         && (t.assumido_por === f.id || t.ajudantes?.includes(f.id)));
     const funcionariosParaCards = integrantes.filter(f => (!f.is_admin && !f.is_socio)
         || (f.suiri_participa_missoes === true && participaExecucao(f)));
-    const visiveisHistorico = new Set(integrantes.map(f=>f.id));
+    // Em versões antigas do banco, sem o indicador, conservar a regra anterior.
+    // Uma vez migrado, a participação efetiva registrada vale no histórico,
+    // inclusive depois de o administrador desabilitar a execução de novas missões.
+    const podeAparecerHistorico = f => (!f.is_admin && !f.is_socio)
+        || typeof f.suiri_participa_missoes === 'boolean';
+    const visiveisHistorico = new Set(integrantes.filter(podeAparecerHistorico).map(f=>f.id));
     const visiveis = new Set(funcionariosParaCards.map(f => f.id));
     if (selFiltroColab) {
         const selecionado = selFiltroColab.value;
         selFiltroColab.replaceChildren(new Option('Todos os funcionários', 'todos'),
-            ...integrantes.filter(f=>!f.is_admin&&!f.is_socio || participaExecucao(f) || [...cacheTarefas,...(arquivo.data||[]).map(h=>h.registro).filter(Boolean)].some(t=>t.status==='concluida'&&(t.assumido_por===f.id||t.ajudantes?.includes(f.id)))).map(f => new Option(f.nome || 'Colaborador', f.id)));
+            ...integrantes.filter(f=>(!f.is_admin&&!f.is_socio) || (podeAparecerHistorico(f) &&
+                (participaExecucao(f) || [...cacheTarefas,...(arquivo.data||[]).map(h=>h.registro).filter(Boolean)]
+                    .some(t=>t.status==='concluida'&&(t.assumido_por===f.id||t.ajudantes?.includes(f.id)))))).map(f => new Option(f.nome || 'Colaborador', f.id)));
         selFiltroColab.value = [...selFiltroColab.options].some(o=>o.value===selecionado) ? selecionado : 'todos';
     }
     if (arquivo.error) console.warn('Histórico do Ao vivo indisponível:', arquivo.error.message);

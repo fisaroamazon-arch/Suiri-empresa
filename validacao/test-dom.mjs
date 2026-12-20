@@ -465,11 +465,28 @@ assert.ok(detalheAoVivo);
 assert.doesNotMatch(detalheAoVivo.textContent, /Administrador/);
 assert.match(detalheAoVivo.textContent, /Funcionária/);
 assert.equal(detalheAoVivo.open, false);
-detalheAoVivo.open = true;
-assert.match(detalheAoVivo.textContent, /Conferir materiais/);
-assert.match(detalheAoVivo.textContent, /Feita às.*Duração de/);
-assert.match(detalheAoVivo.textContent, /Item que ficará pendente.*Opcional/s);
-assert.deepEqual([...detalheAoVivo.querySelectorAll('li')].map(item => item.dataset.estado), ['concluida', 'nao-iniciada']);
+// Banco antigo conserva o comportamento legado; o cadastro migrado distingue
+// execução atual de histórico, inclusive se a participação for desativada.
+const verificarHistoricoAdmin = async participa => {
+    vm.runInContext('mapaPerfis[' + JSON.stringify(adminMissao) + '].suiri_participa_missoes = ' + participa, domContext());
+    await win.carregarPainelAoVivo();
+    const detalhe = [...win.document.querySelectorAll('#lista-historico-diario details')]
+        .find(registro => registro.querySelector('summary').textContent.includes('Rotina QA do Ao vivo'));
+    assert.match(detalhe.textContent, /Administrador/);
+    assert.match(detalhe.textContent, /Funcionária/);
+};
+await verificarHistoricoAdmin(true);
+await verificarHistoricoAdmin(false);
+vm.runInContext('delete mapaPerfis[' + JSON.stringify(adminMissao) + '].suiri_participa_missoes', domContext());
+await win.carregarPainelAoVivo();
+const detalheRestaurado = [...win.document.querySelectorAll('#lista-historico-diario details')]
+    .find(registro => registro.querySelector('summary').textContent.includes('Rotina QA do Ao vivo'));
+assert.doesNotMatch(detalheRestaurado.textContent, /Administrador/);
+detalheRestaurado.open = true;
+assert.match(detalheRestaurado.textContent, /Conferir materiais/);
+assert.match(detalheRestaurado.textContent, /Feita às.*Duração de/);
+assert.match(detalheRestaurado.textContent, /Item que ficará pendente.*Opcional/s);
+assert.deepEqual([...detalheRestaurado.querySelectorAll('li')].map(item => item.dataset.estado), ['concluida', 'nao-iniciada']);
 await win.carregarPainelAoVivo();
 assert.equal(sel('#lista-historico-diario details').open, true);
 const formPeriodo = el('suiri-historico-form');
