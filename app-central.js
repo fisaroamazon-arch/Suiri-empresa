@@ -10,7 +10,7 @@
     const limite = iso => new Date(iso+'T00:00:00-03:00').toISOString();
     const tem = chave => window.podeSuiri?.(chave) === true;
     const any = chaves => chaves.some(tem);
-    const gestao = () => any(['inspecao','relatorios','tarefas','ponto','contas']);
+    const gestao = () => any(['inspecao','relatorios','tarefas','ponto','contas','compras','financeiro']);
     const ids = t => [...new Set([t.assumido_por,...(Array.isArray(t.ajudantes) ? t.ajudantes : [])].filter(Boolean))];
     const concluidas = (atuais, arquivo, f, uid) => {
         const unicas = new Map();
@@ -66,13 +66,14 @@
     }
     async function carregar(forcar=false) {
         const ctx=contexto();
-        if (!ctx) {++sequencia;sessao='';corpo.replaceChildren();status.textContent='';painel.hidden=true;return;}
+        if (!ctx) {window.suiriInteligente?.limpar();++sequencia;sessao='';corpo.replaceChildren();status.textContent='';painel.hidden=true;return;}
         if (sessao!==ctx) {
             sessao=ctx;modo=gestao()?'empresa':'pessoal';period.value='hoje';ultima=0;
             corpo.replaceChildren();el('suiri-central-inicio').value=el('suiri-central-fim').value=dia();
         }
         if (!gestao()) modo='pessoal';
         painel.hidden=false;
+        window.suiriInteligente?.carregar(modo,forcar);
         el('suiri-central-visoes').hidden=!gestao();
         painel.querySelectorAll('[data-central-visao]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.centralVisao===modo)));
         el('suiri-central-datas').hidden=period.value!=='personalizado';
@@ -154,5 +155,5 @@
     el('suiri-central-datas').addEventListener('submit',e=>{e.preventDefault();void carregar(true);});
     el('suiri-central-atualizar').addEventListener('click',()=>void carregar(true));
     window.addEventListener('offline',()=>void carregar(true));window.addEventListener('online',()=>agendar(true));
-    window.suiriCentral={carregar:agendar,limpar:()=>{clearTimeout(timer);++sequencia;sessao='';ultima=0;ultimaVisao='';corpo.replaceChildren();status.textContent='';painel.hidden=true;},concluidas,intervalo,tempoFechado};
+    window.suiriCentral={carregar:agendar,limpar:()=>{window.suiriInteligente?.limpar();clearTimeout(timer);++sequencia;sessao='';ultima=0;ultimaVisao='';corpo.replaceChildren();status.textContent='';painel.hidden=true;},concluidas,intervalo,tempoFechado};
 })();

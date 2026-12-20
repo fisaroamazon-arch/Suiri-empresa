@@ -911,6 +911,12 @@
                 <label class="central-periodo">Período<select id="suiri-central-periodo"><option value="hoje">Hoje</option><option value="semana">Semana atual</option><option value="mes">Mês atual</option><option value="personalizado">Personalizado</option></select></label>
                 <form id="suiri-central-datas" hidden class="central-datas"><label>De<input id="suiri-central-inicio" type="date" required></label><label>Até<input id="suiri-central-fim" type="date" required></label><button class="btn-secundario" type="submit">Aplicar</button></form>
                 <p id="suiri-central-status" role="status"></p><div id="suiri-central-dados"></div>
+                <section id="suiri-inteligente" class="suiri-inteligente" hidden aria-labelledby="intel-titulo">
+                    <header class="central-cabecalho"><h4 id="intel-titulo">Suíri Inteligente</h4><button type="button" id="intel-atualizar" class="btn-secundario" aria-label="Atualizar recomendações">↻</button></header>
+                    <p id="intel-estado" class="intel-evidencia" role="status"></p>
+                    <div id="intel-dados" class="intel-grid"></div>
+                    <details id="intel-detalhe" hidden><summary>Recomendações e decisões</summary><div id="intel-lista"></div><div id="intel-historico" hidden></div></details>
+                </section>
             </section>
             <button type="button" id="btn-ponto-encerrar-anterior" class="btn-secundario oculto">Encerrar turno anterior</button>
             <section id="cartao-registro-ponto" class="cartao-geral cartao-ponto" aria-labelledby="ponto-titulo">
@@ -1748,6 +1754,7 @@
     <script src="app-recompensas.js?v=b4f671f4635a-db07db5a4855"></script>
     <script src="app-familia.js?v=b4f671f4635a-db07db5a4855"></script>
     <script src="app-central.js?v=b4f671f4635a-db07db5a4855"></script>
+    <script src="app-inteligente.js?v=fonte"></script>
     <script src="app-configuracoes.js?v=b4f671f4635a-db07db5a4855"></script>
 
     <script src="app-convites.js?v=b4f671f4635a-db07db5a4855"></script>

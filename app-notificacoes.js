@@ -16,9 +16,10 @@
         consumo: 'Compras e consumos de funcionários',
         revisao: 'Solicitações e decisões de consumo',
         pedido: 'Pedidos de reposição',
-        aprovacao: 'Tarefas autônomas e diárias para aprovação'
+        aprovacao: 'Tarefas autônomas e diárias para aprovação',
+        inteligente: 'Suíri Inteligente — recomendações críticas'
     };
-    const urgentes = ['mural', 'atraso'];
+    const urgentes = ['mural', 'atraso', 'inteligente'];
     const tela = document.getElementById('tela-app');
     const topo = tela.querySelector('.suiri-acoes-topo');
     topo.insertAdjacentHTML('beforeend', `
@@ -121,6 +122,11 @@
             let {data, error} = await registrar(tipos);
             if (versao !== geracao) return;
             // A atualização do app e a migração de notificações podem chegar em momentos diferentes.
+            if (error?.code === '22023' && tipos.includes('inteligente')) {
+                tipos=tipos.filter(tipo=>tipo!=='inteligente');
+                ({data,error}=await registrar(tipos));
+            }
+            if (versao !== geracao) return;
             if (error?.code === '22023' && tipos.some(tipo => tipo === 'pontoPausa' || tipo === 'pontoRetorno')) {
                 tipos = tipos.filter(tipo => tipo !== 'pontoPausa' && tipo !== 'pontoRetorno');
                 ({data, error} = await registrar(tipos));
@@ -621,6 +627,8 @@
         if (identidade) foco?.focus();
     });
     window.atualizarNotificacoesSuiri = sincronizar;
+    window.suiriPushAtivo = tipo => pushAtivo.has(tipo);
+    window.suiriAlertaAtivo = tipo => !!(estado && preferencia(tipo).ativa);
     document.addEventListener('visibilitychange', sincronizar);
     window.addEventListener('online', sincronizar);
     window.addEventListener('online', atualizarPush);
