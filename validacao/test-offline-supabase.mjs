@@ -32,12 +32,21 @@ for (const nome of ['20261219154809_execucao_missoes_por_participante','20261219
 migrar(['03_LOCALIZACAO_EMPRESA','34_TAXAS_XP_E_HISTORICO','37_FECHAMENTO_DE_PAGAMENTO',
   '21_NOTIFICACOES_PUSH','22_NOTIFICACOES_DETALHADAS','28_PRIVACIDADE_DE_ALERTAS']);
 const offline=['39_EVENTOS_OFFLINE','40_RECONCILIACAO_OFFLINE','41_CONCILIACAO_MISSOES_OFFLINE','42_GPS_OFFLINE','43_MISSOES_COLETIVAS_OFFLINE'];
-migrar(offline);
-migrar(offline); // reinstalação integral antes dos eventos
+// Executar as cinco etapas em uma transação única, como no plano de implantação.
+const loteSQL=offline.map(nome=>{
+  const trecho=ler('../banco/'+nome+'.sql');
+  assert.equal((trecho.match(/^begin;$/gmi)||[]).length,1);
+  assert.equal((trecho.match(/^commit;$/gmi)||[]).length,1);
+  return trecho.replace(/^begin;$/mi,'').replace(/^commit;$/mi,'');
+}).join('\n');
+sql('begin;\n'+loteSQL+'\ncommit;');
+sql('begin;\n'+loteSQL+'\ncommit;'); // reinstalação integral antes dos eventos
 sql("notify pgrst, 'reload schema'");
+console.log('Instalação atômica e repetição SQL 39–43 PASS');
 const chamar = async (path,token,body,key=ANON_KEY,extra={})=>{
  const r=await fetch(API_URL+path,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':'application/json',...extra},body:JSON.stringify(body)});
- return {ok:r.ok,status:r.status,data:r.status===204?null:await r.json()};
+ const texto=await r.text();
+ return {ok:r.ok,status:r.status,data:texto.trim()?JSON.parse(texto):null};
 };
 const rpc = async (nome,token,body={})=>{
  let r=await chamar('/rest/v1/rpc/'+nome,token,body);
@@ -92,6 +101,7 @@ assert.equal(ok(await listar(externo,true),'Isolamento de empresa').length,0);
 assert.equal(ok(await listar(membro),'Evidências próprias').length,2);
 assert.equal(ok(await listar(admin,true),'Evidências de equipe').length,4);
 assert.equal(sql("select count(*) from public.livro_ponto;",true).trim(),'2');
+console.log('Auth, jornada, isolamento e recibos PASS');
 const tarefa=randomUUID();
 const subitens=[{id:'a',texto:'Item A',concluido:false},{id:'b',texto:'Item B',concluido:false}];
 ok(await chamar('/rest/v1/tarefas',admin.token,{id:tarefa,empresa_id:emp,titulo:'Missão coletiva fictícia',status:'pendente',
