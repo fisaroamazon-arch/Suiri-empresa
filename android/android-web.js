@@ -59,6 +59,127 @@
         }
     };
 
+    // A consulta offline é isolada da sessão Auth e não concede permissões.
+    if (['offlineEnabled','offlineSave','offlineOpen','offlineClose','offlineClear','offlineRetain']
+        .every(nome => typeof nativo[nome] === 'function')) {
+        let recurso = null, mensagem = null, revisao = 0, aguardandoRede = false, preparando = false;
+        const el = id => document.getElementById(id);
+        const online = () => navigator.onLine;
+        const limpar = () => { revisao++; aguardandoRede = false; nativo.offlineClear(); };
+        const loginDisponivel = (redeFalhou = false) => {
+            aguardandoRede = redeFalhou || !online();
+            if (recurso) recurso.hidden = !aguardandoRede;
+        };
+        const fechar = () => { nativo.offlineClose(); if (recurso) recurso.hidden = true; };
+        const texto = (valor, limite = 160) => String(valor ?? '').slice(0, limite);
+        const statusMissao = t => t.suiri_pausa_inicio ? 'Pausada' :
+            ({pendente:'Pendente',em_andamento:'Em andamento',aguardando_aprovacao:'Aguardando aprovação'})[t.status];
+        async function preparar(inscrever = false) {
+            const uid = usuarioAtual?.id, empresa = empresaAtualId;
+            if (!uid || !empresa || !online() || preparando || window.suiriConfirmandoTroca) return false;
+            if (!inscrever && !nativo.offlineEnabled(String(uid), String(empresa))) return false;
+            const tentativa = revisao;
+            const ativa = () => tentativa === revisao && usuarioAtual?.id === uid && empresaAtualId === empresa
+                && !window.suiriConfirmandoTroca && online();
+            preparando = true;
+            try {
+                const acesso = await cliente.rpc('suiri_acesso_empresa_v1');
+                if (!ativa()) return false;
+                if (acesso.error) {
+                    if (acesso.error.code) limpar();
+                    return false;
+                }
+                if (acesso.data?.usuario_id !== uid || acesso.data?.empresa_id !== String(empresa)) {
+                    limpar(); return false;
+                }
+                const [p, e, t, ponto] = await Promise.all([
+                    cliente.from('perfis').select('id,empresa_id,nome,setor,suiri_participa_missoes,suiri_livre_ponto').eq('id',uid).eq('empresa_id',empresa).maybeSingle(),
+                    cliente.from('empresas').select('id,nome_fantasia,razao_social').eq('id',empresa).maybeSingle(),
+                    cliente.from('tarefas').select('empresa_id,titulo,status,destinado_a,assumido_por,ajudantes,setor_destinado,subitens,suiri_pausa_inicio,prioridade').eq('empresa_id',empresa)
+                        .in('status',['pendente','em_andamento','aguardando_aprovacao']).order('prioridade').limit(1000),
+                    cliente.from('livro_ponto').select('horario_entrada,horario_saida,data_registro').eq('empresa_id',empresa).eq('perfil_id',uid)
+                        .order('data_registro',{ascending:false}).limit(1)
+                ]);
+                if (!ativa()) return false;
+                if (p.error || e.error || t.error || ponto.error) return false;
+                if (p.data?.id !== uid || String(p.data?.empresa_id) !== String(empresa) || String(e.data?.id) !== String(empresa)) {
+                    limpar(); return false;
+                }
+                const perfil = p.data;
+                const pessoais = perfil.suiri_participa_missoes === false ? [] : (t.data || []).filter(m =>
+                    String(m.empresa_id) === String(empresa) && statusMissao(m) &&
+                    (m.assumido_por === uid || m.destinado_a === uid || m.ajudantes?.includes(uid) ||
+                        (m.status === 'pendente' && !m.assumido_por && !m.destinado_a &&
+                         (!m.setor_destinado || m.setor_destinado === 'todos' || m.setor_destinado === perfil.setor))));
+                const snapshot = {
+                    usuario:String(uid), empresa:String(empresa), nome:texto(perfil.nome), nomeEmpresa:texto(e.data.nome_fantasia || e.data.razao_social || 'Sua empresa'),
+                    missoes:pessoais.slice(0,180).map(m => ({
+                        titulo:texto(m.titulo), status:statusMissao(m),
+                        itens:(Array.isArray(m.subitens) ? m.subitens : []).slice(0,30).map(i => ({
+                            texto:texto(i.texto,120), concluido:i.concluido === true
+                        }))
+                    })),
+                    limitado:(t.data || []).length >= 1000 || pessoais.length > 180 || pessoais.some(m => m.subitens?.length > 30)
+                };
+                const registro = ponto.data?.[0];
+                if (perfil.suiri_livre_ponto === false) snapshot.ponto = 'Dispensa de registro configurada';
+                else if (registro?.horario_entrada && !registro.horario_saida) snapshot.ponto = 'Entrada registrada · ' + texto(registro.data_registro,10);
+                else if (registro?.horario_saida) snapshot.ponto = 'Saída registrada · ' + texto(registro.data_registro,10);
+                else snapshot.ponto = 'Sem entrada registrada na última consulta';
+                // Keep the protected file bounded, including UTF-8 expansion and envelope.
+                while (snapshot.missoes.length && JSON.stringify(snapshot).length > 60000) {
+                    snapshot.missoes.pop(); snapshot.limitado = true;
+                }
+                const confirmado = await cliente.rpc('suiri_acesso_empresa_v1');
+                if (!ativa()) return false;
+                if (confirmado.error) { if (confirmado.error.code) limpar(); return false; }
+                if (confirmado.data?.usuario_id !== uid || confirmado.data?.empresa_id !== String(empresa)) {
+                    limpar(); return false;
+                }
+                return nativo.offlineSave(JSON.stringify(snapshot), inscrever);
+            } catch { return false; }
+            finally { preparando = false; }
+        }
+        function montarAjustes(conta) {
+            if (!conta || el('suiri-offline-preparar')) return;
+            const bloco = document.createElement('section');
+            bloco.className = 'suiri-ajuste';
+            bloco.innerHTML = '<h3>Acesso offline (Android)</h3><p>Em aparelho pessoal com bloqueio de tela, guarde uma cópia das suas missões e do Livro ponto por até 24 horas. Não utilize em quiosques compartilhados.</p><button type="button" class="btn-secundario" id="suiri-offline-preparar">Preparar ou atualizar cópia offline</button><button type="button" class="btn-secundario" id="suiri-offline-apagar">Remover cópia deste aparelho</button><p role="status" id="suiri-offline-preparo-status"></p>';
+            conta.append(bloco);
+            mensagem = el('suiri-offline-preparo-status');
+            el('suiri-offline-preparar').onclick = async () => {
+                if (!online()) { mensagem.textContent = 'Conecte-se à internet para preparar o acesso.'; return; }
+                if (!window.confirm('Este aparelho é pessoal e somente você tem acesso ao bloqueio de tela? A cópia permite consultar seus dados por até 24 horas.')) return;
+                const btn = el('suiri-offline-preparar'); btn.disabled = true;
+                mensagem.textContent = 'Validando conta e salvando cópia protegida…';
+                const ok = await preparar(true);
+                btn.disabled = false;
+                mensagem.textContent = ok ? 'Cópia preparada. Sem internet, toque em Acesso offline no login.' :
+                    'Não foi possível preparar. Confira a conexão, seu vínculo e o bloqueio seguro do Android.';
+            };
+            el('suiri-offline-apagar').onclick = () => { limpar(); mensagem.textContent = 'Cópia offline removida. Os registros pendentes não foram apagados.'; };
+        }
+        function montarLogin() {
+            const form = el('form-login');
+            if (!form || recurso) return;
+            recurso = document.createElement('button');
+            recurso.type = 'button'; recurso.id = 'suiri-acesso-offline'; recurso.className = 'btn-secundario';
+            recurso.textContent = 'Acesso offline · consultar última cópia';
+            recurso.hidden = !aguardandoRede && online();
+            // The native dialog authenticates the device and displays data itself.
+            recurso.onclick = () => { if (aguardandoRede || !online()) nativo.offlineOpen(); };
+            form.after(recurso);
+        }
+        montarLogin();
+        window.addEventListener('offline', () => loginDisponivel(true));
+        window.suiriOfflineLocal = {
+            preparar, montarAjustes, loginDisponivel, fechar, limpar,
+            validarConta: (uid, empresa) => { revisao++; nativo.offlineRetain(String(uid), String(empresa)); },
+            aguardavaRede: () => aguardandoRede,
+            redeRestaurada: () => { const estava = aguardandoRede; aguardandoRede = false; fechar(); return estava; }
+        };
+    }
+
     if (typeof nativo.shareWhatsApp === 'function') {
         window.suiriAndroid.compartilharWhatsApp = texto => solicitarNativo(id => nativo.shareWhatsApp(id, texto));
     }
@@ -285,3 +406,4 @@
     cor();
     document.addEventListener('DOMContentLoaded', () => nativo.ready(), {once:true});
 })();
+

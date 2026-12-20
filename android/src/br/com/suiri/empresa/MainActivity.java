@@ -68,6 +68,7 @@ public final class MainActivity extends Activity {
     private static final int SAVE_FILE_REQUEST = 15;
 
     private WebView web;
+    private OfflineAccess offlineAccess;
     private FrameLayout root;
     private PermissionRequest cameraRequest;
     private GeolocationPermissions.Callback locationCallback;
@@ -85,6 +86,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        offlineAccess = new OfflineAccess(this);
         notifications = getSystemService(NotificationManager.class);
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel legacy = notifications.getNotificationChannel(LEGACY_CHANNEL);
@@ -139,6 +141,11 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (ready) web.evaluateJavascript("window.dispatchEvent(new Event('suiri-android-permissoes'))", null);
+    }
+
+    @Override protected void onStop() {
+        super.onStop();
+        if (offlineAccess != null) offlineAccess.hideVisible();
     }
 
     private void dispatchOpenAlerts() {
@@ -410,7 +417,9 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
-        if (code == FILE_PICKER_REQUEST && picker != null) {
+        if (code == OfflineAccess.CREDENTIAL_REQUEST) {
+            offlineAccess.credentialResult(result);
+        } else if (code == FILE_PICKER_REQUEST && picker != null) {
             picker.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
             picker = null;
         } else if (code == SAVE_FILE_REQUEST && saveRequest != null) {
@@ -638,6 +647,21 @@ public final class MainActivity extends Activity {
     }
 
     private final class NativeBridge {
+        @JavascriptInterface public boolean offlineEnabled(String user, String company) {
+            return offlineAccess.enabled(user, company);
+        }
+        @JavascriptInterface public void offlineRetain(String user, String company) {
+            offlineAccess.retainOnly(user, company);
+        }
+        @JavascriptInterface public boolean offlineSave(String snapshot, boolean enroll) {
+            return offlineAccess.save(snapshot, enroll);
+        }
+        @JavascriptInterface public void offlineOpen() {
+            runOnUiThread(() -> offlineAccess.open());
+        }
+        @JavascriptInterface public void offlineClose() { offlineAccess.close(); }
+        @JavascriptInterface public void offlineClear() { offlineAccess.clear(); }
+
         @JavascriptInterface public void printReport(String id, String html, String name, boolean landscape) {
             runOnUiThread(() -> {
                 PrintManager manager = (PrintManager) getSystemService(PRINT_SERVICE);
@@ -850,3 +874,4 @@ public final class MainActivity extends Activity {
         }
     }
 }
+
