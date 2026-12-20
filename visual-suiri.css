@@ -2106,3 +2106,45 @@ html{scroll-padding-top:56px}
     #comercial-suiri .suiri-filtros > .suiri-select-trigger{flex-basis:115px}
     #comercial-suiri .suiri-filtros > input{flex-basis:145px}
 }
+
+/* 4.4.40 — filtros, fichas e históricos com a mesma linguagem dos temas. */
+.suiri-filtro-origem{display:none!important}
+.suiri-filtros-universais{display:grid;gap:8px;margin:8px 0}
+.suiri-filtros-universais>button{min-height:44px;width:100%;text-align:center}
+.suiri-filtros-resumo{display:flex;flex-wrap:wrap;gap:5px}
+.suiri-filtros-resumo:empty{display:none}
+.suiri-filtro-chip{display:inline-block;max-width:100%;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:10px;padding:5px 8px;font-size:11px;background:var(--accent-soft);color:var(--accent-text)}
+.suiri-filtro-dialog{color:var(--cor-texto);background:var(--vidro-bg);border:1px solid var(--line);border-radius:20px;padding:15px;max-width:min(94vw,510px);width:100%;max-height:min(86dvh,720px);box-sizing:border-box;overflow:hidden;margin:auto;inset:0;box-shadow:var(--janela-sombra)}
+.suiri-filtro-dialog[open]{display:flex;flex-direction:column;gap:12px}
+.suiri-filtro-dialog::backdrop{background:var(--janela-fundo)}
+.suiri-filtro-dialog h2{margin:0;font:700 18px/1.25 system-ui,sans-serif}
+.suiri-filtro-dialog .suiri-seletor-cabecalho button{min-height:44px;width:auto}
+.suiri-filtro-conteudo{min-height:0;overflow:auto;overscroll-behavior:contain;display:grid;gap:10px}
+.suiri-filtro-grupo{min-width:0;margin:0;padding:9px;border:1px solid var(--line);border-radius:12px}
+.suiri-filtro-grupo legend{font-size:13px;padding:0 6px;font-weight:650}
+.suiri-filtro-grupo input[type=search]{width:100%;margin:0 0 8px;min-height:40px}
+.suiri-filtro-opcoes{display:grid;gap:4px;max-height:220px;overflow:auto}
+.suiri-filtro-check{display:flex;align-items:center;gap:10px;min-height:42px;padding:5px 8px;border-radius:9px;background:var(--surface-subtle);font-size:13px;overflow-wrap:anywhere}
+.suiri-filtro-check[hidden]{display:none!important}
+.suiri-filtro-check input{flex:none;width:19px;height:19px;margin:0;accent-color:var(--cor-primaria)}
+.suiri-filtro-dialog footer>button{flex:1;min-height:44px;margin:0}
+.suiri-ficha-cabecalho{display:grid;gap:5px;padding:14px;margin:10px 0;background:var(--accent-soft);color:var(--accent-text);border-radius:14px}
+.suiri-ficha-cabecalho strong{font-size:18px;font-weight:700;overflow-wrap:anywhere}
+.suiri-ficha-cabecalho small{font-size:12px}
+.suiri-ficha-secao,.suiri-historico-grupo{min-width:0;margin:6px 0}
+.suiri-ficha-secao>summary,.suiri-historico-grupo>summary{font-size:13px}
+.suiri-ficha-secao[open]{padding:0 7px 7px;background:var(--vidro-bg);border:1px solid var(--line);border-radius:12px}
+.suiri-ficha-secao[open]>summary{margin-top:6px}
+.suiri-relatorio-grupos{padding:2px 0 8px}
+.suiri-historico-itens{padding:0 8px 8px}
+.suiri-historico-itens .central-registro{padding:8px 2px;margin:0;border-bottom:1px solid var(--line);font-size:13px}
+.suiri-tendencia-card{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-subtle);color:var(--cor-texto)}
+.suiri-tendencia-card p{margin:7px 0;font-size:13px}
+.suiri-tendencia-card small{color:var(--texto-suave);font-size:11px}
+@media(max-width:560px){.suiri-filtro-dialog{width:100%;max-width:100vw;inset:auto 0 0;margin:0;border-radius:22px 22px 0 0;padding:15px 14px calc(14px + env(safe-area-inset-bottom))}}
+
+#relatorio-pdf-container[data-formato] .relatorios-detalhes{display:block!important}
+
+.suiri-filtro-check:is(button){width:100%;text-align:start;border:1px solid var(--line);color:var(--cor-texto);font-family:system-ui,sans-serif;margin:0}
+.suiri-filtro-check[aria-pressed=true]{background:var(--accent-soft);border-color:var(--cor-primaria);color:var(--accent-text)}
+.suiri-filtro-atalho{flex:1;min-width:0}.suiri-filtro-atalho .suiri-filtros-universais{margin:0}

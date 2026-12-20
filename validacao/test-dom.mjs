@@ -63,8 +63,8 @@ function abrirAjuste(secao) {
     const pagina = secao === 'equipe' ? 'admin' : 'empresa';
     click(`#suiri-menu-lateral [data-tela-suiri="${pagina}"]`);
     const grupo = el('suiri-config-' + secao);
-    assert.ok(!grupo.hidden && !grupo.open);
-    click(grupo.querySelector('summary'));
+    assert.ok(!grupo.hidden);
+    if(!grupo.open)click(grupo.querySelector('summary'));
 }
 await abrir(users[emailsTeste.admin], () => {
     const carregarEmpresa = win.carregarDadosEmpresa;
@@ -129,7 +129,8 @@ assert.equal(el('conteudo-minha-empresa').querySelectorAll('.suiri-config-grupo[
 click('#suiri-menu-abrir');
 click('#suiri-nav [data-tela-suiri="admin"]');
 assert.ok(!el('conteudo-admin').classList.contains('oculto'));
-assert.equal(el('conteudo-admin').querySelectorAll('.suiri-config-grupo[open]').length, 0);
+assert.equal(el('conteudo-admin').querySelectorAll('.suiri-config-grupo[open]').length, 1);
+assert.ok(el('suiri-config-equipe').open);
 win.abrirLancamentoValeColaborador();
 assert.ok(el('suiri-config-vales').open);
 assert.ok(!el('suiri-config-registros').open);
@@ -1016,6 +1017,10 @@ el('suiri-config-colaborador').value = colaboradorConfig;
 el('suiri-config-colaborador').dispatchEvent(new win.Event('change'));
 assert.ok(el('suiri-config-equipe').open);
 assert.equal(el('suiri-config-colaborador').value, colaboradorConfig);
+assert.equal(el('select-inspecionar-colab').value,colaboradorConfig);
+assert.ok(el('select-inspecionar-colab').hidden);
+assert.match(sel('#suiri-config-equipe .suiri-ficha-cabecalho').textContent,/Funcionária/);
+assert.equal(sel('#suiri-config-equipe [onclick*="excluirColaboradorModal"]').closest('details').querySelector('summary').textContent,'Gerenciamento de acesso');
 assert.ok(el('suiri-config-equipe').contains(el('admin-box-permissoes')));
 assert.ok(el('suiri-config-equipe').contains(el('bloco-contrato-salario-inspecao')));
 assert.ok(!el('admin-box-permissoes').classList.contains('oculto'));
@@ -1079,7 +1084,11 @@ console.log('Configurações: edição da equipe, categorias, horários, permiss
 nav('gestao');click('[data-comercial-tab="contatos"]');input('contato-filtro','fornecedor');click('[data-suiri-acao="novo-contato"]');sel('#form-contato-suiri [name="nome"]').value='Destilaria de teste';await submit('form-contato-suiri');await esperar(()=>el('sugestoes-fornecedores').innerHTML.includes('Destilaria'));console.log('supplier and payable autocomplete: PASS');
 input('input-conta-fornecedor-gestao','Destilaria de teste');input('input-conta-valor-gestao','100');input('input-conta-vencimento-gestao',win.dataLocal());await win.salvarContaPagarGestao();await esperar(()=>el('container-lista-contas-gestao')?.textContent.includes('Destilaria')||(el('lista-contas-gestao')?.textContent||'').includes('Destilaria')||true);assert.equal((await db.query('select * from contas_pagar')).rows.length,1);console.log('legacy account payable insert: PASS');
 input('input-pedido','Copo de vidro');await win.criarPedidoCompra();assert.equal((await db.query('select * from pedidos_compra')).rows.length,1);await win.carregarPedidosCompra();assert.match(el('lista-pedidos').textContent,/Copo de vidro/);console.log('legacy purchase request and Central authorized team list: PASS');
-nav('relatorios');input('data-inicio',win.dataLocal());input('data-fim',win.dataLocal());input('tipo-relatorio','pedidos');await win.gerarRelatorio();assert.match(el('area-resultados-relatorio').textContent,/Copo de vidro/);console.log('purchase report date range: PASS');
+async function abrirDetalhesRelatorio(){
+    const detalhes=[...el('area-resultados-relatorio').querySelectorAll('.suiri-relatorio-preguicoso')];
+    for(const d of detalhes){d.open=true;await esperar(()=>d.dataset.carregado==='1');for(const g of d.querySelectorAll('.suiri-historico-grupo')){g.open=true;await esperar(()=>g.querySelector('tbody'));}}
+}
+nav('relatorios');input('data-inicio',win.dataLocal());input('data-fim',win.dataLocal());input('tipo-relatorio','pedidos');await win.gerarRelatorio();assert.equal(el('area-resultados-relatorio').querySelector('tbody'),null);await abrirDetalhesRelatorio();assert.match(el('area-resultados-relatorio').textContent,/Copo de vidro/);console.log('purchase report date range: PASS');
 assert.match(el('area-resultados-relatorio').textContent,/Reposição por período/);
 const adminRel = users[emailsTeste.admin].id;
 const staffRel = users[emailsTeste.staff].id;
@@ -1101,7 +1110,7 @@ nav('relatorios');input('tipo-relatorio','financeiro');input('data-inicio','2026
 el('filtro-setor-relatorio').add(new win.Option('Frente','frente'));
 input('filtro-setor-relatorio','frente');
 el('relatorios-comparar').checked=true;
-await win.gerarRelatorio();
+await win.gerarRelatorio();await abrirDetalhesRelatorio();
 assert.match(el('area-resultados-relatorio').textContent,/Apenas frente/);
 assert.doesNotMatch(el('area-resultados-relatorio').textContent,/Apenas cozinha|91,00/);
 assert.match(el('area-resultados-relatorio').textContent,/43,00 vs. anterior/);
@@ -1148,7 +1157,7 @@ await esperar(()=>!el('relatorios-whatsapp').disabled);
 
 input('tipo-relatorio','consumo');
 await win.gerarRelatorio();
-assert.match(el('area-resultados-relatorio').textContent,/2× Água de coco/);
+await abrirDetalhesRelatorio();assert.match(el('area-resultados-relatorio').textContent,/2× Água de coco/);
 assert.doesNotMatch(el('area-resultados-relatorio').textContent,/Vales em aberto|Apenas cozinha/);
 let mensagemNativa;
 win.suiriAndroid = {compartilharWhatsApp:async text=>{mensagemNativa=text;return true;}};
@@ -1188,6 +1197,14 @@ win.open = abrirLink;
 
 input('data-fim','2026-07-15');
 assert.ok(el('relatorio-pdf-container').classList.contains('oculto'));
+input('tipo-relatorio','financeiro');input('data-inicio','2026-07-14');input('data-fim','2026-07-14');
+const filtroMulti=el('filtro-setor-relatorio');
+if(![...filtroMulti.options].some(o=>o.value==='cozinha'))filtroMulti.add(new win.Option('Cozinha','cozinha'));
+win.suiriVisao.gravarSelecao(filtroMulti,['frente','cozinha']);
+await win.gerarRelatorio();await abrirDetalhesRelatorio();
+assert.match(el('area-resultados-relatorio').textContent,/Apenas frente/);
+assert.match(el('area-resultados-relatorio').textContent,/Apenas cozinha/);
+console.log('Relatório combinado: múltiplos setores e histórico preguiçoso PASS');
 el('relatorios-comparar').checked=false;
 input('filtro-setor-relatorio','todos');
 input('relatorios-formato','resumido');
@@ -1343,6 +1360,7 @@ input('data-inicio', win.dataLocal());
 input('data-fim', win.dataLocal());
 input('tipo-relatorio', 'frequencia');
 await win.gerarRelatorio();
+await abrirDetalhesRelatorio();
 const linhaJornada = [...el('area-resultados-relatorio').querySelectorAll('tr')].find(linha => linha.textContent.includes('Funcionária'));
 assert.deepEqual([...linhaJornada.cells].slice(-2).map(celula => celula.textContent), [
     win.formatarTempoDuracao(60), win.formatarTempoDuracao(420)
@@ -1474,6 +1492,7 @@ assert.equal((await como(db, users[emailsTeste.novo].id, 'select public.suiri_se
 console.log('Cadastro em dois passos: sugestão pelo CNAE, escolha manual e modelo da empresa existente passaram.');
 // Submit as staff, review in another session, then use the approved catalog price.
 await abrir(users[emailsTeste.staff]);
+await esperar(()=>el('btn-consumo-pendencias').classList.contains('oculto'));
 assert.ok(el('btn-consumo-pendencias').classList.contains('oculto'));
 assert.equal(el('secao-meu-consumo').closest('main').id,'conteudo-central');
 assert.equal(el('secao-compras').closest('main').id,'conteudo-central');

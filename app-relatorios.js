@@ -3,6 +3,8 @@
 
     const el = id => document.getElementById(id);
     const dados = window.suiriRelatoriosDados;
+    const visao=window.suiriVisao;
+    let periodoAtivo='mes', identidadePeriodo='';
     const filtro = el('relatorios-filtros');
     const status = el('relatorios-status');
     const resultado = el('relatorio-pdf-container');
@@ -11,7 +13,7 @@
     const resumoWhatsApp = el('relatorios-resumo-whatsapp');
     const textoResumoWhatsApp = el('relatorios-resumo-texto');
     const statusResumoWhatsApp = el('relatorios-resumo-status');
-    const botoesPeriodo = [...filtro.querySelectorAll('[data-relatorio-periodo]')];
+    const atalhoPeriodo=el('relatorios-periodo-atalho');
     const porPagina = 25;
     let versao = 0;
     let relatorio;
@@ -29,23 +31,12 @@
         el('campo-categoria-relatorio').hidden = tipo !== 'pedidos';
     }
 
-    function periodo(atalho) {
-        const hoje = window.dataLocal();
-        const dia = dados.dia(hoje);
-        const mes = dados.mes(hoje);
-        if (atalho === 'mes') return [dados.isoMes(mes),hoje];
-        if (atalho === 'anterior') return [dados.isoMes(mes-1),dados.isoDia(dados.dia(dados.isoMes(mes))-1)];
-        return [dados.isoDia(dia-Number(atalho)+1),hoje];
-    }
+    function periodo(atalho) {return visao.periodo(atalho,window.dataLocal());}
 
-    function destacarPeriodo() {
-        for (const botao of botoesPeriodo) {
-            const [inicio,fim] = periodo(botao.dataset.relatorioPeriodo);
-            botao.setAttribute('aria-pressed', String(inicio===el('data-inicio').value && fim===el('data-fim').value));
-        }
-    }
+    function destacarPeriodo(){if(atalhoPeriodo)atalhoPeriodo.value=periodoAtivo;}
 
     function preencherPeriodo(atalho) {
+        periodoAtivo=atalho;
         const [inicio,fim] = periodo(atalho);
         el('data-inicio').value = inicio;
         el('data-fim').value = fim;
@@ -54,7 +45,15 @@
 
     function preparar() {
         atualizarFiltros();
-        if (!el('data-inicio').value && !el('data-fim').value) preencherPeriodo('mes');
+        if(identidadePeriodo!==escopo()){
+            identidadePeriodo=escopo();
+            const p=visao.ler('relatorios');
+            if(p?.modo==='personalizado'&&visao.validDia(p.inicio)&&visao.validDia(p.fim)&&p.inicio<=p.fim){periodoAtivo=p.modo;el('data-inicio').value=p.inicio;el('data-fim').value=p.fim;}
+            else preencherPeriodo(periodo(p?.modo)?p.modo:'mes');
+            el('relatorios-comparar').checked=p?.comparar!==false;
+            for(const id of ['filtro-func-relatorio','filtro-setor-relatorio','filtro-categoria-relatorio'])visao.gravarSelecao(el(id),'todos');
+        }else if(!el('data-inicio').value&&!el('data-fim').value)preencherPeriodo('mes');
+        filtrosAvancados?.atualizar();
         if (relatorio && relatorio.escopo !== escopo()) limpar();
         destacarPeriodo();
     }
@@ -69,12 +68,14 @@
         el('relatorios-gerar').disabled = false;
     }
 
+    function salvarPeriodo(){if(podeAcessar()&&visao.validDia(el('data-inicio').value)&&visao.validDia(el('data-fim').value)&&el('data-inicio').value<=el('data-fim').value)visao.salvar('relatorios',{modo:periodoAtivo,inicio:el('data-inicio').value,fim:el('data-fim').value,comparar:el('relatorios-comparar').checked});}
+    const descrever=(val,fn)=>Array.isArray(val)?val.map(fn).join(', '):fn(val);
     function contexto(f) {
         return [
             dados.data(f.inicio) + ' a ' + dados.data(f.fim),
-            ...(f.pessoa !== 'todos' ? [window.obterNomeColaborador(f.pessoa,'Colaborador')] : []),
-            ...(f.setor !== 'todos' ? [window.suiriSegmentos?.rotulo(f.setor) || f.setor] : []),
-            ...(f.categoria !== 'todos' ? [window.suiriCategorias?.nome(f.categoria) || f.categoria] : [])
+            ...(f.pessoa !== 'todos' ? [descrever(f.pessoa,id=>window.obterNomeColaborador(id,'Colaborador'))] : []),
+            ...(f.setor !== 'todos' ? [descrever(f.setor,id=>window.suiriSegmentos?.rotulo(id)||id)] : []),
+            ...(f.categoria !== 'todos' ? [descrever(f.categoria,id=>window.suiriCategorias?.nome(id)||id)] : [])
         ].join(' · ');
     }
 
@@ -85,7 +86,8 @@
             : m.tipo === 'brl' ? Math.round(diferenca*100)/100 : Math.round(diferenca);
         if (!diferencaVisivel) return 'Sem variação';
         const valor = m.tipo === 'percentual' ? dados.formato(Math.abs(diferencaVisivel)) + ' p.p.' : dados.formato(Math.abs(diferencaVisivel),m.tipo);
-        return (diferenca > 0 ? '+' : '−') + valor + ' vs. anterior';
+        const pct=visao.variacao(m.valor,m.anterior);
+        return (diferenca > 0 ? '+' : '−') + valor + ' vs. anterior' + (pct!=null&&m.tipo!=='percentual'?' ('+(pct>0?'+':'')+pct.toLocaleString('pt-BR')+'%)':'');
     }
 
     function desenharIndicadores(metricas) {
@@ -120,17 +122,26 @@
             ${acoes ? `<td><button type="button" class="btn-secundario" data-relatorio-excluir="${esc(acoes[inicio+i])}" aria-label="Excluir fechamento de ${esc(dados.data(linha[0]))}">Excluir</button></td>` : ''}</tr>`).join('');
     }
 
+    const tabelaData=(t,linha,i)=>{if(t.datas?.[i])return t.datas[i];const ix=t.colunas.findIndex(c=>c[1]==='data');return ix>=0?String(linha[ix]||'').slice(0,10):'';};
     function desenharTabela(tabela,secao,indice,acoes) {
-        if (!tabela.linhas.length) return `<section class="relatorios-detalhe"><h5>${esc(tabela.titulo)}</h5><p class="relatorios-vazio">Nenhum registro neste recorte.</p></section>`;
-        const restantes = tabela.linhas.length - porPagina;
-        return `<section class="relatorios-detalhe" data-relatorio-tabela="${secao}-${indice}">
-            <h5>${esc(tabela.titulo)} <small>${tabela.linhas.length.toLocaleString('pt-BR')}</small></h5>
-            <div tabindex="0" role="region" aria-label="${esc(tabela.titulo)}" class="relatorios-tabela-scroll">
-                <table class="relatorio-tabela"><thead><tr>${tabela.colunas.map(([rotulo])=>'<th scope="col">'+esc(rotulo)+'</th>').join('')}
-                    ${acoes ? '<th scope="col">Ação</th>' : ''}</tr></thead><tbody>${linhasTabela(tabela,0,porPagina,acoes)}</tbody></table>
-            </div>
-            ${restantes>0 ? '<button type="button" class="btn-secundario" data-relatorio-mais>Mostrar mais ('+restantes+')</button>' : ''}
-        </section>`;
+        if(!tabela.linhas.length)return `<section class="relatorios-detalhe"><h5>${esc(tabela.titulo)}</h5><p class="relatorios-vazio">Nenhum registro neste recorte.</p></section>`;
+        return `<details class="relatorios-detalhe suiri-relatorio-preguicoso" data-relatorio-tabela="${secao}-${indice}"><summary>${esc(tabela.titulo)} · ${tabela.linhas.length.toLocaleString('pt-BR')} registro(s)</summary><div class="suiri-relatorio-grupos"></div></details>`;
+    }
+    function carregarTabela(painel){
+        if(painel.dataset.carregado||!atual())return;
+        painel.dataset.carregado='1';
+        const [s,t]=painel.dataset.relatorioTabela.split('-').map(Number),secao=relatorio.secoes[s],tab=secao.tabelas[t];
+        const intervalo=visao.granularidade(relatorio.f.inicio,relatorio.f.fim);
+        const linhas=tab.linhas.map((l,i)=>({l,i}));
+        for(const [k,rows]of visao.grupos(linhas,x=>tabelaData(tab,x.l,x.i),intervalo)){
+            const d=document.createElement('details');d.className='suiri-historico-grupo';
+            const resumo=document.createElement('summary');resumo.textContent=(k?visao.rotuloGrupo(k,intervalo):'Registros do período')+' · '+rows.length;d.append(resumo);
+            const container=document.createElement('div');container.className='relatorios-tabela-scroll';d.append(container);let n=0;let mais;
+            function lote(){if(!atual()||!d.isConnected)return;if(!n)container.innerHTML=`<table class="relatorio-tabela"><thead><tr>${tab.colunas.map(([r])=>'<th scope="col">'+esc(r)+'</th>').join('')}${acoesCaixa(secao)?'<th scope="col">Ação</th>':''}</tr></thead><tbody></tbody></table>`;
+                const batch=rows.slice(n,n+porPagina);container.querySelector('tbody').insertAdjacentHTML('beforeend',batch.map(({item:x})=>linhasTabela(tab,x.i,x.i+1,acoesCaixa(secao))).join(''));n+=batch.length;
+                if(n<rows.length){if(!mais){mais=document.createElement('button');mais.type='button';mais.className='btn-secundario';mais.addEventListener('click',lote);d.append(mais);}mais.textContent='Mostrar mais ('+(rows.length-n)+')';}else mais?.remove();}
+            d.addEventListener('toggle',()=>{if(d.open&&!n)lote();});painel.querySelector('.suiri-relatorio-grupos').append(d);
+        }
     }
 
     const acoesCaixa = secao => perfilAtual?.is_admin && secao.tipo === 'fechamento_caixa' ? relatorio.caixas : null;
@@ -145,6 +156,7 @@
                 <div class="relatorios-graficos">${s.graficos.map(desenharGrafico).join('')}</div>
                 <div class="relatorios-detalhes">${s.tabelas.map((t,j)=>desenharTabela(t,i,j,acoesCaixa(s))).join('')}</div>
             </section>`).join('');
+        corpo.querySelectorAll('.suiri-relatorio-preguicoso').forEach(p=>p.addEventListener('toggle',()=>{if(p.open)carregarTabela(p);}));
         const acerto = relatorio.secoes.find(s=>s.acerto)?.acerto;
         el('btn-whatsapp-fechamento').classList.toggle('oculto', !acerto?.telefone);
         el('relatorios-whatsapp').textContent = ['financeiro','consumo'].includes(relatorio.f.tipo)
@@ -160,9 +172,9 @@
         const global = dados.escopoGlobal(tipo);
         return {
             tipo, inicio:el('data-inicio').value, fim:el('data-fim').value,
-            pessoa:global ? 'todos' : el('filtro-func-relatorio').value || 'todos',
-            setor:global ? 'todos' : el('filtro-setor-relatorio').value || 'todos',
-            categoria:tipo === 'pedidos' ? el('filtro-categoria-relatorio').value || 'todos' : 'todos',
+            pessoa:global ? 'todos' : visao.selecao(el('filtro-func-relatorio')),
+            setor:global ? 'todos' : visao.selecao(el('filtro-setor-relatorio')),
+            categoria:tipo === 'pedidos' ? visao.selecao(el('filtro-categoria-relatorio')) : 'todos',
             comparar:el('relatorios-comparar').checked, agora:Date.now(), hoje:window.dataLocal()
         };
     }
@@ -179,6 +191,7 @@
             status.textContent = 'Informe um período válido. A data inicial deve ser igual ou anterior à final.';
             return;
         }
+        salvarPeriodo();
         const pedido = versao;
         const sessao = escopo();
         const vigente = () => pedido === versao && sessao === escopo() && podeAcessar();
@@ -226,7 +239,7 @@
         if (consumo) {
             const brl = valor=>dados.formato(valor,'brl');
             const linhas = consumo.tabela.linhas.map(([data, pessoa, item, bruto, desconto, final])=>{
-                const autor = res.f.pessoa === 'todos' ? ' · ' + pessoa : '';
+                const autor = (res.f.pessoa === 'todos'||Array.isArray(res.f.pessoa)) ? ' · ' + pessoa : '';
                 const percentual = desconto == null ? '' : ' (' + dados.formato(desconto,'percentual') + ')';
                 return '- ' + dados.data(data) + ' · ' + (item || 'Consumo') + autor +
                     '\n  Sem desconto: ' + brl(bruto) + ' | Com desconto: ' + brl(final) + percentual;
@@ -306,10 +319,10 @@
     };
 
     filtro.addEventListener('submit',event=>{event.preventDefault();window.gerarRelatorio();});
-    const filtroAlterado = ()=>{limpar();destacarPeriodo();atualizarFiltros();};
+    const filtroAlterado = e=>{if(e?.target?.id==='relatorios-periodo-atalho')return;if(['data-inicio','data-fim'].includes(e?.target?.id))periodoAtivo='personalizado';limpar();destacarPeriodo();atualizarFiltros();filtrosAvancados?.atualizar();salvarPeriodo();};
     filtro.addEventListener('input',filtroAlterado);
     filtro.addEventListener('change',filtroAlterado);
-    botoesPeriodo.forEach(botao=>botao.addEventListener('click',()=>{limpar();preencherPeriodo(botao.dataset.relatorioPeriodo);}));
+    atalhoPeriodo?.addEventListener('change',()=>{limpar();if(atalhoPeriodo.value==='personalizado')periodoAtivo='personalizado';else preencherPeriodo(atalhoPeriodo.value);salvarPeriodo();});
     formato.addEventListener('change',()=>{resultado.dataset.formato=formato.value;});
     el('relatorios-excel').addEventListener('click',()=>exportar('excel'));
     el('btn-imprimir-pdf').addEventListener('click',window.imprimirPDF);
@@ -357,6 +370,12 @@
             painel.querySelector('.relatorios-tabela-scroll').focus();
         }
     });
+    const filtrosAvancados=visao.montarFiltros({host:el('relatorios-filtros-avancados'),campos:[
+        {el:el('filtro-func-relatorio'),label:'Colaborador',multi:true,padrao:'todos',ocultar:el('campo-func-relatorio'),disponivel:()=>!el('campo-func-relatorio').hidden},
+        {el:el('filtro-setor-relatorio'),label:'Setor',multi:true,padrao:'todos',ocultar:el('campo-setor-relatorio'),disponivel:()=>!el('campo-setor-relatorio').hidden},
+        {el:el('filtro-categoria-relatorio'),label:'Categoria',multi:true,padrao:'todos',ocultar:el('campo-categoria-relatorio'),disponivel:()=>!el('campo-categoria-relatorio').hidden},
+        {el:el('relatorios-comparar'),label:'Comparar período anterior',padrao:true,ocultar:el('relatorios-comparar').closest('label')}
+    ],permitido:podeAcessar,aplicar:()=>filtroAlterado()});
     window.suiriRelatoriosVisual = {indicadores:desenharIndicadores, grafico:desenharGrafico};
     window.suiriPrepararRelatorios = preparar;
     window.suiriLimparRelatorios = limpar;

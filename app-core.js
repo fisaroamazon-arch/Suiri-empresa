@@ -762,8 +762,11 @@ window.salvarMeuWhatsApp = async function() {
 };
 
 // ------------------ GESTÃO ADMINISTRATIVA E CARGAS DE PERMISSÕES ------------------
+let contextoFichaEquipe='';
 window.prepararTelaAdministracao = function() {
     const selecionar = ['select-inspecionar-colab', 'suiri-config-colaborador'].map(id => document.getElementById(id));
+    const contexto=JSON.stringify([usuarioAtual?.id,empresaAtualId]);
+    if(contexto!==contextoFichaEquipe){contextoFichaEquipe=contexto;for(const campo of selecionar.filter(Boolean))campo.value='';}
     const nomes = Object.values(mapaPerfis).map(p => {
         const papel = window.suiriConfiguracoes.cargoDe(p);
         const setor = window.suiriSegmentos?.rotulo(p.setor) ?? (p.setor || 'Sem setor');
@@ -776,11 +779,13 @@ window.prepararTelaAdministracao = function() {
             ...nomes.map(([nome, id]) => new Option(nome, id)));
         campo.value = mapaPerfis[anterior] ? anterior : '';
     }
-    if (selecionar[0]) window.selecionarFuncionarioAdmin(selecionar[0].value);
-    window.suiriConfiguracoes?.selecionarColaborador(selecionar[1]?.value);
+    if (selecionar[1]) window.selecionarFuncionarioAdmin(selecionar[1].value||selecionar[0]?.value||'');
 };
 
 window.selecionarFuncionarioAdmin = function(id) {
+    id=mapaPerfis[id]?id:'';
+    for(const campo of ['select-inspecionar-colab','suiri-config-colaborador']){const s=document.getElementById(campo);if(s&&s.value!==id)s.value=id;}
+    window.suiriConfiguracoes?.selecionarColaborador(id);
     return window.inspecionarColaborador(id);
 };
 
@@ -962,7 +967,8 @@ let consultaFuncionarioAdmin = 0;
 window.inspecionarColaborador = async function(colabId) {
     const consulta = ++consultaFuncionarioAdmin;
     const usuario = usuarioAtual?.id;
-    const consultaAtual = () => consulta === consultaFuncionarioAdmin && usuario === usuarioAtual?.id;
+    const empresa=empresaAtualId;
+    const consultaAtual = () => consulta === consultaFuncionarioAdmin && usuario === usuarioAtual?.id && empresa===empresaAtualId && document.getElementById('select-inspecionar-colab')?.value===colabId;
     const card = document.getElementById('resultado-inspecao-colab');
     const dadosFinEl = document.getElementById('inspecao-dados-financeiros');
     const ultimasAcoesEl = document.getElementById('inspecao-ultimas-acoes');
@@ -1205,25 +1211,31 @@ window.salvarNovoNomeEWhatsappInspecao = async function() {
 };
 
 // Carrega os horários de ponto da data selecionada
+let consultaPontoFicha=0;
 window.carregarPontoDataInspecao = async function(dataEscolhida) {
+    const pedido=++consultaPontoFicha,uid=usuarioAtual?.id,empresa=empresaAtualId;
     const colabId = document.getElementById('select-inspecionar-colab')?.value;
     if (!colabId || !dataEscolhida || !window.podeSuiri('ponto')) return;
 
     const inEntrada = document.getElementById('input-ajuste-ponto-entrada');
     const inSaida = document.getElementById('input-ajuste-ponto-saida');
     const selStatus = document.getElementById('select-ajuste-ponto-status');
+    const botao=document.querySelector('#bloco-ajuste-ponto-inspecao [onclick*="salvarAjustePontoInspecao"]');if(botao)botao.disabled=true;
 
     if (inEntrada) inEntrada.value = '';
     if (inSaida) inSaida.value = '';
     if (selStatus) selStatus.value = 'presente';
 
-    const { data } = await cliente.from('livro_ponto')
+    const { data,error } = await cliente.from('livro_ponto')
         .select('*')
         .eq('perfil_id', colabId)
         .eq('data_registro', dataEscolhida)
         .order('id', { ascending: false })
         .limit(1);
 
+    if(pedido!==consultaPontoFicha||uid!==usuarioAtual?.id||empresa!==empresaAtualId||document.getElementById('select-inspecionar-colab')?.value!==colabId||document.getElementById('input-ajuste-ponto-data')?.value!==dataEscolhida)return;
+    if(error){window.mostrarToast('Não foi possível consultar o ponto. Selecione a data novamente.','erro');return;}
+    if(botao)botao.disabled=false;
     if (data && data.length > 0) {
         const reg = data[0];
         if (selStatus && reg.status_turno) selStatus.value = reg.status_turno;
@@ -1645,7 +1657,7 @@ window.aplicarDadosEmpresaNaTela = function() {
 let consultaFinanceiroPerfil = 0;
 let sessaoFinanceiroPerfil;
 const campoMesFinanceiroPerfil = document.getElementById('perfil-financeiro-mes');
-campoMesFinanceiroPerfil?.addEventListener('change', () => void window.renderizarPainelPerfilCompleto());
+campoMesFinanceiroPerfil?.addEventListener('change', () => {if(/^\d{4}-(0[1-9]|1[0-2])$/.test(campoMesFinanceiroPerfil.value))window.suiriVisao?.salvar('perfil-financeiro',{mes:campoMesFinanceiroPerfil.value});void window.renderizarPainelPerfilCompleto();});
 
 window.suiriLimparFinanceiroPerfil = function() {
     for (const id of ['perfil-financeiro-periodo','perfil-financeiro-resultado','corpo-sanfona-financeiro']) {
@@ -1671,7 +1683,8 @@ window.renderizarPainelPerfilCompleto = async function() {
     const mesAtual = hoje.slice(0, 7);
     campoMesFinanceiroPerfil.max = mesAtual;
     if (escopo !== sessaoFinanceiroPerfil || !campoMesFinanceiroPerfil.value || campoMesFinanceiroPerfil.value > mesAtual) {
-        campoMesFinanceiroPerfil.value = mesAtual;
+        const salvo=window.suiriVisao?.ler('perfil-financeiro')?.mes;
+        campoMesFinanceiroPerfil.value = /^\d{4}-(0[1-9]|1[0-2])$/.test(salvo||'')&&salvo<=mesAtual?salvo:mesAtual;
     }
     sessaoFinanceiroPerfil = escopo;
 
@@ -2257,7 +2270,6 @@ window.iniciarAppSeguro = async function() {
         funcs?.forEach(f => selFuncRelatorio.innerHTML += `<option value="${f.id}">${esc(f.nome)}</option>`);
     }
 
-    document.getElementById('select-inspecionar-colab').value = '';
     window.prepararTelaAdministracao();
 
     if(typeof window.carregarTarefas === 'function') window.carregarTarefas();
