@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, codex/confiabilidade-offline-4.4.41]
-    paths: [.github/workflows/empacotar-versao-oficial.yml, android/google-services.json, downloads/Suiri-Empresa.apk]
+    paths: [.github/workflows/empacotar-versao-oficial.yml, android/google-services.json, downloads/Suiri-Empresa.apk, app-core.js, app-empresa.js]
 
 permissions:
   contents: read

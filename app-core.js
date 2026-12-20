@@ -2316,8 +2316,8 @@ window.recarregarSessaoSuiri = function() {
     usuarioAtual = null;
     perfilAtual = null;
     empresaAtualId = null;
-    window.atualizarIndicadorOffline();
     try {
+        window.atualizarIndicadorOffline?.();
         window.pararInterfaceSuiri?.();
         window.suiriMissaoFoco?.limpar();
         window.suiriCentral?.limpar();
@@ -2390,7 +2390,7 @@ if (cliente && cliente.auth) {
             window.suiriAparencia?.sair();
             window.pararInterfaceSuiri?.();
             usuarioAtual = null; perfilAtual = null; empresaAtualId = null;
-            window.atualizarIndicadorOffline();
+            window.atualizarIndicadorOffline?.();
             window.suiriMissaoFoco?.limpar();
             window.suiriLimparRelatorios?.();
             window.suiriLimparFinanceiroPerfil?.();
