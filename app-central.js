@@ -87,7 +87,7 @@
     offlineControls.append(offlineModoBtn,offlineTeam,offlineFilter,offlineDia,action('Atualizar',()=>void offlineLoad()),offlineClose);
     offlineDialog.append(offlineTitle,offlineInfo,offlineControls,offlineStatus,offlineBody);document.body.append(offlineDialog);
     const offlineDate=v=>Number.isFinite(Date.parse(v))?new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'medium',timeZone:'America/Sao_Paulo'}).format(new Date(v)):'Indisponível';
-    const offlineLabels={ponto_entrada:'Entrada',ponto_saida:'Saída',ponto_pausa:'Pausa da jornada',ponto_retorno:'Retorno da jornada',missao_inicio:'Início da missão',missao_fim:'Conclusão da missão',missao_pausa:'Pausa da missão',missao_retorno:'Retorno da missão',subtarefa_concluir:'Subtarefa concluída'};
+    const offlineLabels={ponto_entrada:'Entrada',ponto_saida:'Saída',ponto_pausa:'Pausa da jornada',ponto_retorno:'Retorno da jornada',missao_inicio:'Início da missão',missao_apoio_inicio:'Início do apoio',missao_apoio_fim:'Confirmação do apoio',missao_fim:'Conclusão da missão',missao_pausa:'Pausa da missão',missao_retorno:'Retorno da missão',subtarefa_concluir:'Subtarefa concluída'};
     const offlineStates={pendente:'Aguardando conferência',conferido:'Evidência conferida',recusado:'Evidência recusada'};
     function offlineClear(){++offlineSeq;offlineBody.replaceChildren();offlineStatus.textContent='';offlineEquipe=false;offlinePendentes=true;offlineModo='evidencias';offlinePerfil=null;if(offlineDialog.open)offlineDialog.close();}
     offlineDialog.addEventListener('close',()=>{++offlineSeq;offlineBody.replaceChildren();offlineStatus.textContent='';});
@@ -156,7 +156,11 @@
         fora_jornada:'Atividade declarada fora da jornada',
         versao_missao:'Definição da missão mudou ou não foi confirmada',conflito_dispositivo:'Mais de uma cópia da missão',
         ponto_oficial_necessario:'Concilie primeiro a jornada oficial',periodo_xp:'Período anterior à regra vigente de XP',
-        missao_ja_conciliada:'Já existe lançamento oficial desta missão'
+        missao_ja_conciliada:'Já existe lançamento oficial desta missão',
+        ciclo_rotina:'Ocorrência da rotina já utilizada ou reinício não confirmado',
+        apoio_sem_confirmacao:'Falta confirmar o apoio após a conclusão do responsável',
+        intervalos_online:'Intervalos anteriores da execução online precisam de revisão',
+        pausa_coletiva:'Pausa de missão exige revisão individual, se disponível'
     };
     const gpsTexto=g=>g?.validado===true?'GPS declarado compatível com a área':({
         sem_leitura:'GPS indisponível',regra_alterada:'Área de ponto alterada',simulado:'GPS declarado simulado',
@@ -266,6 +270,55 @@
                     finally{if(atual())analisar.disabled=false;}
                 });
                 if(m.tarefa)missoes.append(analisar,detalhe);
+                if(m.tarefa&&admin&&offlineEquipe){
+                    const equipe=criar('div','');
+                    const grupo=action('Analisar equipe, rotina ou continuação',async()=>{
+                        if(!atual())return;
+                        grupo.disabled=true;equipe.replaceChildren(criar('p','','Consultando a execução…'));
+                        try{
+                            const params={p_empresa:empresa,p_dia:data,p_tarefa:String(m.tarefa)};
+                            const resposta=await cliente.rpc('suiri_previa_coletiva_offline_v1',params);
+                            if(!atual())return;
+                            const p=resposta.data;
+                            if(resposta.error||p?.dia!==data||p.tarefa!==String(m.tarefa))throw Error();
+                            equipe.replaceChildren(criar('h4','',p.recorrente?'Ocorrência da rotina':p.base==='em_andamento'?'Continuação de missão online':'Execução em equipe'),
+                                criar('p','','Início: '+offlineDate(p.inicio)),criar('p','','Conclusão: '+offlineDate(p.fim)));
+                            for(const pessoa of p.participantes||[]){
+                                equipe.append(criar('strong','',pessoa.nome||'Participante'),criar('p','',
+                                    (pessoa.id===p.responsavel?'Responsável':'Apoio')+' · '+offlineDuracao(pessoa.segundos)+' · '+(pessoa.confirmado?'Confirmado na evidência':'Falta confirmação')));
+                            }
+                            if(p.trilha?.length){
+                                const lista=criar('div','');const b=action('Comparar evidências da equipe',()=>{
+                                    if(lista.childElementCount){lista.replaceChildren();return;}
+                                    for(const e of p.trilha){
+                                        const nome=p.participantes?.find(x=>x.id===e.perfil)?.nome||'Integrante';
+                                        lista.append(criar('p','',nome+' · '+(offlineLabels[e.tipo]||'Ação')+' · '+offlineDate(e.hora)+' · recebido '+offlineDate(e.recebido_em)));
+                                    }
+                                });equipe.append(b,lista);
+                            }
+                            for(const erro of p.problemas||[])equipe.append(criar('p','',rotuloProblema(erro)));
+                            if(p.conciliada)equipe.append(criar('strong','','Execução já lançada oficialmente.'),criar('p','',p.recibo?.motivo||''));
+                            if(p.elegivel===true&&!p.conciliada){
+                                const check=criar('input','');check.type='checkbox';
+                                const label=criar('label','');label.append(check,document.createTextNode(' Conferi os participantes, horários declarados, checklist e aparelhos disponíveis.'));
+                                const motivo=criar('textarea','');motivo.placeholder='Justificativa da conciliação';motivo.maxLength=400;motivo.setAttribute('aria-label','Justificativa da equipe');
+                                const msg=criar('p','');msg.setAttribute('role','status');
+                                const enviar=action('Lançar execução oficial',async()=>{
+                                    if(!atual())return;
+                                    if(!check.checked||motivo.value.trim().length<5){msg.textContent='Confirme a conferência e justifique.';return;}
+                                    enviar.disabled=true;
+                                    try{
+                                        const resp=await cliente.rpc('suiri_conciliar_coletiva_offline_v1',{...params,p_previa:p.previa,p_motivo:motivo.value.trim()});
+                                        if(!atual())return;
+                                        if(resp.error||resp.data?.conciliada!==true)throw Error();
+                                        await offlineLoad();window.suiriCentral?.carregar?.(true);
+                                    }catch{if(atual()){msg.textContent='Prévia alterada ou lançamento indisponível. Consulte novamente.';enviar.disabled=false;}}
+                                });equipe.append(label,motivo,enviar,msg);
+                            }
+                        }catch{if(atual())equipe.replaceChildren(criar('p','','Conferência de equipe indisponível.'));}
+                        finally{if(atual())grupo.disabled=false;}
+                    });missoes.append(grupo,equipe);
+                }
                 if(admin&&m.concorrentes?.length){
                     const detalhes=criar('div','');
                     const mostrar=action('Comparar horários declarados',()=>{

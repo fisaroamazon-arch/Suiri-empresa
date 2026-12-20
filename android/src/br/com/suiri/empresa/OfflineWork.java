@@ -79,6 +79,8 @@ final class OfflineWork {
                 if(!m.getString("id").equals(e.optString("tarefa")))continue;
                 switch(e.optString("tipo")){
                     case "missao_inicio":state="em_andamento";responsible=true;participant=true;paused=false;break;
+                    case "missao_apoio_inicio":state="em_andamento";participant=true;responsible=false;paused=false;break;
+                    case "missao_apoio_fim":state="apoio_fim_local";participant=false;break;
                     case "missao_pausa":paused=true;break;
                     case "missao_retorno":paused=false;break;
                     case "subtarefa_concluir":done.add(e.optString("item"));break;
@@ -95,7 +97,7 @@ final class OfflineWork {
             }return true;
         }
         String status(){if(paused&&state.equals("em_andamento"))return "Pausada";
-            switch(state){case "pendente":return "Pendente";case "em_andamento":return "Em andamento";case "fim_local":return "Conclusão registrada localmente";default:return "Aguardando aprovação";}}
+            switch(state){case "pendente":return "Pendente";case "em_andamento":return "Em andamento";case "fim_local":return "Conclusão registrada localmente";case "apoio_fim_local":return "Apoio registrado localmente";default:return "Aguardando aprovação";}}
     }
     private Mission mission(String id)throws Exception{
         JSONArray missions=snapshot.getJSONArray("missoes");
@@ -124,10 +126,13 @@ final class OfflineWork {
         }
         if(m.blocked||!pointOK())return false;
         if(type.equals("missao_inicio"))return m.state.equals("pendente")&&m.m.optBoolean("pode_iniciar");
+        boolean fluxo=m.m.optInt("fluxo_missao")==2;
+        if(type.equals("missao_apoio_inicio"))return fluxo&&m.state.equals("pendente")&&m.m.optBoolean("pode_apoiar");
         if(!m.state.equals("em_andamento"))return false;
         if(type.equals("missao_pausa"))return m.responsible&&!m.paused;
         if(type.equals("missao_retorno"))return m.responsible&&m.paused;
-        if(type.equals("missao_fim"))return m.responsible&&!m.paused&&m.obligations();
+        if(type.equals("missao_apoio_fim"))return fluxo&&m.participant&&!m.responsible&&!m.paused;
+        if(type.equals("missao_fim"))return m.responsible&&!m.paused&&(m.obligations()||(fluxo&&m.m.optBoolean("itens_completos")));
         return type.equals("subtarefa_concluir")&&m.participant&&!m.paused&&item!=null
             &&!item.optString("id").isEmpty()&&!m.done.contains(item.optString("id"));
     }
@@ -172,6 +177,8 @@ final class OfflineWork {
         label("Cópia: "+DateFormat.getDateTimeInstance().format(new Date(snapshot.getLong("salvo"))),false);
         int pending=0;for(int i=0;i<rows.length();i++)if(!rows.getJSONObject(i).getBoolean("enviado"))pending++;
         label(pending+" ação(ões) ainda não enviada(s) desta cópia. Tudo aqui é provisório até conferência; não altera XP nem ponto oficial.",false);
+        int boot=android.provider.Settings.Global.getInt(activity.getContentResolver(),android.provider.Settings.Global.BOOT_COUNT,-1);
+        if(boot<0||boot!=snapshot.optInt("boot",-2))label("Aparelho reiniciado ou relógio não confirmado. Registros existentes preservados; novas ações exigem revisão de horário.",true);
         if(selected==null){
             String p=point();
             String status=p.equals("aberto")?"Em jornada":p.equals("pausado")?"Em descanso":p.equals("fechado")?"Saída registrada":p.equals("dispensado")?"Dispensado":p.equals("sem_registro")?"Sem entrada":"Indisponível";
@@ -196,7 +203,11 @@ final class OfflineWork {
             label(m.m.getString("titulo")+" · "+m.status(),true);
             if(m.blocked)label("Há evidência desta missão aguardando revisão.",false);
             if(!pointOK())label("Registre a entrada ou o retorno antes das ações de missão.",false);
+            if(m.m.optBoolean("recorrente"))label("Rotina · ocorrência da cópia atual. Nova ocorrência exige sincronização.",false);
             missionButton("Iniciar missão • provisório","missao_inicio",m);
+            if(can("missao_apoio_inicio",m,null))button("Apoiar esta missão • provisório",()->new android.app.AlertDialog.Builder(activity)
+                .setTitle("Registrar apoio").setMessage("Use apenas se um colega já iniciou esta missão na empresa. O apoio será conferido junto aos registros desse colega.")
+                .setNegativeButton("Cancelar",null).setPositiveButton("Registrar apoio",(d,w)->capture("missao_apoio_inicio",selected,null)).show());
             missionButton("Pausar missão","missao_pausa",m);
             missionButton("Retomar missão","missao_retorno",m);
             JSONArray a=m.m.getJSONArray("itens");
@@ -207,7 +218,15 @@ final class OfflineWork {
                 else label(text,false);
             }
             if(!m.m.optBoolean("itens_completos"))label("Checklist incompleto na cópia. Finalização bloqueada.",false);
-            missionButton("Finalizar missão • provisório","missao_fim",m);
+            if(can("missao_apoio_fim",m,null))button("Confirmar participação até a conclusão",()->new android.app.AlertDialog.Builder(activity)
+                .setTitle("Confirmar apoio").setMessage("Confirme somente depois de o responsável concluir de fato a missão. A confirmação não acrescenta XP depois da conclusão.")
+                .setNegativeButton("Cancelar",null).setPositiveButton("Confirmar",(d,w)->capture("missao_apoio_fim",selected,null)).show());
+            if(can("missao_fim",m,null)){
+                if(m.obligations())missionButton("Finalizar missão • provisório","missao_fim",m);
+                else button("Solicitar conclusão para conferência",()->new android.app.AlertDialog.Builder(activity)
+                    .setTitle("Checklist de equipe").setMessage("Use somente se os colegas já concluíram os itens restantes. A missão não será concluída oficialmente sem todas as subtarefas obrigatórias confirmadas.")
+                    .setNegativeButton("Cancelar",null).setPositiveButton("Registrar pedido",(d,w)->capture("missao_fim",selected,null)).show());
+            }
         }
     }
 }

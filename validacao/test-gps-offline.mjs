@@ -16,7 +16,7 @@ try{
 
     await db.exec('create role service_role');
     for(const nome of ['21_NOTIFICACOES_PUSH','22_NOTIFICACOES_DETALHADAS','28_PRIVACIDADE_DE_ALERTAS','41_CONCILIACAO_MISSOES_OFFLINE','41_CONCILIACAO_MISSOES_OFFLINE']) await db.exec(fs.readFileSync('banco/'+nome+'.sql','utf8'));
-    for(const nome of ['42_GPS_OFFLINE','42_GPS_OFFLINE'])await db.exec(fs.readFileSync('banco/'+nome+'.sql','utf8'));
+    for(const nome of ['42_GPS_OFFLINE','42_GPS_OFFLINE','43_MISSOES_COLETIVAS_OFFLINE'])await db.exec(fs.readFileSync('banco/'+nome+'.sql','utf8'));
     const [admin,pessoa,colega,externo]=Array.from({length:4},()=>crypto.randomUUID());
     for(const [i,u] of [admin,pessoa,colega,externo].entries()){
         await db.query('insert into auth.users(id,email) values($1,$2)',[u,'missao-offline'+i+'@example.test']);
