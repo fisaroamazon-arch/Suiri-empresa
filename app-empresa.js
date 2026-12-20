@@ -232,7 +232,7 @@ window.alternarTelas = function(tela, secaoGestao) {
     suiriDesenharNav(); suiriAplicarPermissoes();
     if (tela === 'relatorios') window.suiriPrepararRelatorios?.();
     if (tela !== 'gestao') window.fecharLeitorCameraGestao?.();
-    if (tela === 'operacao') window.atualizarConsumoSuiri?.(true);
+    if (tela === 'operacao') { window.atualizarConsumoSuiri?.(true); window.suiriCentral?.carregar(true); }
     if (tela === 'gestao') {
         suiriMostrarBlocoGestao(secaoGestao);
         if (suiriComercial()) window.carregarComercialSuiri();
@@ -382,10 +382,16 @@ window.suiriConferirAcessos = async function() {
     const empresa = empresaAtualId;
     if (!uid || !empresa || !perfilAtual || window.inicializacaoSuiri) return;
     const {data, error} = await cliente.rpc('suiri_acesso_empresa_v1');
+    let mudouParticipacao = false;
+    if (!error && typeof perfilAtual?.suiri_participa_missoes === 'boolean' && uid === usuarioAtual?.id && empresa === empresaAtualId) {
+        const p = await cliente.from('perfis').select('suiri_participa_missoes').eq('id',uid).eq('empresa_id',empresa).maybeSingle();
+        mudouParticipacao = !p.error && typeof p.data?.suiri_participa_missoes === 'boolean'
+            && p.data.suiri_participa_missoes !== perfilAtual?.suiri_participa_missoes;
+    }
     if (error || uid !== usuarioAtual?.id || empresa !== empresaAtualId) return;
     const campos = ['is_admin', 'is_socio', 'is_gerente', 'permissoes_socio', 'permissoes_gerente',
         'suiri_permissoes_individuais', 'pode_fechar_caixa'];
-    if (!data || campos.some(campo => JSON.stringify(data[campo]) !== JSON.stringify(perfilAtual[campo]))) {
+    if (!data || mudouParticipacao || campos.some(campo => JSON.stringify(data[campo]) !== JSON.stringify(perfilAtual[campo]))) {
         if (!data || (perfilAtual.is_admin && !data.is_admin)
             || window.permissoesSuiri().some(chave => !window.permissoesSuiri(data).includes(chave))) {
             document.querySelectorAll('dialog[open]').forEach(dialogo => dialogo.close());

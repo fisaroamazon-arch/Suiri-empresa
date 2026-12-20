@@ -1,0 +1,158 @@
+/* Central de comando: dados reais, escopo por sessão e permissões. */
+(() => {
+    'use strict';
+    const el = id => document.getElementById(id);
+    const painel = el('suiri-central');
+    if (!painel) return;
+    const fmt = new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});
+    const dia = (date = new Date()) => fmt.format(date);
+    const somarDia = (iso,n) => new Date(Date.parse(iso+'T12:00:00Z')+86400000*n).toISOString().slice(0,10);
+    const limite = iso => new Date(iso+'T00:00:00-03:00').toISOString();
+    const tem = chave => window.podeSuiri?.(chave) === true;
+    const any = chaves => chaves.some(tem);
+    const gestao = () => any(['inspecao','relatorios','tarefas','ponto','contas']);
+    const ids = t => [...new Set([t.assumido_por,...(Array.isArray(t.ajudantes) ? t.ajudantes : [])].filter(Boolean))];
+    const concluidas = (atuais, arquivo, f, uid) => {
+        const unicas = new Map();
+        for (const t of [...atuais,...arquivo.map(h=>({...h.registro,hora_fim:h.registro?.hora_fim || h.concluida_em}))]) {
+            if (!t.id || !Number.isFinite(Date.parse(t.hora_fim)) || (uid && !ids(t).includes(uid))) continue;
+            const d = dia(new Date(t.hora_fim));
+            if (d >= f.inicio && d <= f.fim) unicas.set(t.id+'|'+Date.parse(t.hora_fim),t);
+        }
+        return [...unicas.values()].sort((a,b)=>Date.parse(b.hora_fim)-Date.parse(a.hora_fim));
+    };
+    const intervalo = (modo, hoje, inicio, fim) => {
+        if (modo === 'semana') return {inicio:somarDia(hoje,-((new Date(hoje+'T12:00:00Z').getUTCDay()+6)%7)),fim:hoje};
+        if (modo === 'mes') return {inicio:hoje.slice(0,7)+'-01',fim:hoje};
+        if (modo === 'personalizado') return {inicio,fim};
+        return {inicio:hoje,fim:hoje};
+    };
+    function tempoFechado(p, f) {
+        const a=Date.parse(p.horario_entrada), b=Date.parse(p.horario_saida);
+        if (!Number.isFinite(a) || !Number.isFinite(b) || b<=a) return 0;
+        const i=Math.max(a, Date.parse(limite(f.inicio))), j=Math.min(b,Date.parse(limite(somarDia(f.fim,1))));
+        if (j<=i) return 0;
+        let descanso=0, ate=i;
+        for (const [x,y] of (Array.isArray(p.suiri_descansos)?p.suiri_descansos:[]).map(s=>[Math.max(i,Date.parse(s.inicio)),Math.min(j,s.fim?Date.parse(s.fim):j)]).filter(([x,y])=>y>x).sort((a,b)=>a[0]-b[0])) {
+            descanso+=Math.max(0,y-Math.max(x,ate)); ate=Math.max(ate,y);
+        }
+        return Math.max(0,j-i-descanso);
+    }
+    const duracao = ms => { const min=Math.floor(ms/60000); return Math.floor(min/60)+'h '+String(min%60).padStart(2,'0')+'min'; };
+    const dataCurta = iso => iso.slice(8,10)+'/'+iso.slice(5,7);
+    const status = el('suiri-central-status'), corpo=el('suiri-central-dados'), period=el('suiri-central-periodo');
+    let sessao='', modo='pessoal', sequencia=0, timer, ultima=0, ultimaVisao='';
+    const contexto = () => typeof usuarioAtual !== 'undefined' && usuarioAtual?.id && empresaAtualId && perfilAtual ? JSON.stringify([usuarioAtual.id,empresaAtualId]) : '';
+    async function linhas(q) {
+        const {data,error}=await window.todosRegistrosSuiri(q);
+        if (error) throw error; return data || [];
+    }
+    const criar = (tag,classe,txt) => {const n=document.createElement(tag); if(classe)n.className=classe;if(txt!=null)n.textContent=txt;return n;};
+    const grupo = titulo => {const s=criar('section','central-grupo');s.append(criar('h4','',titulo));return s;};
+    const kpi = (g,t,v,acao) => {
+        const b=criar(acao?'button':'div','central-kpi');if(acao){b.type='button';b.addEventListener('click',acao);}
+        b.append(criar('span','',t),criar('strong','',String(v)));g.append(b);
+    };
+    function barras(g, series) {
+        const max=Math.max(1,...series.map(s=>s[1]));
+        for (const [rotulo,v] of series) {const row=criar('div','central-barra');const linha=criar('div','central-legenda');linha.append(criar('span','',rotulo),criar('strong','',v));const trilho=criar('div','central-trilho');const barra=criar('div','central-fill');barra.style.width=(100*v/max)+'%';trilho.append(barra);row.append(linha,trilho);g.append(row);}
+    }
+    function graficoDias(tarefas,f) {
+        const dias=Math.round((Date.parse(f.fim)-Date.parse(f.inicio))/86400000)+1;
+        const passo=Math.max(1,Math.ceil(dias/12));
+        const series=Array.from({length:Math.ceil(dias/passo)},(_,i)=>[dataCurta(somarDia(f.inicio,i*passo))+(passo>1?'–'+dataCurta(somarDia(f.inicio,Math.min(dias-1,(i+1)*passo-1))):''),0]);
+        for(const t of tarefas){let ix=Math.floor((Date.parse(dia(new Date(t.hora_fim)))-Date.parse(f.inicio))/86400000/passo); if(series[ix])series[ix][1]++;}
+        return series;
+    }
+    async function carregar(forcar=false) {
+        const ctx=contexto();
+        if (!ctx) {++sequencia;sessao='';corpo.replaceChildren();status.textContent='';painel.hidden=true;return;}
+        if (sessao!==ctx) {
+            sessao=ctx;modo=gestao()?'empresa':'pessoal';period.value='hoje';ultima=0;
+            corpo.replaceChildren();el('suiri-central-inicio').value=el('suiri-central-fim').value=dia();
+        }
+        if (!gestao()) modo='pessoal';
+        painel.hidden=false;
+        el('suiri-central-visoes').hidden=!gestao();
+        painel.querySelectorAll('[data-central-visao]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.centralVisao===modo)));
+        el('suiri-central-datas').hidden=period.value!=='personalizado';
+        const hoje=dia(), f=intervalo(period.value,hoje,el('suiri-central-inicio').value,el('suiri-central-fim').value);
+        if (!f.inicio||!f.fim||f.inicio>f.fim||f.fim>hoje||Date.parse(f.fim)-Date.parse(f.inicio)>366*86400000) {++sequencia;corpo.replaceChildren();status.textContent='Escolha um período válido de até 367 dias, sem datas futuras.';return;}
+        if (!forcar && Date.now()-ultima<30000) return;
+        const diasPeriodo=Math.round((Date.parse(f.fim)-Date.parse(f.inicio))/86400000)+1;
+        const anterior={inicio:somarDia(f.inicio,-diasPeriodo),fim:somarDia(f.inicio,-1)};
+        const visao=JSON.stringify([ctx,modo,f.inicio,f.fim]);
+        const manterAberto=ultimaVisao===visao&&!!corpo.querySelector('details[open]');
+        ultimaVisao=visao;
+        const chamada=++sequencia;ultima=Date.now();
+        if(forcar||!corpo.childElementCount) corpo.replaceChildren();
+        if (!navigator.onLine){corpo.replaceChildren();status.textContent='Sem conexão: os indicadores não estão atualizados.';return;}
+        status.textContent='Atualizando resumo…';
+        const empresa=empresaAtualId, uid=usuarioAtual.id, pessoal=modo==='pessoal';
+        const verMissoes=pessoal || any(['tarefas','inspecao','relatorios']);
+        const verPonto=pessoal||any(['ponto','inspecao','relatorios']);
+        const pontoHistorico=pessoal||any(['ponto','relatorios','financeiro']);
+        const verContas=!pessoal&&tem('contas');
+        try {
+            const q=(t,c)=>cliente.from(t).select(c).eq('empresa_id',empresa);
+            const consultaPonto=(inicio,fim)=>{let p=q('livro_ponto','id,perfil_id,status_turno,data_registro,horario_entrada,horario_saida,suiri_descansos').gte('data_registro',inicio).lte('data_registro',fim);return linhas((pessoal?p.eq('perfil_id',uid):p).order('data_registro').order('id'));};
+            const [atual,final,arquivo,ponto,vivo,contas]=await Promise.all([
+                verMissoes?linhas(q('tarefas','id,titulo,status,assumido_por,ajudantes,destinado_a,setor_destinado,suiri_prazo_execucao,horario_limite_alerta,suiri_pausa_inicio').in('status',['pendente','em_andamento','aguardando_aprovacao']).order('id')):[],
+                verMissoes?linhas(q('tarefas','id,titulo,assumido_por,ajudantes,hora_fim,setor_destinado').eq('status','concluida').gte('hora_fim',limite(anterior.inicio)).lt('hora_fim',limite(somarDia(f.fim,1))).order('hora_fim').order('id')):[],
+                verMissoes?linhas(q('suiri_historico_tarefas','registro,concluida_em').gte('concluida_em',limite(anterior.inicio)).lt('concluida_em',limite(somarDia(f.fim,1))).order('concluida_em').order('id')):[],
+                verPonto&&pontoHistorico?consultaPonto(somarDia(f.inicio,-1),f.fim):[],
+                verPonto?consultaPonto(pontoHistorico?somarDia(hoje,-1):hoje,hoje):[],
+                verContas?linhas(q('contas_pagar','id,data_vencimento').eq('status','pendente').lte('data_vencimento',hoje).order('id')):[]
+            ]);
+            if (chamada!==sequencia||contexto()!==ctx) return;
+            corpo.replaceChildren();
+            const minhas=atual.filter(t=>!pessoal||ids(t).includes(uid)||t.destinado_a===uid);
+            const historico=concluidas(final,arquivo,f,pessoal?uid:null);
+            const agora=Date.now(), hora=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format();
+            const abertas=minhas.filter(t=>t.status==='em_andamento'||t.status==='pendente');
+            const atrasadas=abertas.filter(t=>!t.suiri_pausa_inicio&&((t.status==='em_andamento'&&Date.parse(t.suiri_prazo_execucao)<=agora)||(t.horario_limite_alerta&&t.horario_limite_alerta.slice(0,5)<=hora)));
+            const botaoTarefas=()=>el('secao-tarefas').scrollIntoView({behavior:'smooth'});
+            const aoVivo=grupo('Agora');const grid=criar('div','central-grid');
+            if(verMissoes && (!pessoal||perfilAtual.suiri_participa_missoes!==false)){
+                kpi(grid,'Pendentes',abertas.filter(t=>t.status==='pendente').length,botaoTarefas);
+                kpi(grid,'Em execução',abertas.filter(t=>t.status==='em_andamento').length,botaoTarefas);
+                kpi(grid,'Atrasadas',atrasadas.length,botaoTarefas);
+                kpi(grid,'Aguardando aprovação',minhas.filter(t=>t.status==='aguardando_aprovacao').length,botaoTarefas);
+            }
+            if(verPonto){
+                const abertos=vivo.filter(p=>p.horario_entrada&&!p.horario_saida);
+                const pausa=new Set(abertos.filter(p=>Array.isArray(p.suiri_descansos)&&p.suiri_descansos.some(d=>!d.fim)).map(p=>p.perfil_id));
+                kpi(grid,'Em expediente',new Set(abertos.map(p=>p.perfil_id)).size,pessoal?()=>el('cartao-registro-ponto').scrollIntoView():tem('inspecao')?()=>window.alternarTelas('painel'):null);
+                kpi(grid,'Em pausa',pausa.size, null);
+            }
+            if(verContas)kpi(grid,'Contas vencem até hoje',contas.length,()=>window.alternarTelas('gestao','pagar'));
+            aoVivo.append(grid);if(grid.childElementCount)corpo.append(aoVivo);
+            const intervaloG=grupo('Resumo · '+dataCurta(f.inicio)+' a '+dataCurta(f.fim));const metricas=criar('div','central-grid');
+            if(verMissoes)kpi(metricas,'Missões concluídas',historico.length,tem('relatorios')&&!pessoal?()=>window.alternarTelas('relatorios'):null);
+            if(verPonto&&pontoHistorico)kpi(metricas,'Horas de turnos encerrados',duracao(ponto.reduce((s,p)=>s+tempoFechado(p,f),0)),pessoal?()=>window.alternarTelas('perfil'):tem('relatorios')?()=>window.alternarTelas('relatorios'):null);
+            intervaloG.append(metricas);
+            if (verMissoes){
+                const anteriorTotal=concluidas(final,arquivo,anterior,pessoal?uid:null).length;
+                intervaloG.append(criar('h5','','Comparação de períodos'));
+                barras(intervaloG,[['Período selecionado',historico.length],['Período anterior ('+dataCurta(anterior.inicio)+'–'+dataCurta(anterior.fim)+')',anteriorTotal]]);
+                intervaloG.append(criar('h5','','Conclusões por data'));
+                barras(intervaloG,graficoDias(historico,f));
+                if(!pessoal&&historico.length){
+                    const setores=new Map();
+                    for(const t of historico){const setor=t.setor_destinado||'todos';setores.set(setor,(setores.get(setor)||0)+1);}
+                    intervaloG.append(criar('h5','','Conclusões por setor'));
+                    barras(intervaloG,[...setores].sort((a,b)=>b[1]-a[1]).map(([s,v])=>[window.suiriSegmentos?.rotulo(s,'Geral')||s,v]));
+                }
+                const detalhes=criar('details','central-concluidas');detalhes.open=manterAberto;detalhes.append(criar('summary','','Concluídas ('+historico.length+')'));const lista=criar('ul','');for(const t of historico.slice(0,50))lista.append(criar('li','',t.titulo||'Missão'));detalhes.append(lista);if(historico.length>50)detalhes.append(criar('p','','Mostrando as 50 mais recentes.'));intervaloG.append(detalhes);}
+            if(metricas.childElementCount)corpo.append(intervaloG);
+            status.textContent='Atualizado às '+hora+' · '+(pessoal?'Minha jornada':'Empresa');
+        }catch(err){if(chamada===sequencia&&contexto()===ctx){corpo.replaceChildren();status.textContent='Não foi possível consultar os indicadores. Tente atualizar.';ultima=0;}}
+    }
+    function agendar(forcar=false){clearTimeout(timer);timer=setTimeout(()=>void carregar(forcar),150);}
+    period.addEventListener('change',()=>void carregar(true));
+    painel.querySelectorAll('[data-central-visao]').forEach(b=>b.addEventListener('click',()=>{modo=b.dataset.centralVisao;void carregar(true);}));
+    el('suiri-central-datas').addEventListener('submit',e=>{e.preventDefault();void carregar(true);});
+    el('suiri-central-atualizar').addEventListener('click',()=>void carregar(true));
+    window.addEventListener('offline',()=>void carregar(true));window.addEventListener('online',()=>agendar(true));
+    window.suiriCentral={carregar:agendar,limpar:()=>{clearTimeout(timer);++sequencia;sessao='';ultima=0;ultimaVisao='';corpo.replaceChildren();status.textContent='';painel.hidden=true;},concluidas,intervalo,tempoFechado};
+})();

@@ -764,6 +764,7 @@ async function atualizarStatusTarefa(tarefa, dados, msgToast, antesDeAtualizar) 
 }
 
 window.verificarPontoParaOperar = function() {
+    if (perfilAtual?.suiri_participa_missoes === false) { window.mostrarToast("Seu perfil não participa de missões.", "erro"); return false; }
     if (descansoAberto(registroPontoAtual) && !registroPontoAtual.horario_saida) {
         window.mostrarToast('Finalize o momento de descanso antes de trabalhar nas tarefas.', 'erro');
         return false;
@@ -786,12 +787,12 @@ function missaoVisivel(tarefa) {
 }
 
 function podePegarMissao(tarefa) {
-    return tarefa?.status === 'pendente' && (!tarefa.assumido_por || tarefa.assumido_por === usuarioAtual.id)
+    return perfilAtual?.suiri_participa_missoes !== false && tarefa?.status === 'pendente' && (!tarefa.assumido_por || tarefa.assumido_por === usuarioAtual.id)
         && missaoVisivel(tarefa);
 }
 
 function podeUnirMissao(tarefa) {
-    return tarefa?.status === 'em_andamento' && !!tarefa.assumido_por && !tarefa.suiri_pausa_inicio
+    return perfilAtual?.suiri_participa_missoes !== false && tarefa?.status === 'em_andamento' && !!tarefa.assumido_por && !tarefa.suiri_pausa_inicio
         && !participaDaMissao(tarefa) && missaoVisivel(tarefa);
 }
 
@@ -1411,6 +1412,7 @@ window.carregarTarefas = async function({atualizarPainel = true, atualizarHistor
     window.verificarReinicioTarefasRecorrentes?.();
     window.desenharTarefas(cacheTarefas);
     window.aplicarEstadoSanfonasTarefas();
+    if (typeof suiriTelaAtual === "undefined" || suiriTelaAtual === "operacao") window.suiriCentral?.carregar();
 
     const painel = document.getElementById('conteudo-painel-ao-vivo');
     if (atualizarPainel && painel && !painel.classList.contains('oculto')) window.carregarPainelAoVivo();
@@ -2014,14 +2016,25 @@ window.carregarPainelAoVivo = async function() {
     ]);
     if (consulta !== consultaPainelAoVivo || uid !== usuarioAtual?.id || empresa !== empresaAtualId
         || error || !window.podeSuiri('inspecao')) return;
-    const funcionariosParaCards = (diretorio.data || Object.values(mapaPerfis)).filter(f => !f.is_admin && !f.is_socio)
-        .map(f => ({...mapaPerfis[f.id], ...f}));
+    const integrantes = (diretorio.data || Object.values(mapaPerfis)).map(f => ({...mapaPerfis[f.id], ...f}));
+    const participaExecucao = f => cacheTarefas.some(t => ['em_andamento','aguardando_aprovacao'].includes(t.status)
+        && (t.assumido_por === f.id || t.ajudantes?.includes(f.id)));
+    const funcionariosParaCards = integrantes.filter(f => (!f.is_admin && !f.is_socio)
+        || (f.suiri_participa_missoes === true && participaExecucao(f)));
+    // Em versões antigas do banco, sem o indicador, conservar a regra anterior.
+    // Uma vez migrado, a participação efetiva registrada vale no histórico,
+    // inclusive depois de o administrador desabilitar a execução de novas missões.
+    const podeAparecerHistorico = f => (!f.is_admin && !f.is_socio)
+        || typeof f.suiri_participa_missoes === 'boolean';
+    const visiveisHistorico = new Set(integrantes.filter(podeAparecerHistorico).map(f=>f.id));
     const visiveis = new Set(funcionariosParaCards.map(f => f.id));
     if (selFiltroColab) {
         const selecionado = selFiltroColab.value;
         selFiltroColab.replaceChildren(new Option('Todos os funcionários', 'todos'),
-            ...funcionariosParaCards.map(f => new Option(f.nome || 'Colaborador', f.id)));
-        selFiltroColab.value = visiveis.has(selecionado) ? selecionado : 'todos';
+            ...integrantes.filter(f=>(!f.is_admin&&!f.is_socio) || (podeAparecerHistorico(f) &&
+                (participaExecucao(f) || [...cacheTarefas,...(arquivo.data||[]).map(h=>h.registro).filter(Boolean)]
+                    .some(t=>t.status==='concluida'&&(t.assumido_por===f.id||t.ajudantes?.includes(f.id)))))).map(f => new Option(f.nome || 'Colaborador', f.id)));
+        selFiltroColab.value = [...selFiltroColab.options].some(o=>o.value===selecionado) ? selecionado : 'todos';
     }
     if (arquivo.error) console.warn('Histórico do Ao vivo indisponível:', arquivo.error.message);
     const identidadeProgresso = JSON.stringify([uid, empresa]);
@@ -2063,7 +2076,7 @@ window.carregarPainelAoVivo = async function() {
         const emExecucao = tarefasDoColaborador.filter(t => t.status === 'em_andamento');
         const tarefaEmAndamento = emExecucao[0] || tarefasDoColaborador[0];
 
-        if (bateuEntrada && !bateuSaida) {
+        if ((bateuEntrada && !bateuSaida) || (f.suiri_livre_ponto === false && emExecucao.length) || ((f.is_admin || f.is_socio) && emExecucao.length)) {
             let classeCard = 'colab-card-painel';
             const setorFuncionario = String(f.setor || '').toLowerCase().trim();
             const ehSetorFrente = (setorFuncionario === 'frente');
@@ -2072,7 +2085,7 @@ window.carregarPainelAoVivo = async function() {
                 ? `<span style="color:var(--cor-sucesso); font-weight:700;">🟢 Atendendo</span>`
                 : `<span style="color:var(--cor-sucesso); font-weight:700;">🟢 Afazeres gerais</span>`;
 
-            let textoAcao = textoPadraoSemTarefa;
+            let textoAcao = f.suiri_participa_missoes === false ? '<span>Em expediente · não participa de missões</span>' : textoPadraoSemTarefa;
 
             if (descansoAberto(regPonto)) {
                 textoAcao = '<strong>Em descanso</strong>';
@@ -2259,7 +2272,7 @@ window.carregarPainelAoVivo = async function() {
         const dataEvt = new Date(dataReferencia);
         if (dataEvt < inicioJanelaHoje || dataEvt > fimJanelaHoje) return;
 
-        const {responsavel, ids: participantesIds, info} = participantesPainel(t, visiveis);
+        const {responsavel, ids: participantesIds, info} = participantesPainel(t, visiveisHistorico);
         if (!participantesIds.length) return;
         const horaStr = dataEvt.toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
         
@@ -2289,7 +2302,7 @@ window.carregarPainelAoVivo = async function() {
         cacheTimelineOperacionalDia.push({
             colabId: responsavel,
             participantes: participantesIds,
-            visiveis,
+            visiveis: visiveisHistorico,
             tipo: 'tarefa',
             chave,
             tarefa: t,
