@@ -180,14 +180,31 @@
                          (!m.setor_destinado || m.setor_destinado === 'todos' || m.setor_destinado === perfil.setor))));
                 const habilitado=eventosNativos && !bloqueios?.error && bloqueios?.data?.habilitado===true;
                 const travadas=new Set(habilitado && Array.isArray(bloqueios.data.tarefas)?bloqueios.data.tarefas.map(String):[]);
+                let referencias={},politica=null;
+                if(habilitado){
+                    const ids=pessoais.filter(m=>m.status==='pendente'&&m.id!=null).slice(0,180).map(m=>String(m.id));
+                    const resultados=await Promise.allSettled([
+                        cliente.rpc('suiri_referencias_missoes_offline_v1',{p_empresa:String(empresa),p_tarefas:ids}),
+                        cliente.rpc('suiri_politica_gps_offline_v1',{p_empresa:String(empresa)})
+                    ]);
+                    if(!ativa())return false;
+                    const [r,g]=resultados.map(x=>x.status==='fulfilled'&&!x.value?.error?x.value?.data:null);
+                    if(r&&typeof r==='object')referencias=r;
+                    if(g?.exigir===true&&/^[a-f0-9]{64}$/.test(g.regra))politica=g;
+                }
                 const snapshot = {
                     usuario:String(uid), empresa:String(empresa), nome:texto(perfil.nome), nomeEmpresa:texto(e.data.nome_fantasia || e.data.razao_social || 'Sua empresa'),
                     ...(habilitado?{habilitado:true,ponto_bloqueado:bloqueios.data.ponto===true}:{}),
-                    missoes:pessoais.filter(m=>!habilitado||m.id!=null).slice(0,180).map(m => {
+                    ...(politica?{gps_exigido:true,gps_regra:politica.regra}:{}),
+                    missoes:pessoais.filter(m=>!habilitado||m.id!=null).slice(0,180).map(original => {
+                        const ref=referencias[String(original.id)];
+                        const valida=ref?.dados&&String(ref.dados.id)===String(original.id)&&String(ref.dados.empresa_id)===String(empresa)&&ref.dados.status==='pendente'&&/^[a-f0-9]{64}$/.test(ref.hash);
+                        const m=valida?ref.dados:original;
                         const itens=Array.isArray(m.subitens)?m.subitens:[];
                         const ids=itens.map(i=>texto(i.id,100));
                         return {
                             titulo:texto(m.titulo), status:statusMissao(m),
+                            ...(valida?{ref_missao:ref.hash}:{}),
                             ...(habilitado?{id:texto(m.id,100),status_code:m.status,execucao:texto(m.suiri_execucao_pontos,100),
                                 responsavel:m.assumido_por===uid,participa:m.assumido_por===uid||m.ajudantes?.includes(uid)===true,
                                 pode_iniciar:m.status==='pendente'&&(!m.assumido_por||m.assumido_por===uid),

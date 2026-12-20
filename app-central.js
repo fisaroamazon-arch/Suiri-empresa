@@ -117,6 +117,7 @@
                     criar('p','','Ocorrido (declarado): '+offlineDate(reg.ocorrido_em)),criar('p','','Recebido: '+offlineDate(reg.recebido_em)),criar('p','',offlineStates[reg.estado]||'Estado desconhecido'));
                 const avisos=[reg.relogio_suspeito?'Relógio não confirmado':null,!reg.referencia_atual?'Referência não confirmada':null,reg.possivel_conflito?'Possível conflito entre funcionários':null].filter(Boolean);
                 if(avisos.length)card.append(criar('strong','',avisos.join(' · ')));
+                if(reg.gps_selo)card.append(criar('p','',gpsTexto(reg.gps_selo)));
                 if(reg.motivo)card.append(criar('p','','Justificativa: '+reg.motivo));
                 if(admin&&offlineEquipe&&reg.estado==='pendente'){
                     const review=criar('div','');
@@ -146,14 +147,21 @@
         relogio:'Relógio ou horário não confirmado',referencia:'O registro de origem não é compatível',
         sequencia:'Sequência de ponto inválida',jornada_incompleta:'Entrada e saída completas necessárias',
         jornada_sem_tempo:'Jornada sem tempo válido',lote_incompleto_ou_multidia:'Faltam registros ou a jornada atravessa dias',
-        perfil_ou_contrato:'Perfil dispensado ou contrato exige outro fluxo',gps_ausente:'Empresa exige GPS; esta evidência não comprova localização',
+        perfil_ou_contrato:'Perfil dispensado ou contrato exige outro fluxo',gps_ausente:'Localização indisponível, imprecisa ou regra alterada',
         folha_fechada:'Já existe fechamento de pagamento no período',ponto_existente:'Já existe registro oficial ou sobreposição de turno',
         ja_conciliado:'Jornada já conciliada',missao_ausente:'Missão não encontrada',
         missao_alterada:'A missão já mudou ou não aceita este fluxo',evidencia_missao:'Evidência de missão inconsistente',
         sequencia_missao:'Sequência de missão inválida',missao_incompleta:'Execução incompleta',checklist:'Checklist não comprovado',
         conflito_equipe:'Possível conflito: mais de uma pessoa registrou esta missão',
-        fora_jornada:'Atividade declarada fora da jornada'
+        fora_jornada:'Atividade declarada fora da jornada',
+        versao_missao:'Definição da missão mudou ou não foi confirmada',conflito_dispositivo:'Mais de uma cópia da missão',
+        ponto_oficial_necessario:'Concilie primeiro a jornada oficial',periodo_xp:'Período anterior à regra vigente de XP',
+        missao_ja_conciliada:'Já existe lançamento oficial desta missão'
     };
+    const gpsTexto=g=>g?.validado===true?'GPS declarado compatível com a área':({
+        sem_leitura:'GPS indisponível',regra_alterada:'Área de ponto alterada',simulado:'GPS declarado simulado',
+        leitura_antiga:'Leitura GPS antiga',impreciso:'GPS impreciso',fora_ou_impreciso:'GPS fora da área ou impreciso'
+    }[g?.motivo]||'GPS não validado');
     const rotuloProblema=k=>problemasOffline[k]||'Revisão necessária';
     const offlineDuracao=v=>{if(v==null||!Number.isFinite(Number(v)))return 'Indisponível';
         const mins=Math.floor(Math.max(0,Number(v))/60);return Math.floor(mins/60)+'h '+String(mins%60).padStart(2,'0')+'min';};
@@ -218,10 +226,46 @@
             offlineBody.append(card);
             const missoes=criar('article','central-grupo');
             missoes.append(criar('h3','','Missões · análise provisória'),criar('p','','Tempo declarado compatível com a jornada, sem duplicar intervalos: '+offlineDuracao(plano.segundos_missao_compativeis)),
-                criar('p','','O bônus e o histórico oficial das missões não são alterados por esta prévia.'));
+                criar('p','','Analise cada missão individualmente. Somente o lançamento oficial atualiza o histórico e o XP.'));
             for(const m of plano.missoes||[]){
                 missoes.append(criar('strong','',m.titulo||'Missão'),criar('p','',offlineDuracao(m.segundos)+' · '+(m.compativel?'Sequência compatível':'Precisa de revisão')));
                 if(m.conflitos?.length)missoes.append(criar('p','',m.conflitos.map(rotuloProblema).join(' · ')));
+                const detalhe=criar('div','');
+                const analisar=action('Analisar conciliação da missão',async()=>{
+                    if(!atual())return;
+                    analisar.disabled=true;detalhe.replaceChildren(criar('p','','Consultando…'));
+                    try{
+                        const params={p_empresa:empresa,p_perfil:perfil,p_dia:data,p_tarefa:String(m.tarefa)};
+                        const r=await cliente.rpc('suiri_previa_missao_offline_v1',params);
+                        if(!atual())return;
+                        const p=r.data;
+                        if(r.error||p?.perfil_id!==perfil||p.dia!==data||p.tarefa!==String(m.tarefa))throw Error();
+                        detalhe.replaceChildren(criar('p','','Início: '+offlineDate(p.inicio)),
+                            criar('p','','Fim: '+offlineDate(p.fim)),criar('strong','','Tempo ativo: '+offlineDuracao(p.segundos_ativos)));
+                        if(p.conciliada)detalhe.append(criar('p','','Missão já lançada oficialmente.'),criar('p','',p.recibo?.motivo||''));
+                        for(const erro of p.problemas||[])detalhe.append(criar('p','',rotuloProblema(erro)));
+                        if(admin&&offlineEquipe&&p.elegivel===true&&!p.conciliada){
+                            const check=criar('input','');check.type='checkbox';
+                            const label=criar('label','');label.append(check,document.createTextNode(' Conferi a execução e os outros aparelhos disponíveis; horários são declarados.'));
+                            const motivo=criar('textarea','');motivo.placeholder='Justificativa da conferência';motivo.maxLength=400;motivo.setAttribute('aria-label','Justificativa da missão');
+                            const msg=criar('p','');msg.setAttribute('role','status');
+                            const aplicar=action('Lançar missão oficial',async()=>{
+                                if(!atual())return;
+                                if(!check.checked||motivo.value.trim().length<5){msg.textContent='Confirme a verificação e informe a justificativa.';return;}
+                                aplicar.disabled=true;
+                                try{
+                                    const resp=await cliente.rpc('suiri_conciliar_missao_offline_v1',{...params,p_previa:p.previa,p_motivo:motivo.value.trim()});
+                                    if(!atual())return;
+                                    if(resp.error||resp.data?.conciliada!==true)throw Error();
+                                    await offlineLoad();window.suiriCentral?.carregar?.(true);
+                                }catch{if(atual()){msg.textContent='Não foi possível confirmar. Confira a prévia novamente.';aplicar.disabled=false;}}
+                            });
+                            detalhe.append(label,motivo,aplicar,msg);
+                        }
+                    }catch{if(atual())detalhe.replaceChildren(criar('p','','Conciliação indisponível.'));}
+                    finally{if(atual())analisar.disabled=false;}
+                });
+                if(m.tarefa)missoes.append(analisar,detalhe);
                 if(admin&&m.concorrentes?.length){
                     const detalhes=criar('div','');
                     const mostrar=action('Comparar horários declarados',()=>{
@@ -235,7 +279,7 @@
             }
             offlineBody.append(missoes);
             const timeline=criar('article','central-grupo');timeline.append(criar('h3','','Evidências do dia'));
-            for(const e of plano.evidencias||[])timeline.append(criar('p','',offlineDate(e.ocorrido_em)+' · '+(offlineLabels[e.tipo]||'Ação')+' · '+(e.descricao||'')+' · '+(offlineStates[e.estado]||'')));
+            for(const e of plano.evidencias||[])timeline.append(criar('p','',offlineDate(e.ocorrido_em)+' · '+(offlineLabels[e.tipo]||'Ação')+' · '+(e.descricao||'')+' · '+(offlineStates[e.estado]||'')+(e.gps?' · '+gpsTexto(e.gps):'')));
             offlineBody.append(timeline);
         }catch{if(atual())offlineStatus.textContent='Conciliação indisponível. Confira a conexão e a habilitação do módulo no servidor.';}
     }

@@ -1,7 +1,6 @@
 package br.com.suiri.empresa;
 
 import android.content.Context;
-import android.os.SystemClock;
 import android.provider.Settings;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
@@ -71,7 +70,7 @@ final class OfflineJournal {
         try { out.write(iv); out.write(encrypted); f.finishWrite(out); }
         catch(Exception error){ f.failWrite(out); throw error; }
     }
-    synchronized JSONObject append(JSONObject snapshot, String type, JSONObject mission, JSONObject item) throws Exception {
+    synchronized JSONObject append(JSONObject snapshot, String type, JSONObject mission, JSONObject item, long ocorrido, long elapsedAt, JSONObject gps) throws Exception {
         String user=snapshot.getString("usuario"), company=snapshot.getString("empresa"), lot=snapshot.getString("lote");
         String key=scope(user,company); JSONArray rows=read(key); int seq=0;
         for(int i=0;i<rows.length();i++){
@@ -81,7 +80,7 @@ final class OfflineJournal {
         if(seq>=500) throw new IllegalStateException("Limite de ações desta cópia");
         int boot=Settings.Global.getInt(context.getContentResolver(),Settings.Global.BOOT_COUNT,-1);
         boolean sameBoot=boot>=0 && boot==snapshot.getInt("boot");
-        long now=System.currentTimeMillis(), elapsed=SystemClock.elapsedRealtime()-snapshot.getLong("decorrido");
+        long now=ocorrido, elapsed=elapsedAt-snapshot.getLong("decorrido");
         if(!sameBoot) elapsed=Math.max(0,now-snapshot.getLong("salvo"));
         JSONObject e=new JSONObject().put("id",UUID.randomUUID().toString()).put("lote",lot)
             .put("ordem",seq+1).put("tipo",type).put("tarefa",mission==null?"":mission.getString("id"))
@@ -90,6 +89,8 @@ final class OfflineJournal {
             .put("estado_base",mission==null?snapshot.optString("ponto_estado",""):mission.optString("status_code",""))
             .put("ocorrido_ms",now).put("captura_ms",snapshot.getLong("salvo")).put("decorrido_ms",Math.max(0,elapsed))
             .put("boot_igual",sameBoot);
+        if(mission!=null && mission.optString("ref_missao").matches("[a-f0-9]{64}"))e.put("ref_missao",mission.getString("ref_missao"));
+        if(gps!=null)e.put("gps",gps);
         rows.put(new JSONObject().put("evento",e).put("enviado",false));
         write(key,rows); // durable before displaying provisional success
         return e;
@@ -115,7 +116,7 @@ final class OfflineJournal {
         for(int i=0;i<events.length();i++){
             JSONObject row=events.getJSONObject(i);
             if(id.equals(row.getJSONObject("evento").getString("id"))){
-                if(!row.getBoolean("enviado")){row.put("enviado",true);write(key,events);}
+                if(!row.getBoolean("enviado")){row.put("enviado",true);row.getJSONObject("evento").remove("gps");write(key,events);}
                 return true;
             }
         }
