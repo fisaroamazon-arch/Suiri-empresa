@@ -4,6 +4,6 @@ window.suiriConfig = Object.freeze({
     "supabaseKey": "sb_publishable_0onO7SyfD4FyVlvatG4WOA_8AtNGw-m",
     "siteAuth": "https://fisaroamazon-arch.github.io/Suiri-empresa/",
     "downloadApk": true,
-    "versaoApp": "4.4.41",
-    "versao": "50b7a028ee62-c901469b8bf0"
+    "versaoApp": "4.4.42",
+    "versao": "53ef90e82b46-314408a0bdef"
 });
