@@ -62,6 +62,74 @@
         if (error) throw error; return data || [];
     }
     const criar = (tag,classe,txt) => {const n=document.createElement(tag); if(classe)n.className=classe;if(txt!=null)n.textContent=txt;return n;};
+    // Evidências offline: consulta explícita e revisão, sem alterar os registros oficiais.
+    const offlineBtn=criar('button','btn-secundario','Registros offline');
+    offlineBtn.type='button';offlineBtn.id='suiri-central-offline';status.before(offlineBtn);
+    const offlineDialog=criar('dialog','');offlineDialog.id='suiri-eventos-offline';
+    offlineDialog.setAttribute('aria-labelledby','suiri-eventos-offline-titulo');
+    offlineDialog.style.cssText='width:min(92vw,640px);max-height:85vh;overflow:auto;border:1px solid var(--borda,#9bb9ba);border-radius:18px;padding:20px;color:inherit;background:var(--card,#f4fafa)';
+    const offlineTitle=criar('h2','','Registros offline');offlineTitle.id='suiri-eventos-offline-titulo';
+    const offlineInfo=criar('p','','Os horários são declarados no aparelho. Conferir uma evidência não altera o Livro ponto, as missões ou o XP oficiais.');
+    const offlineControls=criar('div','');offlineControls.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:12px 0';
+    const offlineStatus=criar('p','','');offlineStatus.setAttribute('role','status');
+    const offlineBody=criar('div','');
+    const action=(label,fn)=>{const b=criar('button','btn-secundario',label);b.type='button';b.addEventListener('click',fn);return b;};
+    let offlineSeq=0, offlineEquipe=false, offlinePendentes=true;
+    const offlineClose=action('Fechar',()=>offlineDialog.close());
+    const offlineTeam=action('Ver equipe',()=>{offlineEquipe=!offlineEquipe;void offlineLoad();});
+    const offlineFilter=action('Ver todas',()=>{offlinePendentes=!offlinePendentes;void offlineLoad();});
+    offlineControls.append(offlineTeam,offlineFilter,action('Atualizar',()=>void offlineLoad()),offlineClose);
+    offlineDialog.append(offlineTitle,offlineInfo,offlineControls,offlineStatus,offlineBody);document.body.append(offlineDialog);
+    const offlineDate=v=>Number.isFinite(Date.parse(v))?new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'medium',timeZone:'America/Sao_Paulo'}).format(new Date(v)):'Indisponível';
+    const offlineLabels={ponto_entrada:'Entrada',ponto_saida:'Saída',ponto_pausa:'Pausa da jornada',ponto_retorno:'Retorno da jornada',missao_inicio:'Início da missão',missao_fim:'Conclusão da missão',missao_pausa:'Pausa da missão',missao_retorno:'Retorno da missão',subtarefa_concluir:'Subtarefa concluída'};
+    const offlineStates={pendente:'Aguardando conferência',conferido:'Evidência conferida',recusado:'Evidência recusada'};
+    function offlineClear(){++offlineSeq;offlineBody.replaceChildren();offlineStatus.textContent='';offlineEquipe=false;offlinePendentes=true;if(offlineDialog.open)offlineDialog.close();}
+    offlineDialog.addEventListener('close',()=>{++offlineSeq;offlineBody.replaceChildren();offlineStatus.textContent='';});
+    offlineBtn.addEventListener('click',()=>{if(!contexto())return;offlineEquipe=false;offlinePendentes=true;offlineDialog.showModal();void offlineLoad();});
+    async function offlineLoad(){
+        const ctx=contexto(), chamada=++offlineSeq;
+        if(!ctx||!offlineDialog.open)return;
+        const admin=!!perfilAtual.is_admin;offlineEquipe=admin&&offlineEquipe;
+        offlineTeam.hidden=!admin;offlineTeam.textContent=offlineEquipe?'Meus registros':'Ver equipe';
+        offlineFilter.textContent=offlinePendentes?'Ver todos':'Só pendentes';
+        offlineBody.replaceChildren();offlineStatus.textContent='Consultando registros…';
+        const atual=()=>offlineDialog.open&&chamada===offlineSeq&&contexto()===ctx;
+        try{
+            const r=await cliente.rpc('suiri_listar_eventos_offline_v1',{p_equipe:offlineEquipe,p_pendentes:offlinePendentes});
+            if(!atual())return;
+            if(r.error||!Array.isArray(r.data))throw Error();
+            offlineStatus.textContent=r.data.length?(r.data.length===200?'Primeiros 200 registros · ':'')+(offlineEquipe?'Equipe':'Meus registros')+' · ordem de horário declarado':'Nenhum registro neste filtro.';
+            for(const reg of r.data){
+                const info=reg.evento||{},card=criar('article','central-grupo');
+                card.append(criar('h3','',offlineLabels[info.tipo]||'Ação offline'),criar('strong','',info.descricao||'Registro'),criar('p','',reg.nome||'Funcionário'),
+                    criar('p','','Ocorrido (declarado): '+offlineDate(reg.ocorrido_em)),criar('p','','Recebido: '+offlineDate(reg.recebido_em)),criar('p','',offlineStates[reg.estado]||'Estado desconhecido'));
+                const avisos=[reg.relogio_suspeito?'Relógio não confirmado':null,!reg.referencia_atual?'Referência não confirmada':null,reg.possivel_conflito?'Possível conflito entre funcionários':null].filter(Boolean);
+                if(avisos.length)card.append(criar('strong','',avisos.join(' · ')));
+                if(reg.motivo)card.append(criar('p','','Justificativa: '+reg.motivo));
+                if(admin&&offlineEquipe&&reg.estado==='pendente'){
+                    const review=criar('div','');
+                    const escolher=estado=>{
+                        const motivo=criar('textarea','');motivo.placeholder='Justificativa obrigatória';motivo.setAttribute('aria-label','Justificativa');motivo.maxLength=400;
+                        const feedback=criar('p','','');feedback.setAttribute('role','status');
+                        const confirmar=action(estado==='conferido'?'Confirmar conferência':'Confirmar recusa',async()=>{
+                            if(!atual()||motivo.value.trim().length<5){feedback.textContent='Informe pelo menos 5 caracteres.';return;}
+                            confirmar.disabled=true;
+                            try{
+                                const rr=await cliente.rpc('suiri_revisar_evento_offline_v1',{p_perfil:reg.perfil_id,p_id:reg.id,p_estado:estado,p_motivo:motivo.value.trim()});
+                                if(!atual())return;
+                                if(rr.error||rr.data!==true)throw Error();
+                                void offlineLoad();
+                            }catch{if(atual()){feedback.textContent='Não foi possível registrar a revisão. Atualize e tente novamente.';confirmar.disabled=false;}}
+                        });
+                        review.replaceChildren(motivo,confirmar,action('Cancelar',()=>review.replaceChildren()),feedback);
+                    };
+                    card.append(action('Conferir evidência',()=>escolher('conferido')),action('Recusar',()=>escolher('recusado')),review);
+                }
+                offlineBody.append(card);
+            }
+        }catch{if(atual())offlineStatus.textContent='Consulta indisponível. Confira a conexão e se o módulo foi habilitado no servidor.';}
+    }
+    window.suiriEventosOffline={atualizar:()=>{if(offlineDialog.open)void offlineLoad();},limpar:offlineClear};
     const grupo = titulo => {const s=criar('section','central-grupo');s.append(criar('h4','',titulo));return s;};
     const kpi = (g,t,v,acao) => {
         const b=criar(acao?'button':'div','central-kpi');if(acao){b.type='button';b.addEventListener('click',acao);}
@@ -190,5 +258,6 @@
     el('suiri-central-atualizar').addEventListener('click',()=>void carregar(true));
     window.addEventListener('offline',()=>void carregar(true));window.addEventListener('online',()=>agendar(true));
     document.addEventListener('visibilitychange',()=>{if(!document.hidden&&emFoco())agendar(true);});
-    window.suiriCentral={carregar:agendar,abrirSecao,limpar:()=>{window.suiriInteligente?.limpar();clearTimeout(timer);++sequencia;sessao='';ultima=0;ultimaVisao='';secao='resumo';for(const b of pagina.querySelectorAll('[data-central-secao]')){const ativa=b.dataset.centralSecao==='resumo';b.setAttribute('aria-pressed',String(ativa));el(b.getAttribute('aria-controls')).hidden=!ativa;}corpo.replaceChildren();status.textContent='';painel.hidden=true;},concluidas,intervalo,tempoFechado};
+    window.suiriCentral={carregar:agendar,abrirSecao,limpar:()=>{offlineClear();window.suiriInteligente?.limpar();clearTimeout(timer);++sequencia;sessao='';ultima=0;ultimaVisao='';secao='resumo';for(const b of pagina.querySelectorAll('[data-central-secao]')){const ativa=b.dataset.centralSecao==='resumo';b.setAttribute('aria-pressed',String(ativa));el(b.getAttribute('aria-controls')).hidden=!ativa;}corpo.replaceChildren();status.textContent='';painel.hidden=true;},concluidas,intervalo,tempoFechado};
 })();
+
