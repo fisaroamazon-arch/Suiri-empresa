@@ -68,6 +68,37 @@ liberar({data:{},error:null});await q;assert.equal(fila().length,1);assert.equal
 operacao=async()=>({error:null});await w.processarFilaOffline();assert.equal(fila().length,0);
 console.log('Fila: nova ação gravada durante envio não se perde PASS');
 
+w.enviarAlteracaoTarefaSuiri=p=>{chamadas.push(['missao',p.id]);return Promise.resolve({data:p.id==='m2' ? {id:p.id} : null,error:null});};
+w.enviarConclusaoTarefaSuiri=p=>{chamadas.push(['concluir',p.id]);return Promise.resolve({data:{id:p.id},error:null});};
+w.celebrarConclusaoSuiri=()=>{throw new Error('Não celebrar missão que aguarda revisão');};
+online(false);
+await enfileirar('tarefa_update',{id:'m1',dados:{status:'em_andamento',hora_inicio:'2026-12-20T08:00:00Z'}});
+await enfileirar('tarefa_concluir',{id:'m1',dados:{status:'concluida',hora_fim:'2026-12-20T08:20:00Z'}});
+await enfileirar('tarefa_update',{id:'m2',dados:{status:'em_andamento'}});
+await enfileirar('vale_insert',{valor:45});
+const originais=obter().slice(0,2);
+online(true);operacao=async()=>({error:null});const aAntes=chamadas.length;
+await w.processarFilaOffline();
+assert.deepEqual(chamadas.slice(aAntes).map(c=>c[0]),['missao','missao','vales']);
+assert.equal(fila().length,2);
+assert.equal(fila()[0].revisao_missao.motivo,'servidor_nao_confirmou');
+assert.equal(fila()[1].revisao_missao.motivo,'acao_relacionada');
+for(let i=0;i<2;i++){
+    assert.equal(obter()[i].timestamp,originais[i].timestamp);
+    assert.deepEqual(obter()[i].payload,originais[i].payload);
+}
+assert.match(el('texto-offline-status').textContent,/2 ação\(ões\) de missão em revisão/);
+el('suiri-fila-abrir').click();
+assert.match(el('suiri-fila-lista').textContent,/Alteração de missão \(em revisão\)/);
+assert.equal(el('suiri-fila-tentar').disabled,true);
+const aRepetir=chamadas.length;await w.processarFilaOffline();assert.equal(chamadas.length,aRepetir);
+assert.equal(fila().length,2);
+w.usuarioAtual={id:'bia'};w.empresaAtualId='b';w.atualizarIndicadorOffline();assert.equal(fila().length,0);
+w.usuarioAtual={id:'ana'};w.empresaAtualId='a';w.atualizarIndicadorOffline();assert.equal(fila().length,2);
+assert.match(el('texto-offline-status').textContent,/em revisão/);
+w.localStorage.removeItem(chave());
+console.log('Fila: conflito não confirmado preserva horas e dependências; vale independente sincroniza, sem XP nem nova tentativa automática PASS');
+
 w.adicionarFilaOffline('tipo_desconhecido',{});const antesDesconhecido=chamadas.length;await w.processarFilaOffline();assert.equal(chamadas.length,antesDesconhecido);assert.equal(fila().length,1);
 assert.match(el('texto-offline-status').textContent,/envio interrompido/);w.close();
 console.log('Fila: operação desconhecida mantida em vez de descartar PASS');
