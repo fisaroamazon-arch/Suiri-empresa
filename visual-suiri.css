@@ -1989,3 +1989,120 @@ html[data-movimento="reduzido"] dialog::backdrop {
 #central-aprovacoes-contador{margin-left:6px;font-weight:800;color:var(--cor-erro)}
 #central-secao-solicitacoes > *{margin-bottom:12px}
 #central-secao-solicitacoes #secao-compras{background:var(--vidro-bg);border:var(--vidro-borda);border-radius:14px;padding:13px}
+
+/* 4.4.39: controles compartilhados, acessíveis e consistentes nos três temas. */
+select.suiri-select-nativo {
+    position:absolute!important;inline-size:1px!important;block-size:1px!important;
+    min-height:0!important;min-width:0!important;max-width:1px!important;
+    margin:0!important;padding:0!important;border:0!important;overflow:hidden!important;
+    opacity:0!important;clip-path:inset(50%);pointer-events:none!important;
+}
+button.suiri-select-trigger {
+    display:flex;align-items:center;justify-content:space-between;gap:9px;
+    box-sizing:border-box;min-width:0;min-height:44px;max-width:100%;
+    width:100%;flex:0 1 auto;margin:0;padding:9px 12px;
+    background:var(--input-bg);color:var(--cor-texto);border:1px solid var(--line);
+    border-radius:12px;text-align:left;font:500 13px/1.35 Inter,system-ui,sans-serif;
+    box-shadow:none;touch-action:manipulation;
+}
+.suiri-select-trigger[hidden], #suiri-seletor-modal [hidden]{display:none!important}
+.suiri-select-trigger:disabled{opacity:.55;cursor:not-allowed}
+.suiri-select-trigger[aria-expanded=true]{border-color:var(--cor-primaria);background:var(--accent-soft)}
+.suiri-select-trigger[aria-invalid=true]{border-color:var(--cor-erro)}
+.suiri-select-valor{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.suiri-select-seta{width:9px;height:9px;flex:none;border:solid var(--accent-text);border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 2px 4px}
+.suiri-form label > .suiri-select-trigger{display:flex;width:100%;margin:0}
+.suiri-filtros > .suiri-select-trigger{width:auto;flex:1 1 130px}
+.flex-linha-mobile > .suiri-select-trigger,.suiri-missao-escolha > .suiri-select-trigger{width:auto;flex:1 1 0}
+.central-periodo > .suiri-select-trigger{flex:1;width:auto}
+.funcionarios-admin button.suiri-select-trigger{font-size:13px;min-height:44px}
+
+#suiri-seletor-modal {
+    color:var(--cor-texto);background:var(--vidro-bg);font-family:Inter,system-ui,sans-serif;font-size:13px;
+    border:1px solid var(--line);border-radius:20px;
+    width:min(calc(100% - 28px),480px);max-width:480px;
+    max-height:min(82dvh,690px);padding:16px;
+    box-sizing:border-box;margin:auto;inset:0;overflow:hidden;
+    box-shadow:var(--janela-sombra);overscroll-behavior:contain;
+}
+#suiri-seletor-modal[open]{display:flex;flex-direction:column;gap:9px}
+#suiri-seletor-modal::backdrop{background:var(--janela-fundo)}
+.suiri-seletor-cabecalho{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none}
+#suiri-seletor-modal h2{font:700 19px/1.25 Inter,system-ui,sans-serif;margin:0;overflow-wrap:anywhere}
+#suiri-seletor-modal .suiri-seletor-fechar{flex:none;width:44px;height:44px;min-height:44px;margin:0;padding:0;border-radius:12px;font:500 26px/1 Inter,system-ui,sans-serif;background:var(--surface-subtle);color:var(--accent-text);border:1px solid var(--line)}
+.suiri-seletor-instrucao,.suiri-seletor-contagem{margin:0;font-size:12px;color:var(--texto-suave)}
+.suiri-seletor-contagem:empty{display:none}
+.suiri-seletor-busca{display:block;flex:none}
+#suiri-seletor-modal .suiri-seletor-busca input{width:100%;margin:0;min-height:44px;font:500 14px/1.3 Inter,system-ui,sans-serif;padding:10px 12px;box-sizing:border-box}
+.suiri-seletor-lista{min-height:0;overflow:auto;overscroll-behavior:contain;display:grid;gap:7px;padding:2px;scrollbar-width:thin}
+#suiri-seletor-modal .suiri-seletor-opcao {
+    display:flex;align-items:center;gap:12px;width:100%;min-height:48px;box-sizing:border-box;padding:11px 12px;margin:0;
+    background:var(--input-bg);border:1px solid var(--line);border-radius:12px;color:var(--cor-texto);
+    text-align:start;font:550 14px/1.35 Inter,system-ui,sans-serif;cursor:pointer;white-space:normal;
+}
+#suiri-seletor-modal .suiri-seletor-opcao.selecionada {background:var(--accent-soft);border-color:var(--cor-primaria);color:var(--accent-text)}
+#suiri-seletor-modal :is(button:disabled,label:has(input:disabled)){opacity:.48;cursor:not-allowed}
+.suiri-seletor-rotulo{display:grid;gap:3px;flex:1;min-width:0;overflow-wrap:anywhere}
+.suiri-seletor-nome{font-weight:650}
+.suiri-seletor-descricao{font-size:12px;font-weight:450;color:var(--texto-suave)}
+.suiri-seletor-marca{font-size:19px;color:var(--accent-text);font-weight:800;flex:none}
+#suiri-seletor-modal .suiri-seletor-opcao input[type=checkbox]{width:21px;height:21px;flex:none;margin:0;accent-color:var(--cor-botao)}
+.suiri-seletor-grupo{font-size:12px;font-weight:700;color:var(--texto-suave);margin:5px 0 0;padding:3px}
+.suiri-seletor-vazio{font-size:13px;text-align:center;color:var(--texto-suave);padding:20px 4px}
+.suiri-seletor-acoes{display:flex;gap:8px;flex:none;padding-top:7px;border-top:1px solid var(--line)}
+#suiri-seletor-modal :is(.suiri-seletor-cancelar,.suiri-seletor-aplicar,.suiri-seletor-mais){min-height:44px;padding:10px 12px;margin:0;flex:1;border:1px solid var(--line);border-radius:12px;font:650 13px/1.35 Inter,system-ui,sans-serif;background:var(--surface-subtle);color:var(--accent-text)}
+#suiri-seletor-modal .suiri-seletor-aplicar{background:var(--cor-botao);color:#fff;border-color:transparent}
+@media(max-width:560px){
+    #suiri-seletor-modal{inset:auto 0 0;width:100%;max-width:100%;margin:0;border-radius:22px 22px 0 0;border-bottom:0;max-height:min(86dvh,690px);padding:16px 14px calc(14px + env(safe-area-inset-bottom));}
+}
+
+/* <summary> continua com a semântica nativa de divulgação (teclado, open e toggle),
+   mas recebe tratamento de botão completo; os cartões complexos mantêm seu conteúdo. */
+details > summary[data-suiri-expansao]{list-style:none;cursor:pointer;box-sizing:border-box;position:relative}
+details > summary[data-suiri-expansao]::-webkit-details-marker{display:none}
+details > summary[data-suiri-expansao]::marker{content:''}
+details > summary[data-suiri-expansao="botao"]{
+    display:flex;align-items:center;gap:8px;min-height:44px;width:100%;
+    padding:10px 12px;margin:5px 0;color:var(--accent-text);font-weight:650;font-size:13px;
+    background:var(--surface-subtle);border:1px solid var(--line);border-radius:12px;
+    white-space:normal;overflow-wrap:anywhere;
+}
+details > summary[data-suiri-expansao="botao"]::after{
+    content:'+';flex:none;margin-inline-start:auto;display:grid;place-items:center;
+    width:23px;height:23px;border-radius:8px;background:var(--accent-soft);color:var(--accent-text);font:650 18px/1 Inter,system-ui,sans-serif;
+}
+details[open] > summary[data-suiri-expansao="botao"]{background:var(--accent-soft);border-color:var(--cor-primaria)}
+details[open] > summary[data-suiri-expansao]::after{content:'−'}
+details > summary[data-suiri-expansao="cartao"]{padding-inline-end:34px}
+details > summary[data-suiri-expansao="cartao"]::after{
+    content:'+';position:absolute;inset:8px 3px auto auto;width:24px;height:24px;
+    display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;transform:none;
+    background:var(--accent-soft);color:var(--accent-text);font:650 17px/1 Inter,system-ui,sans-serif;
+}
+details[open] > summary[data-suiri-expansao="cartao"]::after{content:'−';transform:none}
+.suiri-mural > summary[data-suiri-expansao]{margin:0;border:0}
+#conteudo-configuracoes .suiri-config-grupo > summary{display:none}
+
+/* A faixa mostra onde o usuário está sem que o botão flutuante sobreponha títulos. */
+#suiri-menu-contexto{display:none}
+#suiri-menu-abrir.suiri-menu-no-canto + #suiri-menu-contexto{
+    display:flex;align-items:center;position:fixed;z-index:19;inset:env(safe-area-inset-top,0px) 0 auto;
+    height:var(--suiri-tamanho-botao-menu);box-sizing:border-box;padding-inline-start:calc(var(--suiri-tamanho-botao-menu) + env(safe-area-inset-left,0px) + 12px);
+    background:var(--vidro-bg);border-bottom:1px solid var(--line);color:var(--cor-texto);
+    pointer-events:none;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+html[data-suiri-plataforma="android"] #suiri-menu-abrir.suiri-menu-no-canto + #suiri-menu-contexto{top:0}
+html{scroll-padding-top:56px}
+#comercial-suiri .suiri-kpis{margin:12px 0;gap:6px}
+#comercial-suiri .suiri-kpis > div{min-width:0;padding:10px 9px;gap:5px}
+#comercial-suiri .suiri-kpis strong{font-size:clamp(14px,4vw,20px);line-height:1.25;overflow-wrap:anywhere}
+#comercial-suiri .suiri-kpis > div > span:not(.suiri-kpi-icone){font-size:11px;line-height:1.3}
+#comercial-suiri .suiri-tabs{margin-bottom:8px}
+#comercial-suiri #comercial-status:empty{display:none}
+#comercial-suiri .suiri-filtros{margin:8px 0}
+@media(max-width:560px){
+    #comercial-suiri{padding:14px}
+    #comercial-suiri .comercial-cabecalho .btn-principal{width:100%;min-height:44px;margin-top:10px}
+    #comercial-suiri .suiri-filtros > .suiri-select-trigger{flex-basis:115px}
+    #comercial-suiri .suiri-filtros > input{flex-basis:145px}
+}

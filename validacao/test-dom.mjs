@@ -725,7 +725,20 @@ console.log('Localização da empresa: GPS, aviso antes da migração, persistê
 
 nav('gestao');assert.equal(el('suiri-bloco-pagar').hidden,true);
 click('[data-atalho-suiri="pagar"]');assert.equal(el('suiri-bloco-pagar').hidden,false);assert.equal(el('comercial-suiri').hidden,true);
-click('[data-atalho-suiri="comercial"]');await esperar(()=>el('comercial-status').textContent==='');click('[data-comercial-tab="contatos"]');click('[data-suiri-acao="novo-contato"]');
+click('[data-atalho-suiri="comercial"]');await esperar(()=>el('comercial-status').textContent==='');
+{
+ const filtro=el('comercial-situacao'), seletor=el('suiri-seletor-modal');
+ const abrirFiltro=()=>click(filtro.nextElementSibling);
+ abrirFiltro();assert.ok(seletor.open);
+ click([...seletor.querySelectorAll('button.suiri-seletor-opcao')].find(b=>b.textContent==='Em atraso'));
+ assert.equal(filtro.value,'atrasada');assert.ok(!seletor.open);
+ abrirFiltro();click([...seletor.querySelectorAll('button.suiri-seletor-opcao')].find(b=>b.textContent==='Em aberto'));
+ assert.equal(filtro.value,'aberto');
+ const sum=sel('#comercial-suiri details summary');assert.equal(sum.dataset.suiriExpansao,'botao');
+ click(sum);await esperar(()=>sum.getAttribute('aria-expanded')==='true');click(sum);await esperar(()=>sum.getAttribute('aria-expanded')==='false');
+ console.log('Gestão comercial: seleção modal altera filtro real; expansão sem triângulo nativo PASS');
+}
+click('[data-comercial-tab="contatos"]');click('[data-suiri-acao="novo-contato"]');
 sel('#form-contato-suiri [name="nome"]').value="Cliente d'Água <teste>";await submit('form-contato-suiri');await esperar(()=>el('suiri-contatos-lista').textContent.includes("Cliente d'Água"));assert.equal(el('suiri-contatos-lista').querySelector('teste'),null);console.log('customer / escape text: PASS');
 click('[data-suiri-acao="nova-venda"]');const id=(await db.query('select id from suiri_contatos')).rows[0].id;el('venda-cliente').value=id;const row=el('venda-itens');row.querySelector('[name="descricao"]').value="Vinho d'Água";row.querySelector('[name="quantidade"]').value='3';row.querySelector('[name="valor"]').value='12,34';await submit('form-venda-suiri');await esperar(()=>el('suiri-total-receber').textContent.includes('37,02'));console.log('sale total 37,02 / automatic menu: PASS');
 click('[data-comercial-tab="receber"]');click('[data-suiri-acao="receber"]');input('receber-valor','10,00');await submit('form-receber-suiri');await esperar(()=>el('suiri-total-receber').textContent.includes('27,02'));console.log('partial payment / balance 27,02: PASS');
@@ -1022,7 +1035,7 @@ click(pontoConfig);
 await esperar(() => el('inspecao-livre-ponto').textContent.includes('ativo'));
 const editorCargo = sel('#suiri-config-equipe details form');
 editorCargo.querySelector('input').value = 'Atendimento de salão';
-click(editorCargo.querySelector('button'));
+click(editorCargo.querySelector('button[type=submit]'));
 await esperar(() => editorCargo.querySelector('[role="status"]').textContent === 'Cargo salvo.');
 assert.ok([...el('suiri-cargo-personalizado').options].some(o => o.text === 'Atendimento de salão'));
 assert.ok(el('suiri-config-categorias').contains(sel('[data-gerir-categorias="produto"]')));
@@ -1030,7 +1043,7 @@ assert.ok(el('suiri-config-categorias').contains(sel('[data-gerir-categorias="fo
 const categoriaConfig = sel('[data-gerir-categorias="produto"]');
 assert.equal(categoriaConfig.hidden, false);
 categoriaConfig.querySelector('[data-nome-categoria]').value = 'Itens de teste';
-click(categoriaConfig.querySelector('button'));
+click(categoriaConfig.querySelector('.btn-secundario'));
 await esperar(() => categoriaConfig.querySelector('[role="status"]').textContent === 'Categoria salva.');
 assert.ok([...el('select-categoria-pedido').options].some(o => o.text === 'Itens de teste'));
 el('check-is-gerente').checked = true;
