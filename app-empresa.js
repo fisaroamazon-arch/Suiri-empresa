@@ -154,22 +154,39 @@ const suiriTiposFila = {
     vale_insert:'Registro de vale', aviso_leitura:'Leitura do mural',
     fechamento_caixa_insert:'Fechamento de caixa'
 };
+// Eventos de missões não confirmados precisam sobreviver a um conflito de
+// sincronização. O servidor continua dono do estado da missão e dos pontos.
+const suiriChaveMissaoFila = item => {
+    if (!['tarefa_update','tarefa_concluir','tarefa_unir'].includes(item?.tipo)) return null;
+    const id = item.tipo === 'tarefa_unir' ? item.payload?.p_tarefa : item.payload?.id;
+    return (typeof id === 'string' || typeof id === 'number') && String(id) ? String(id) : null;
+};
+function suiriRegistrarRevisaoMissao(chave,item,motivo) {
+    const atual = suiriLerFila(chave).map(registro => registro?.idLocal === item.idLocal
+        ? {...registro, revisao_missao: registro.revisao_missao || {motivo, detectada_em:new Date().toISOString()}}
+        : registro);
+    localStorage.setItem(chave,JSON.stringify(atual));
+}
 function suiriStatusFila() {
     const chave = suiriChaveFila(), online = navigator.onLine;
     let fila = [], invalida = false;
     try { fila = suiriLerFila(chave); } catch { invalida = true; }
+    const emRevisao = fila.filter(item => !!item?.revisao_missao).length;
+    const enviaveis = fila.length - emRevisao;
     const estado = invalida ? 'armazenamento' : !online ? 'offline'
         : suiriSincronizando === chave && chave ? 'enviando'
+        : emRevisao && !enviaveis ? 'conflito'
         : fila.length ? (suiriEstadosFila.get(chave)?.estado || 'pendente') : 'ok';
-    return {chave, online, fila, estado, tentativa:suiriEstadosFila.get(chave)?.tentativa};
+    return {chave, online, fila, estado, emRevisao, enviaveis, tentativa:suiriEstadosFila.get(chave)?.tentativa};
 }
 function suiriTextoFila(s) {
     if (s.estado === 'armazenamento') return 'Fila local indisponível. Os dados não foram apagados.';
     if (s.estado === 'offline') return s.fila.length ? `Sem conexão · ${s.fila.length} pendente(s)` : 'Sem conexão com a internet';
-    if (s.estado === 'enviando') return `Sincronizando ${s.fila.length} ação(ões)…`;
+    if (s.estado === 'enviando') return `Sincronizando ${s.enviaveis} ação(ões)…`;
+    if (s.estado === 'conflito') return `${s.emRevisao} ação(ões) de missão em revisão`;
     if (s.estado === 'revisao') return `${s.fila.length} pendente(s) · envio interrompido`;
     if (s.estado === 'rede') return `${s.fila.length} pendente(s) · conexão instável`;
-    if (s.estado === 'pendente') return `${s.fila.length} ação(ões) aguardando envio`;
+    if (s.estado === 'pendente') return s.emRevisao ? `${s.enviaveis} aguardando envio · ${s.emRevisao} em revisão` : `${s.fila.length} ação(ões) aguardando envio`;
     return 'Tudo sincronizado neste aparelho';
 }
 function suiriRenderFila(s = suiriStatusFila()) {
@@ -185,6 +202,7 @@ function suiriRenderFila(s = suiriStatusFila()) {
     suiriEl('suiri-fila-resumo').textContent = suiriTextoFila(s);
     suiriEl('suiri-fila-orientacao').textContent = {
         armazenamento:'Não conseguimos ler o armazenamento local. Nenhuma ação foi descartada. Evite limpar os dados do aplicativo.',
+        conflito:'O servidor não confirmou estas ações de missão. O horário registrado e os dados originais foram preservados para revisão; não foram contabilizados como conclusões confirmadas. As ações relacionadas não serão reenviadas automaticamente.',
         revisao:'O servidor não confirmou a primeira ação. As demais foram preservadas em ordem. Tente novamente; se persistir, peça suporte.',
         rede:'A conexão com o servidor falhou. As ações continuam guardadas no aparelho.',
         offline:'As ações desta conta ficam guardadas neste aparelho até a conexão voltar.',
@@ -199,7 +217,8 @@ function suiriRenderFila(s = suiriStatusFila()) {
     const grupos = new Map();
     for (const item of s.fila) {
         const pertence = item?.user === usuarioAtual?.id && String(item?.empresa) === String(empresaAtualId);
-        const tipo = pertence && Object.prototype.hasOwnProperty.call(suiriTiposFila,item?.tipo) ? suiriTiposFila[item.tipo] : 'Ação a revisar';
+        let tipo = pertence && Object.prototype.hasOwnProperty.call(suiriTiposFila,item?.tipo) ? suiriTiposFila[item.tipo] : 'Ação a revisar';
+        if (pertence && item?.revisao_missao) tipo += ' (em revisão)';
         grupos.set(tipo, (grupos.get(tipo) || 0) + 1);
     }
     for (const [nome, quantidade] of grupos) {
@@ -208,7 +227,7 @@ function suiriRenderFila(s = suiriStatusFila()) {
         lista.append(li);
     }
     const tentar = suiriEl('suiri-fila-tentar');
-    tentar.disabled = !s.online || (!s.fila.length && s.estado !== 'armazenamento') || !!suiriSincronizando;
+    tentar.disabled = !s.online || (!s.enviaveis && s.estado !== 'armazenamento') || !!suiriSincronizando;
 }
 window.atualizarIndicadorOffline = suiriRenderFila;
 window.suiriAbrirFilaOffline = function() {
@@ -231,10 +250,19 @@ window.processarFilaOffline = async function() {
     suiriFalhaFila(chave,'pendente');
     suiriRenderFila();
     try {
-        for (const item of suiriLerFila(chave)) {
+        const lote = suiriLerFila(chave);
+        const missoesEmRevisao = new Set(lote.filter(item => item?.user === user && String(item.empresa) === String(empresa) && item.revisao_missao)
+            .map(suiriChaveMissaoFila).filter(Boolean));
+        for (const item of lote) {
             if (!ativa() || !navigator.onLine) break;
             if (item?.user !== user || String(item?.empresa) !== String(empresa) || !item.idLocal || !item.payload) {
                 suiriFalhaFila(chave,'revisao'); break;
+            }
+            const missao = suiriChaveMissaoFila(item);
+            if (item.revisao_missao) continue;
+            if (missao && missoesEmRevisao.has(missao)) {
+                suiriRegistrarRevisaoMissao(chave,item,'acao_relacionada');
+                continue;
             }
             const p = item.payload; let query;
             const inserts = {ponto:'livro_ponto',tarefa_insert:'tarefas',consumo_insert:'itens_comprados',vale_insert:'vales',fechamento_caixa_insert:'fechamento_caixa'};
@@ -259,15 +287,21 @@ window.processarFilaOffline = async function() {
                     break;
                 }
             }
+            // Um resultado nulo/falso nas operações condicionais significa
+            // ausência de confirmação, não sucesso. Jamais atribuir XP nem
+            // apagar a evidência local apenas por ter conectado primeiro.
+            if (!r.error && missao && !r.data) {
+                suiriRegistrarRevisaoMissao(chave,item,'servidor_nao_confirmou');
+                missoesEmRevisao.add(missao);
+                if (!ativa()) break;
+                continue;
+            }
             // Re-read before removal so a concurrently added action is preserved.
             const atual = suiriLerFila(chave).filter(i => i?.idLocal !== item.idLocal);
             localStorage.setItem(chave,JSON.stringify(atual));
             enviadas++;
             if (!ativa()) break;
-            if (['tarefa_concluir', 'tarefa_update', 'tarefa_unir'].includes(item.tipo) && !r.error) {
-                if (!r.data) window.mostrarToast('Uma tarefa da fila offline já mudou. Confira o estado atual.', 'info');
-                else if (item.tipo === 'tarefa_concluir') window.celebrarConclusaoSuiri(p.execucao);
-            }
+            if (item.tipo === 'tarefa_concluir' && !r.error && r.data) window.celebrarConclusaoSuiri(p.execucao);
         }
     } catch(e) {
         suiriFalhaFila(chave,/fetch|network|timeout/i.test(e?.message || '') ? 'rede' : 'revisao');
@@ -276,7 +310,7 @@ window.processarFilaOffline = async function() {
     if (!ativa()) return;
     if (enviadas) window.mostrarToast(`${enviadas} ação(ões) confirmada(s) pelo servidor.`);
     window.atualizarConsumoSuiri?.();
-    if (suiriStatusFila().estado === 'ok') {
+    if (suiriStatusFila().estado === 'ok' || suiriStatusFila().estado === 'conflito') {
         window.carregarStatusPonto?.();
         window.carregarTarefas?.();
         window.carregarAvisos?.();
