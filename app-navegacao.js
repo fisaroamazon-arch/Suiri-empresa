@@ -5,7 +5,7 @@
     cartao.querySelector('.suiri-zona-exclusao').insertAdjacentHTML('beforebegin', `
         <section id="suiri-ajustes-navegacao" class="suiri-ajustes-navegacao" data-suiri-admin hidden>
             <h3>Atalhos da empresa</h3>
-            <p>Escolha o que aparece na barra inferior. Missão e Perfil ficam sempre visíveis.</p>
+            <p>Escolha a ordem dos atalhos no menu lateral. Missão, Central de Comando e Perfil ficam sempre visíveis.</p>
             <form id="suiri-form-navegacao">
                 <fieldset hidden>
                     <legend class="sr-only">Visibilidade e ordem dos atalhos</legend>
@@ -84,7 +84,7 @@
             check.type = 'checkbox';
             check.checked = posicao >= 0;
             check.disabled = fixos.includes(id);
-            check.setAttribute('aria-label', `Mostrar ${nome} na barra`);
+            check.setAttribute('aria-label', `Mostrar ${nome} no menu`);
             check.addEventListener('change', () => {
                 alterar(atual, check.checked ? [...visiveis, id] : visiveis.filter(visible => visible !== id), id);
             });

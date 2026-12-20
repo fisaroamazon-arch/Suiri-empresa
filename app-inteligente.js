@@ -33,11 +33,11 @@
         // Rotas fixas; nenhuma instrução do servidor é executada como código.
         if(a.rota==='missoes'){window.alternarTelas?.('operacao');el('secao-tarefas')?.scrollIntoView?.({behavior:'smooth'});}
         else if(a.rota==='meu_ponto'){window.alternarTelas?.('operacao');el('cartao-registro-ponto')?.scrollIntoView?.({behavior:'smooth'});}
-        else if(a.rota==='aprovacoes'){window.alternarTelas?.('operacao');el('abrir-alertas')?.click();}
+        else if(a.rota==='aprovacoes'){window.alternarTelas?.('central','avisos');el('secao-quadro-avisos').open=true;}
         else if(a.rota==='ponto'&&window.podeSuiri?.('ponto'))window.alternarTelas?.('admin');
         else if(a.rota==='compras'&&window.podeSuiri?.('compras'))window.alternarTelas?.('gestao','compras');
         else if(a.rota==='contas'&&window.podeSuiri?.('contas'))window.alternarTelas?.('gestao','pagar');
-        else if(a.rota==='consumo'&&['compras','financeiro'].some(p=>window.podeSuiri?.(p))) {window.alternarTelas?.('operacao');el('consumo-revisao-status')?.scrollIntoView?.({behavior:'smooth'});}
+        else if(a.rota==='consumo'&&['compras','financeiro'].some(p=>window.podeSuiri?.(p))) {window.alternarTelas?.('central','avisos');el('btn-consumo-pendencias')?.click();}
         else if(a.rota==='perfil')window.alternarTelas?.('perfil');
         else if(a.rota==='ajustes')window.alternarTelas?.('configuracoes');
     }

@@ -1972,3 +1972,20 @@ html[data-movimento="reduzido"] dialog::backdrop {
 .intel-opcoes{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0}
 .intel-opcoes button{font-size:11px;padding:6px 8px;min-height:32px}
 #intel-lista,#intel-historico{max-height:480px;overflow:auto}
+
+/* Central independente; grupos com a mesma identidade visual dos três temas. */
+#conteudo-central [hidden]{display:none!important}
+.central-pagina-cabecalho{display:grid;gap:12px;margin-bottom:12px}
+.central-pagina-cabecalho h2{margin:0;font-size:19px;display:flex;align-items:center;gap:8px}
+.central-secoes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;background:var(--vidro-bg);border:var(--vidro-borda);border-radius:14px;padding:5px}
+.central-secoes button{margin:0;min-width:0;min-height:44px;border:1px solid transparent;border-radius:10px;padding:7px 4px;background:transparent;color:var(--cor-texto);font:inherit;font-size:12px;font-weight:650;line-height:1.22;white-space:normal}
+.central-secoes button[aria-pressed=true]{background:var(--cor-botao);color:#fff;border-color:transparent}
+.central-secoes button:focus-visible{outline:2px solid var(--cor-primaria);outline-offset:2px}
+.central-acoes{display:grid;gap:8px;margin-bottom:12px}
+.central-acoes h3{margin:0}
+.central-acoes button{margin:0}
+#secao-quadro-avisos:not([hidden]) + #central-mural-vazio{display:none}
+#central-mural-vazio{font-size:12px;color:var(--texto-suave)}
+#central-aprovacoes-contador{margin-left:6px;font-weight:800;color:var(--cor-erro)}
+#central-secao-solicitacoes > *{margin-bottom:12px}
+#central-secao-solicitacoes #secao-compras{background:var(--vidro-bg);border:var(--vidro-borda);border-radius:14px;padding:13px}

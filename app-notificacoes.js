@@ -34,7 +34,8 @@
             </div>
             <div class="suiri-alertas-acoes">
                 <button type="button" class="btn-secundario" id="ler-alertas">Marcar todas como lidas</button>
-                <button type="button" class="btn-secundario" id="ver-central-alertas" hidden>Ver central</button>
+                <button type="button" class="btn-secundario" id="ver-central-alertas" hidden>Ver todas as notificações</button>
+                <button type="button" class="btn-secundario" id="abrir-central-pelas-notificacoes">Central de Comando</button>
                 <button type="button" class="btn-secundario" id="ajustar-alertas">Ajustes</button>
             </div>
             <p id="alertas-status" role="status"></p>
@@ -55,7 +56,7 @@
     const [publicar, formularioAviso] = el('publicacao-aviso-suiri').content.children;
     dialogo.querySelector('.suiri-alertas-acoes').append(publicar);
     dialogo.insertBefore(formularioAviso, el('alertas-status'));
-    aprovacoes.addEventListener('click', () => dialogo.close());
+    aprovacoes.addEventListener('click', () => { if(dialogo.open) dialogo.close(); });
     el('conteudo-configuracoes').insertAdjacentHTML('beforeend', `
         <section class="cartao-geral suiri-alertas-ajustes">
             <h2>Notificações</h2>
@@ -272,7 +273,8 @@
     const pessoa = id => window.obterNomeColaborador?.(id, 'Colaborador') || 'Colaborador';
 
     const ir = (guia, alvo) => () => {
-        window.alternarTelas(guia);
+        window.alternarTelas(guia,guia==='central'?'solicitacoes':undefined);
+        if (alvo === 'suiri-bloco-compras') suiriMostrarBlocoGestao('compras');
         if (alvo === 'suiri-bloco-pagar') suiriMostrarBlocoGestao('pagar');
         if (alvo) requestAnimationFrame(() => {
             const secao = el(alvo);
@@ -373,14 +375,14 @@
         });
         fonte('compras', () => recentes(tabela('itens_comprados', 'id,perfil_id,descricao_item,data_compra,valor_final'), 'data_compra', desde.slice(0, 10)), itens => {
             for (const item of itens || []) adicionar('compras', 'consumo', item.id, item.data_compra,
-                'Consumo registrado', detalhes(item.descricao_item, pessoa(item.perfil_id), moeda(item.valor_final)), ir('operacao', 'secao-meu-consumo'));
+                'Consumo registrado', detalhes(item.descricao_item, pessoa(item.perfil_id), moeda(item.valor_final)), ir('central', 'secao-meu-consumo'));
         });
         fonte('pedidos', () => recentes(tabela('pedidos_compra', 'id,mensagem,status,criado_em,criado_por,data_comprado'), 'criado_em'), pedidos => {
             for (const pedido of pedidos || []) {
                 if (pedido.criado_por !== uid && !permissao('compras')) continue;
                 adicionar('pedidos', 'pedido', pedido.id + ':' + (pedido.status || 'pendente'), pedido.data_comprado || pedido.criado_em,
                     pedido.status === 'comprado' ? 'Reposição comprada' : 'Pedido de reposição', pedido.mensagem,
-                    permissao('compras') ? ir('gestao') : ir('operacao'));
+                    permissao('compras') ? ir('gestao','suiri-bloco-compras') : ir('central','secao-compras'));
             }
         });
         for (const gestao of gestaoConsumo ? [false, true] : [false]) {
@@ -391,7 +393,7 @@
                     const titulo = gestao ? 'Consumo para aprovação'
                         : item.status === 'aprovado' ? 'Consumo aprovado' : 'Consumo recusado';
                     adicionar(grupo, 'revisao', grupo + ':' + item.id + ':' + item.status, item.criado_em,
-                        titulo, item.nome_item, gestao ? () => el('btn-consumo-pendencias').click() : ir('operacao', 'secao-meu-consumo'));
+                        titulo, item.nome_item, gestao ? () => el('btn-consumo-pendencias').click() : ir('central', 'secao-meu-consumo'));
                 }
             });
         }
@@ -599,6 +601,7 @@
         sincronizar();
     };
     el('fechar-alertas').onclick = () => dialogo.close();
+    el('abrir-central-pelas-notificacoes').onclick = () => {dialogo.close();window.alternarTelas('central','avisos');};
     el('abrir-preferencias-alertas').onclick = el('ajustar-alertas').onclick = () => {
         if (!garantirSessaoAlertas()) return window.mostrarToast('Aguarde a abertura da sua sessão.', 'erro');
         if (dialogoPreferencias.open) return;

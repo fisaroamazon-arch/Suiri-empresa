@@ -2,7 +2,7 @@
 (() => {
     'use strict';
     const el = id => document.getElementById(id);
-    const painel = el('suiri-central');
+    const painel = el('suiri-central'), pagina=el('conteudo-central');
     if (!painel) return;
     const fmt = new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});
     const dia = (date = new Date()) => fmt.format(date);
@@ -41,8 +41,21 @@
     const duracao = ms => { const min=Math.floor(ms/60000); return Math.floor(min/60)+'h '+String(min%60).padStart(2,'0')+'min'; };
     const dataCurta = iso => iso.slice(8,10)+'/'+iso.slice(5,7);
     const status = el('suiri-central-status'), corpo=el('suiri-central-dados'), period=el('suiri-central-periodo');
-    let sessao='', modo='pessoal', sequencia=0, timer, ultima=0, ultimaVisao='';
-    const contexto = () => typeof usuarioAtual !== 'undefined' && usuarioAtual?.id && empresaAtualId && perfilAtual ? JSON.stringify([usuarioAtual.id,empresaAtualId]) : '';
+    pagina.querySelectorAll('[data-central-secao]').forEach(b=>b.addEventListener('click',()=>abrirSecao(b.dataset.centralSecao)));
+    el('central-abrir-notificacoes').addEventListener('click',()=>el('abrir-alertas')?.click());
+    let sessao='', modo='pessoal', sequencia=0, timer, ultima=0, ultimaVisao='', secao='resumo';
+    const emFoco=()=>pagina&&!pagina.classList.contains('oculto')&&secao==='resumo';
+    function abrirSecao(alvo='resumo'){
+        secao=['resumo','avisos','solicitacoes'].includes(alvo)?alvo:'resumo';
+        for(const b of pagina.querySelectorAll('[data-central-secao]')){
+            const ativa=b.dataset.centralSecao===secao;
+            b.setAttribute('aria-pressed',String(ativa));el(b.getAttribute('aria-controls')).hidden=!ativa;
+        }
+        if(secao==='resumo') agendar(true);
+        else if(secao==='avisos'){window.carregarAvisos?.();window.atualizarConsumoSuiri?.();}
+        else {window.atualizarConsumoSuiri?.(true);window.carregarPedidosCompra?.();}
+    }
+    const contexto = () => typeof usuarioAtual !== 'undefined' && usuarioAtual?.id && empresaAtualId && perfilAtual ? JSON.stringify([usuarioAtual.id,empresaAtualId,!!perfilAtual.is_admin,[...(window.permissoesSuiri?.()||[])].sort(), perfilAtual.suiri_participa_missoes!==false]) : '';
     async function linhas(q) {
         const {data,error}=await window.todosRegistrosSuiri(q);
         if (error) throw error; return data || [];
@@ -74,6 +87,8 @@
         if (!gestao()) modo='pessoal';
         painel.hidden=false;
         window.suiriInteligente?.carregar(modo,forcar);
+        // A inteligência permanece disponível em segundo plano; os gráficos só consultam quando visíveis.
+        if(!emFoco()) return;
         el('suiri-central-visoes').hidden=!gestao();
         painel.querySelectorAll('[data-central-visao]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.centralVisao===modo)));
         el('suiri-central-datas').hidden=period.value!=='personalizado';
@@ -112,18 +127,19 @@
             const agora=Date.now(), hora=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format();
             const abertas=minhas.filter(t=>t.status==='em_andamento'||t.status==='pendente');
             const atrasadas=abertas.filter(t=>!t.suiri_pausa_inicio&&((t.status==='em_andamento'&&Date.parse(t.suiri_prazo_execucao)<=agora)||(t.horario_limite_alerta&&t.horario_limite_alerta.slice(0,5)<=hora)));
-            const botaoTarefas=()=>el('secao-tarefas').scrollIntoView({behavior:'smooth'});
+            const abrirMissao=alvo=>{window.alternarTelas('operacao');el(alvo)?.scrollIntoView?.({behavior:'smooth'});};
+            const botaoTarefas=()=>abrirMissao('secao-tarefas');
             const aoVivo=grupo('Agora');const grid=criar('div','central-grid');
             if(verMissoes && (!pessoal||perfilAtual.suiri_participa_missoes!==false)){
                 kpi(grid,'Pendentes',abertas.filter(t=>t.status==='pendente').length,botaoTarefas);
                 kpi(grid,'Em execução',abertas.filter(t=>t.status==='em_andamento').length,botaoTarefas);
                 kpi(grid,'Atrasadas',atrasadas.length,botaoTarefas);
-                kpi(grid,'Aguardando aprovação',minhas.filter(t=>t.status==='aguardando_aprovacao').length,botaoTarefas);
+                kpi(grid,'Aguardando aprovação',minhas.filter(t=>t.status==='aguardando_aprovacao').length,pessoal?botaoTarefas:()=>window.alternarTelas('central','avisos'));
             }
             if(verPonto){
                 const abertos=vivo.filter(p=>p.horario_entrada&&!p.horario_saida);
                 const pausa=new Set(abertos.filter(p=>Array.isArray(p.suiri_descansos)&&p.suiri_descansos.some(d=>!d.fim)).map(p=>p.perfil_id));
-                kpi(grid,'Em expediente',new Set(abertos.map(p=>p.perfil_id)).size,pessoal?()=>el('cartao-registro-ponto').scrollIntoView():tem('inspecao')?()=>window.alternarTelas('painel'):null);
+                kpi(grid,'Em expediente',new Set(abertos.map(p=>p.perfil_id)).size,pessoal?()=>abrirMissao('cartao-registro-ponto'):tem('inspecao')?()=>window.alternarTelas('painel'):null);
                 kpi(grid,'Em pausa',pausa.size, null);
             }
             if(verContas)kpi(grid,'Contas vencem até hoje',contas.length,()=>window.alternarTelas('gestao','pagar'));
@@ -155,5 +171,6 @@
     el('suiri-central-datas').addEventListener('submit',e=>{e.preventDefault();void carregar(true);});
     el('suiri-central-atualizar').addEventListener('click',()=>void carregar(true));
     window.addEventListener('offline',()=>void carregar(true));window.addEventListener('online',()=>agendar(true));
-    window.suiriCentral={carregar:agendar,limpar:()=>{window.suiriInteligente?.limpar();clearTimeout(timer);++sequencia;sessao='';ultima=0;ultimaVisao='';corpo.replaceChildren();status.textContent='';painel.hidden=true;},concluidas,intervalo,tempoFechado};
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&emFoco())agendar(true);});
+    window.suiriCentral={carregar:agendar,abrirSecao,limpar:()=>{window.suiriInteligente?.limpar();clearTimeout(timer);++sequencia;sessao='';ultima=0;ultimaVisao='';secao='resumo';for(const b of pagina.querySelectorAll('[data-central-secao]')){const ativa=b.dataset.centralSecao==='resumo';b.setAttribute('aria-pressed',String(ativa));el(b.getAttribute('aria-controls')).hidden=!ativa;}corpo.replaceChildren();status.textContent='';painel.hidden=true;},concluidas,intervalo,tempoFechado};
 })();

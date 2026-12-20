@@ -2,6 +2,7 @@
 (() => {
     'use strict';
     const paths = {
+        central:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 10h18M10 10v11M6 6.5h.01M9 6.5h.01M14 14h3m-3 3h4"/>',
         operacao:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
         painel:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5"/>',
         gestao:'<rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M3 12q9 5 18 0"/>',
@@ -133,7 +134,7 @@
     });
     document.getElementById('abrir-ajustes-marca')?.addEventListener('click',()=>window.alternarTelas('configuracoes'));
     const titulos = [
-        ['.cartao-ponto > h3','operacao'],['#secao-quadro-avisos summary','aviso'],['#secao-tarefas h3','tarefas'],
+        ['#central-pagina-titulo','central'],['#secao-meu-consumo h3','cardapio'],['#secao-compras h3','compras'],['.cartao-ponto > h3','operacao'],['#secao-quadro-avisos summary','aviso'],['#secao-tarefas h3','tarefas'],
         ['#suiri-bloco-compras h3','compras'],['#suiri-bloco-pagar h3','pagar'],['#suiri-bloco-caixa h3','caixa'],
         ['#cartao-financeiro-gerencial h3','pagar'],['#conteudo-admin h3','admin'],
         ['#conteudo-painel-ao-vivo h3','painel'],['#conteudo-relatorios h3','relatorios']
