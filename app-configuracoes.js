@@ -292,6 +292,7 @@
     const conta = agrupar('conta', 'Conta e aplicativo', [cartao.querySelector('.suiri-baixar-apk'),
         cartao.querySelector('[onclick="fazerLogoff()"]'), cartao.querySelector('.suiri-zona-exclusao'),
         el('fila-antiga-aviso')], 'configuracoes');
+    window.suiriOfflineLocal?.montarAjustes(conta);
     agrupar('navegacao', 'Atalhos do menu', [el('suiri-ajustes-navegacao')]);
     const familia = agrupar('familia', 'Vincular Suíri Família', [], 'configuracoes');
     const regrasFamilia = agrupar('integracao-familia', 'Suíri Família e dia do pagamento', []);
@@ -456,3 +457,4 @@
     window.suiriConfiguracoes = {horarios, atualizar, selecionarColaborador, podeEditarEquipe,
         atualizarPontoRelatorio, carregarCargos, cargoDe, mostrarArea, prepararMenu, areaDaSecao: chave => areas.get(chave)};
 })();
+

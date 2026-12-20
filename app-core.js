@@ -2127,7 +2127,9 @@ window.iniciarAppSeguro = async function() {
         window.suiriAparencia?.sair();
         telaApp?.classList.add('oculto'); telaLogin?.classList.remove('oculto');
         const erro = document.getElementById('msg-erro');
-        const falhaDeRede = !navigator.onLine || /failed to fetch|networkerror|load failed/i.test(e.message || '');
+        const falhaDeRede = e.code !== 'VINCULO_INATIVO' && (!navigator.onLine || /failed to fetch|fetch failed|networkerror|network request failed|load failed|timeout/i.test(e.message || ''));
+        if (falhaDeRede) window.suiriOfflineLocal?.loginDisponivel(true);
+        else window.suiriOfflineLocal?.limpar();
         erro.textContent = falhaDeRede
             ? 'Conecte-se à internet para abrir sua sessão. Os registros na fila serão enviados após reconectar.'
             : 'Não foi possível abrir a empresa: ' + e.message;
@@ -2135,6 +2137,8 @@ window.iniciarAppSeguro = async function() {
         document.getElementById('vinculo-pendente')?.classList.toggle('oculto', falhaDeRede || e.code === 'VINCULO_INATIVO');
         return;
     }
+    window.suiriOfflineLocal?.validarConta(usuarioId, empresaAtualId);
+    window.suiriOfflineLocal?.redeRestaurada();
     window.suiriCentral?.limpar();
     window.suiriAparencia?.entrar(usuarioAtual);
     window.atualizarVisibilidadePonto?.();
@@ -2305,12 +2309,15 @@ window.iniciarAppSeguro = async function() {
 
     window.atualizarIndicadorOffline();
     window.processarFilaOffline();
+    if(window.suiriOfflineLocal?.sincronizar) void window.suiriOfflineLocal.sincronizar().then(()=>window.suiriOfflineLocal?.preparar());
+    else void window.suiriOfflineLocal?.preparar();
 };
 
 let sessaoSuiriRecarregando = false;
 window.recarregarSessaoSuiri = function() {
     if (sessaoSuiriRecarregando) return;
     sessaoSuiriRecarregando = true;
+    window.suiriOfflineLocal?.limpar();
     window.suiriAparencia?.sair();
     document.body.classList.add('suiri-sessao-transicao');
     usuarioAtual = null;
@@ -2330,6 +2337,7 @@ window.recarregarSessaoSuiri = function() {
 };
 
 window.fazerLogoff = async function() {
+    window.suiriOfflineLocal?.limpar();
     window.suiriCentral?.limpar();
     window.pararNotificacoesSuiri?.();
     if (cliente) await cliente.auth.signOut();
@@ -2341,6 +2349,10 @@ window.verificarSessao = async function() {
     const telaLogin = document.getElementById('tela-login');
     const telaApp = document.getElementById('tela-app');
     try {
+        if (window.suiriOfflineLocal && !navigator.onLine) {
+            window.suiriOfflineLocal.loginDisponivel(true);
+            return;
+        }
         if (!cliente) throw new Error('A conexão com o serviço de login está indisponível.');
         const {data: {session}, error} = await cliente.auth.getSession();
         if (error) throw error;
@@ -2349,9 +2361,12 @@ window.verificarSessao = async function() {
             usuarioAtual = session.user;
             await window.iniciarApp();
         } else {
+            if (navigator.onLine) window.suiriOfflineLocal?.limpar();
             window.suiriAndroid?.desativarPush?.();
         }
     } catch (erro) {
+        if (!navigator.onLine || /failed to fetch|fetch failed|networkerror|network request failed|load failed|timeout/i.test(erro.message || '')) window.suiriOfflineLocal?.loginDisponivel(true);
+        else window.suiriOfflineLocal?.limpar();
         const mensagem = document.getElementById('msg-erro');
         if (mensagem) {
             mensagem.textContent = 'Não foi possível recuperar a sessão. Confira a conexão e tente novamente.';
@@ -2365,8 +2380,16 @@ window.verificarSessao = async function() {
 };
 
 window.addEventListener('online', () => {
+    const offlineLocal = window.suiriOfflineLocal?.redeRestaurada();
+    if (offlineLocal && !usuarioAtual && document.getElementById('tela-app')?.classList.contains('oculto')) {
+        void window.verificarSessao();
+        return;
+    }
     if (usuarioAtual && !empresaAtualId && document.getElementById('tela-app')?.classList.contains('oculto')) {
         window.iniciarApp();
+    } else if(usuarioAtual && empresaAtualId) {
+        const local=window.suiriOfflineLocal;
+        if(local?.sincronizar)void local.sincronizar().then(ok=>{if(ok)void local.preparar();});
     }
 });
 
@@ -2374,11 +2397,13 @@ if (cliente && cliente.auth) {
     cliente.auth.onAuthStateChange((event, session) => {
         if (sessaoSuiriRecarregando || window.suiriConfirmandoTroca) return;
         const outroUsuario = session?.user?.id && session.user.id !== usuarioAtual?.id;
+        if (event === 'SIGNED_OUT' || (usuarioAtual && outroUsuario)) window.suiriOfflineLocal?.limpar();
         if (usuarioAtual && (event === 'SIGNED_OUT' || outroUsuario)) {
             window.recarregarSessaoSuiri();
             return;
         }
         if (event === 'SIGNED_IN' && session && !window.cadastroEmAndamento) {
+            if (window.suiriOfflineLocal && !navigator.onLine) return;
             usuarioAtual = session.user;
             setTimeout(() => {
                 if (!sessaoSuiriRecarregando && !window.suiriConfirmandoTroca
@@ -2430,6 +2455,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
+            if (window.suiriOfflineLocal && navigator.onLine) window.suiriOfflineLocal.limpar();
             if (modoCadastro) {
                 if (!email || !senha || senha.length < 8 || !nome) {
                     if (msgErro) { msgErro.textContent = 'Informe seu nome, e-mail e uma senha de pelo menos 8 caracteres.'; msgErro.classList.remove('oculto'); }
@@ -2465,3 +2491,4 @@ document.addEventListener("DOMContentLoaded", () => {
     window.suiriConvites?.iniciar();
     window.verificarSessao();
 });
+

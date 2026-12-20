@@ -6,6 +6,7 @@ on:
       - 'banco/*.sql'
       - 'validacao/schema-fixture.sql'
       - 'validacao/test-ranking-supabase.mjs'
+      - 'validacao/test-offline-supabase.mjs'
       - '.github/workflows/verificar-ranking-supabase.yml'
 
 permissions:
@@ -26,6 +27,32 @@ jobs:
       - name: Iniciar Supabase isolado e validar o ranking
         run: |
           set -euo pipefail
+          # O teste cria o esquema legado e instala explicitamente as dependências.
+          # Não rodar antes as migrações incrementais do ambiente de produção.
+          mkdir -p "$RUNNER_TEMP/suiri-ranking"
+          cd "$RUNNER_TEMP/suiri-ranking"
+          supabase init
           trap 'supabase stop --no-backup >/dev/null 2>&1' EXIT
           supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector,supavisor
-          supabase status -o json | node validacao/test-ranking-supabase.mjs
+          supabase status -o json | node "$GITHUB_WORKSPACE/validacao/test-ranking-supabase.mjs"
+
+  offline-integrado:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1
+        with:
+          version: '3.4.0'
+      - name: Instalar SQL 39 a 43 em Supabase local descartável e testar Auth e Data API
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/suiri-offline"
+          cd "$RUNNER_TEMP/suiri-offline"
+          supabase init
+          trap 'supabase stop --no-backup >/dev/null 2>&1' EXIT
+          supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector,supavisor
+          supabase status -o json | node "$GITHUB_WORKSPACE/validacao/test-offline-supabase.mjs"

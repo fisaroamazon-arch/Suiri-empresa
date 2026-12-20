@@ -279,6 +279,7 @@
                 }
                 await window.inicializacaoSuiri;
                 if (!origemAtiva()) return;
+                window.suiriOfflineLocal?.limpar();
                 window.suiriConfirmandoTroca = true;
                 document.body.classList.add('suiri-sessao-transicao');
                 let acesso;
@@ -343,3 +344,4 @@
         window.suiriRealtime?.iniciar();
     };
 })();
+
