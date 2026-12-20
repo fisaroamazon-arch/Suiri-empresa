@@ -80,7 +80,13 @@ if (cliente) {
 
 // Persistent queue partitioned by user AND company; server errors are never called offline successes.
 const suiriChaveFila = () => usuarioAtual && empresaAtualId ? `${CHAVE_STORAGE_OFFLINE}:${usuarioAtual.id}:${empresaAtualId}` : null;
-window.obterFilaOffline = function() { try { return JSON.parse(localStorage.getItem(suiriChaveFila()) || '[]'); } catch { return []; } };
+function suiriLerFila(chave) {
+    if (!chave) return [];
+    const fila = JSON.parse(localStorage.getItem(chave) || '[]');
+    if (!Array.isArray(fila)) throw new Error('Fila local inválida.');
+    return fila;
+}
+window.obterFilaOffline = function() { try { return suiriLerFila(suiriChaveFila()); } catch { return []; } };
 window.salvarFilaOffline = function(fila) {
     const chave = suiriChaveFila(); if (!chave) throw new Error('Entre na empresa para salvar alterações offline.');
     localStorage.setItem(chave, JSON.stringify(fila)); window.atualizarIndicadorOffline();
@@ -92,7 +98,7 @@ function suiriContextoFila() {
 function suiriEnfileirar(tipo, payload, contexto) {
     if (!contexto) throw new Error('Entre na empresa para salvar alterações offline.');
     const {chave,user,empresa} = contexto;
-    const fila = JSON.parse(localStorage.getItem(chave) || '[]');
+    const fila = suiriLerFila(chave);
     fila.push({idLocal:suiriUID(),tipo,payload,user,empresa,timestamp:new Date().toISOString()});
     localStorage.setItem(chave, JSON.stringify(fila));
     if (chave === suiriChaveFila()) window.atualizarIndicadorOffline();
@@ -138,14 +144,98 @@ window.enviarSaidaPonto = async function(payload) {
     if (Date.parse(existente.data?.horario_saida) === Date.parse(payload.horario_saida)) return {success: true};
     return {error: {message: 'Registro da entrada indisponível ou turno já encerrado.'}};
 };
-let suiriSincronizando = false;
+let suiriSincronizando = null;
+const suiriEstadosFila = new Map();
+const suiriTiposFila = {
+    ponto:'Entrada no Livro ponto', ponto_update:'Saída do Livro ponto',
+    tarefa_insert:'Criação de missão', tarefa_update:'Alteração de missão',
+    tarefa_concluir:'Conclusão de missão', tarefa_unir:'Participação em missão',
+    consumo_rpc:'Registro de consumo', consumo_insert:'Registro de consumo',
+    vale_insert:'Registro de vale', aviso_leitura:'Leitura do mural',
+    fechamento_caixa_insert:'Fechamento de caixa'
+};
+function suiriStatusFila() {
+    const chave = suiriChaveFila(), online = navigator.onLine;
+    let fila = [], invalida = false;
+    try { fila = suiriLerFila(chave); } catch { invalida = true; }
+    const estado = invalida ? 'armazenamento' : !online ? 'offline'
+        : suiriSincronizando === chave && chave ? 'enviando'
+        : fila.length ? (suiriEstadosFila.get(chave)?.estado || 'pendente') : 'ok';
+    return {chave, online, fila, estado, tentativa:suiriEstadosFila.get(chave)?.tentativa};
+}
+function suiriTextoFila(s) {
+    if (s.estado === 'armazenamento') return 'Fila local indisponível. Os dados não foram apagados.';
+    if (s.estado === 'offline') return s.fila.length ? `Sem conexão · ${s.fila.length} pendente(s)` : 'Sem conexão com a internet';
+    if (s.estado === 'enviando') return `Sincronizando ${s.fila.length} ação(ões)…`;
+    if (s.estado === 'revisao') return `${s.fila.length} pendente(s) · envio interrompido`;
+    if (s.estado === 'rede') return `${s.fila.length} pendente(s) · conexão instável`;
+    if (s.estado === 'pendente') return `${s.fila.length} ação(ões) aguardando envio`;
+    return 'Tudo sincronizado neste aparelho';
+}
+function suiriRenderFila(s = suiriStatusFila()) {
+    const banner = suiriEl('banner-offline-status'), dialogo = suiriEl('suiri-fila-dialogo');
+    if (banner) {
+        banner.classList.toggle('oculto', s.estado === 'ok');
+        banner.dataset.estado = s.estado;
+        suiriEl('texto-offline-status').textContent = suiriTextoFila(s);
+        suiriEl('suiri-fila-abrir').hidden = !s.chave || (!s.fila.length && s.estado !== 'armazenamento');
+    }
+    if (!dialogo?.open) return;
+    if (!s.chave || dialogo.dataset.chave !== s.chave) { dialogo.close(); return; }
+    suiriEl('suiri-fila-resumo').textContent = suiriTextoFila(s);
+    suiriEl('suiri-fila-orientacao').textContent = {
+        armazenamento:'Não conseguimos ler o armazenamento local. Nenhuma ação foi descartada. Evite limpar os dados do aplicativo.',
+        revisao:'O servidor não confirmou a primeira ação. As demais foram preservadas em ordem. Tente novamente; se persistir, peça suporte.',
+        rede:'A conexão com o servidor falhou. As ações continuam guardadas no aparelho.',
+        offline:'As ações desta conta ficam guardadas neste aparelho até a conexão voltar.',
+        enviando:'Aguarde a confirmação do servidor.',
+        pendente:'Confirme a conexão e toque em Tentar novamente. Nenhuma ação é apagada sem confirmação.',
+        ok:'Não há ações pendentes nesta conta e empresa.'
+    }[s.estado];
+    const tentativa = suiriEl('suiri-fila-tentativa');
+    tentativa.textContent = s.tentativa ? 'Última tentativa: ' + new Date(s.tentativa).toLocaleString('pt-BR') : '';
+    const lista = suiriEl('suiri-fila-lista');
+    lista.replaceChildren();
+    const grupos = new Map();
+    for (const item of s.fila) {
+        const pertence = item?.user === usuarioAtual?.id && String(item?.empresa) === String(empresaAtualId);
+        const tipo = pertence && Object.prototype.hasOwnProperty.call(suiriTiposFila,item?.tipo) ? suiriTiposFila[item.tipo] : 'Ação a revisar';
+        grupos.set(tipo, (grupos.get(tipo) || 0) + 1);
+    }
+    for (const [nome, quantidade] of grupos) {
+        const li = document.createElement('li');
+        li.textContent = nome + ' · ' + quantidade;
+        lista.append(li);
+    }
+    const tentar = suiriEl('suiri-fila-tentar');
+    tentar.disabled = !s.online || (!s.fila.length && s.estado !== 'armazenamento') || !!suiriSincronizando;
+}
+window.atualizarIndicadorOffline = suiriRenderFila;
+window.suiriAbrirFilaOffline = function() {
+    const s = suiriStatusFila(), dialogo = suiriEl('suiri-fila-dialogo');
+    if (!s.chave || !dialogo || dialogo.open) return;
+    dialogo.dataset.chave = s.chave;
+    dialogo.showModal();
+    suiriRenderFila(s);
+};
+function suiriFalhaFila(chave, estado) {
+    suiriEstadosFila.set(chave,{estado,tentativa:new Date().toISOString()});
+}
 window.processarFilaOffline = async function() {
-    if (suiriSincronizando || !navigator.onLine || !usuarioAtual || !empresaAtualId) return;
-    suiriSincronizando = true;
-    const chave = suiriChaveFila(), user = usuarioAtual.id, empresa = empresaAtualId;
+    const contexto = suiriContextoFila();
+    if (suiriSincronizando || !navigator.onLine || !contexto || !cliente) return;
+    const {chave, user, empresa} = contexto;
+    const ativa = () => suiriChaveFila() === chave;
+    suiriSincronizando = chave;
+    let enviadas = 0;
+    suiriFalhaFila(chave,'pendente');
+    suiriRenderFila();
     try {
-        for (const item of window.obterFilaOffline()) {
-            if (suiriChaveFila() !== chave || item.user !== user || String(item.empresa) !== String(empresa)) break;
+        for (const item of suiriLerFila(chave)) {
+            if (!ativa() || !navigator.onLine) break;
+            if (item?.user !== user || String(item?.empresa) !== String(empresa) || !item.idLocal || !item.payload) {
+                suiriFalhaFila(chave,'revisao'); break;
+            }
             const p = item.payload; let query;
             const inserts = {ponto:'livro_ponto',tarefa_insert:'tarefas',consumo_insert:'itens_comprados',vale_insert:'vales',fechamento_caixa_insert:'fechamento_caixa'};
             if (inserts[item.tipo]) query = cliente.from(inserts[item.tipo]).insert([p]);
@@ -155,33 +245,54 @@ window.processarFilaOffline = async function() {
             else if (item.tipo === 'tarefa_update') query = window.enviarAlteracaoTarefaSuiri(p);
             else if (item.tipo === 'tarefa_unir') query = cliente.rpc('suiri_unir_tarefa_v1', p);
             else if (item.tipo === 'aviso_leitura') query = cliente.rpc('suiri_ler_aviso',{p_id:String(p.id)});
-            else { window.mostrarToast('Há uma ação offline desconhecida. Ela foi preservada para revisão.', 'erro'); break; }
+            else { suiriFalhaFila(chave,'revisao'); break; }
             const r = await query;
-            if (['tarefa_concluir', 'tarefa_update', 'tarefa_unir'].includes(item.tipo)
-                && !r.error && suiriChaveFila() === chave) {
+            // Nunca iniciar uma segunda consulta nem emitir alertas na sessão que substituiu a original.
+            if (r.error) {
+                let repetida = false;
+                if (ativa() && r.error.code === '23505' && p.suiri_operacao_id && inserts[item.tipo]) {
+                    const v = await cliente.from(inserts[item.tipo]).select('suiri_operacao_id').eq('suiri_operacao_id',p.suiri_operacao_id).maybeSingle();
+                    repetida = ativa() && !v.error && !!v.data;
+                }
+                if (!repetida) {
+                    suiriFalhaFila(chave,!r.error.code && /fetch|network|timeout/i.test(r.error.message || '') ? 'rede' : 'revisao');
+                    break;
+                }
+            }
+            // Re-read before removal so a concurrently added action is preserved.
+            const atual = suiriLerFila(chave).filter(i => i?.idLocal !== item.idLocal);
+            localStorage.setItem(chave,JSON.stringify(atual));
+            enviadas++;
+            if (!ativa()) break;
+            if (['tarefa_concluir', 'tarefa_update', 'tarefa_unir'].includes(item.tipo) && !r.error) {
                 if (!r.data) window.mostrarToast('Uma tarefa da fila offline já mudou. Confira o estado atual.', 'info');
                 else if (item.tipo === 'tarefa_concluir') window.celebrarConclusaoSuiri(p.execucao);
             }
-            if (r.error) {
-                let repetida = false;
-                if (r.error.code === '23505' && p.suiri_operacao_id && inserts[item.tipo]) {
-                    const v = await cliente.from(inserts[item.tipo]).select('suiri_operacao_id').eq('suiri_operacao_id',p.suiri_operacao_id).maybeSingle(); repetida = !!v.data;
-                }
-                if (!repetida) { window.mostrarToast('Ação offline preservada: ' + r.error.message, 'erro'); break; }
-            }
-            // Re-read before removal so a concurrently added action is preserved.
-            const atual = JSON.parse(localStorage.getItem(chave) || '[]').filter(i => i.idLocal !== item.idLocal);
-            localStorage.setItem(chave,JSON.stringify(atual));
         }
-    } catch(e) { suiriErro(e); }
-    finally { suiriSincronizando = false; window.atualizarIndicadorOffline(); }
+    } catch(e) {
+        suiriFalhaFila(chave,/fetch|network|timeout/i.test(e?.message || '') ? 'rede' : 'revisao');
+    }
+    finally { suiriSincronizando = null; suiriRenderFila(); }
+    if (!ativa()) return;
+    if (enviadas) window.mostrarToast(`${enviadas} ação(ões) confirmada(s) pelo servidor.`);
     window.atualizarConsumoSuiri?.();
-    if (!window.obterFilaOffline().length) {
+    if (suiriStatusFila().estado === 'ok') {
         window.carregarStatusPonto?.();
         window.carregarTarefas?.();
         window.carregarAvisos?.();
     }
 };
+window.suiriFilaComPendencias = () => suiriStatusFila().estado !== 'ok';
+window.suiriFecharFilaOffline = () => suiriEl('suiri-fila-dialogo')?.close();
+suiriEl('suiri-fila-abrir')?.addEventListener('click',window.suiriAbrirFilaOffline);
+suiriEl('suiri-fila-fechar')?.addEventListener('click',window.suiriFecharFilaOffline);
+suiriEl('suiri-fila-tentar')?.addEventListener('click',() => void window.processarFilaOffline());
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    const s = suiriStatusFila();
+    if (s.online && ['rede','pendente'].includes(s.estado)) void window.processarFilaOffline();
+    else suiriRenderFila(s);
+});
 
 const suiriTelas = [
     ['operacao','conteudo-operacional','☀','Missão'],

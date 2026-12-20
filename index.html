@@ -81,9 +81,21 @@
 
     <!-- BANNER DE STATUS DA FILA OFFLINE -->
     <div id="banner-offline-status" class="oculto">
-        <span class="ponto-offline-pulsante"></span>
-        <span id="texto-offline-status">Modo Offline: alterações guardadas no telemóvel</span>
+        <span class="ponto-offline-pulsante" aria-hidden="true"></span>
+        <span id="texto-offline-status" role="status">Sem conexão</span>
+        <button id="suiri-fila-abrir" type="button" hidden>Ver fila</button>
     </div>
+    <dialog id="suiri-fila-dialogo" aria-labelledby="suiri-fila-titulo" aria-describedby="suiri-fila-orientacao">
+        <h2 id="suiri-fila-titulo">Sincronização</h2>
+        <p id="suiri-fila-resumo" role="status"></p>
+        <p id="suiri-fila-orientacao"></p>
+        <ul id="suiri-fila-lista" aria-label="Ações pendentes nesta conta"></ul>
+        <p id="suiri-fila-tentativa" class="status-texto"></p>
+        <div class="suiri-confirmacao-acoes">
+            <button id="suiri-fila-fechar" type="button" class="btn-secundario" autofocus>Fechar</button>
+            <button type="button" id="suiri-fila-tentar" class="btn-principal">Tentar novamente</button>
+        </div>
+    </dialog>
 
     <!-- TELA DE LOGIN -->
     <div id="abertura-suiri" class="container" role="status">Abrindo o Suíri Empresa…</div>

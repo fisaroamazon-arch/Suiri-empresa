@@ -208,6 +208,8 @@ window.addEventListener('offline', () => { window.atualizarIndicadorOffline(); }
 // ATUALIZAÇÃO GERAL E NOTIFICAÇÕES (TOAST)
 // =========================================================================
 window.atualizarDadosGeral = async function() {
+    const contextoAtualizacao = [usuarioAtual?.id, empresaAtualId];
+    const mesmaSessao = () => contextoAtualizacao[0] === usuarioAtual?.id && contextoAtualizacao[1] === empresaAtualId;
     if (typeof window.somPop === 'function') window.somPop();
     window.mostrarToast("Atualizando dados do sistema...", "info");
 
@@ -226,10 +228,13 @@ window.atualizarDadosGeral = async function() {
 
     try {
         await Promise.all(promessas);
-        window.processarFilaOffline();
-        window.mostrarToast("Dados sincronizados com sucesso!");
+        if (!mesmaSessao()) return;
+        await window.processarFilaOffline();
+        if (!mesmaSessao()) return;
+        if (window.suiriFilaComPendencias?.()) window.mostrarToast("Atualização concluída com ações pendentes. Confira a fila.", "info");
+        else window.mostrarToast("Dados sincronizados com sucesso!");
     } catch (e) {
-        window.mostrarToast("Atualização concluída com avisos.", "info");
+        if (mesmaSessao()) window.mostrarToast("Atualização concluída com avisos.", "info");
     }
 };
 
@@ -2311,6 +2316,7 @@ window.recarregarSessaoSuiri = function() {
     usuarioAtual = null;
     perfilAtual = null;
     empresaAtualId = null;
+    window.atualizarIndicadorOffline();
     try {
         window.pararInterfaceSuiri?.();
         window.suiriMissaoFoco?.limpar();
@@ -2384,6 +2390,7 @@ if (cliente && cliente.auth) {
             window.suiriAparencia?.sair();
             window.pararInterfaceSuiri?.();
             usuarioAtual = null; perfilAtual = null; empresaAtualId = null;
+            window.atualizarIndicadorOffline();
             window.suiriMissaoFoco?.limpar();
             window.suiriLimparRelatorios?.();
             window.suiriLimparFinanceiroPerfil?.();

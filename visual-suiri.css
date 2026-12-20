@@ -246,6 +246,24 @@ html:is([data-visual="elegante-1"],[data-visual="elegante-2"]) :is(.btn-principa
 .form-insercao {background:var(--surface-subtle);border:1px solid var(--line);border-radius:14px;padding:12px;}
 .divisor {background:var(--line);margin:18px 0;}
 #banner-offline-status {bottom:calc(12px + env(safe-area-inset-bottom));font-size:11px;}
+#banner-offline-status {width:max-content;max-width:calc(100vw - 20px);padding:6px 8px 6px 12px;gap:8px;}
+#banner-offline-status .ponto-offline-pulsante{flex:0 0 8px}
+#banner-offline-status[data-estado="enviando"] .ponto-offline-pulsante{background:#58b7d9}
+#banner-offline-status[data-estado="revisao"] .ponto-offline-pulsante,
+#banner-offline-status[data-estado="armazenamento"] .ponto-offline-pulsante{background:#ffb55b}
+#texto-offline-status{min-width:0;overflow-wrap:anywhere}
+#suiri-fila-abrir{flex-shrink:0;width:auto;min-height:40px;margin:0;padding:6px 12px;border:1px solid #94a3b8;border-radius:999px;background:#fff;color:#1e293b;font-size:12px;font-weight:650;box-shadow:none}
+#suiri-fila-abrir[hidden]{display:none!important}
+#suiri-fila-dialogo{width:min(440px,calc(100% - 28px));max-height:calc(100dvh - 32px);overflow:auto;padding:20px;border:var(--vidro-borda);border-radius:18px;background:var(--vidro-bg);color:var(--cor-texto)}
+#suiri-fila-dialogo h2{font-size:18px;margin:0 0 12px}
+#suiri-fila-resumo{font-weight:700;padding:12px;background:var(--surface-subtle);border:1px solid var(--line);border-radius:12px}
+#suiri-fila-orientacao{font-size:13px;line-height:1.5;margin-block:12px}
+#suiri-fila-lista{list-style:none;margin:0;padding:0}
+#suiri-fila-lista li{padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+#suiri-fila-lista:empty,#suiri-fila-tentativa:empty{display:none}
+#suiri-fila-tentativa{margin-block:10px;font-size:12px}
+#suiri-fila-dialogo .suiri-confirmacao-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+#suiri-fila-dialogo .suiri-confirmacao-acoes button{flex:1 1 120px}
 #toast-container {bottom:calc(22px + env(safe-area-inset-bottom));}
 #comercial-suiri {padding:20px;}
 .suiri-eyebrow {font-size:9px;letter-spacing:.12em;color:var(--vinheta);margin-bottom:8px;font-weight:700;}
