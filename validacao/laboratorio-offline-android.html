@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Suíri · Laboratório offline</title><style>
+:root{color-scheme:light dark;font:16px system-ui,sans-serif;background:#edf2ef;color:#173f32}body{margin:0}main{max-width:600px;margin:auto;padding:24px 18px 40px}h1{font-size:28px;margin:4px 0 8px}p,li{line-height:1.5}section{background:white;color:#173f32;border:1px solid #c9d8d2;border-radius:16px;padding:16px;margin:16px 0}button,select{font:inherit;min-height:48px;padding:10px;border:1px solid #29714f;border-radius:12px;width:100%;margin:6px 0;background:#fff;color:#173f32}button.primary{background:#236348;color:#fff;font-weight:700}button:disabled{opacity:.45}label{display:block;font-weight:600}small{display:block;color:#4d675e}#status{font-weight:600;padding:12px;background:#e1f0e8;border-radius:10px;min-height:40px}@media(prefers-color-scheme:dark){:root{background:#132720;color:#d8efe3}section{background:#203a2f;color:#e2f2e9;border-color:#385749}button,select{background:#132720;color:#e2f2e9}small{color:#c5d8cd}#status{background:#315643}}
+</style></head><body><main>
+<small>4.4.47 · pacote de verificação independente</small><h1>Laboratório offline</h1>
+<p>Dados demonstrativos. Este aplicativo não tem acesso à internet, não usa Supabase e não altera empresas, jornada, XP ou contas reais.</p>
+<section><label for="conta">Conta fictícia</label><select id="conta"><option value="a">Pessoa A · Empresa A</option><option value="b">Pessoa B · Empresa B</option></select>
+<label><input type="checkbox" id="gps"> Testar solicitação de GPS real (opcional, apenas neste aparelho)</label>
+<button id="preparar" class="primary">Preparar cópia fictícia</button><button id="abrir">Abrir diálogo nativo protegido</button><button id="ver">Contar registros locais pendentes</button>
+<button id="remover">Remover somente a cópia fictícia</button><button id="simular">Simular recibos dos registros de teste</button>
+<p id="status" role="status">Configure um PIN ou bloqueio seguro no Android antes de começar.</p></section>
+<section><strong>Roteiro físico</strong><ol><li>Prepare a cópia A, coloque em modo avião e feche o aplicativo.</li><li>Reabra e tente negar a credencial. Nada deve aparecer. Abra outra vez com o PIN correto.</li><li>Registre entrada, inicie a missão, marque os itens e conclua; depois registre a saída.</li><li>Feche e reinicie o aparelho. Reabra a cópia e confira os registros e o aviso de relógio.</li><li>Troque para B. Os dados de A não devem aparecer. Volte para A e confira a contagem preservada.</li></ol><small>O botão de recibos apenas testa a remoção local depois de um recibo simulado; não comprova sincronização, GPS no servidor ou XP.</small></section>
+</main><script>
+'use strict';
+const el=id=>document.getElementById(id), n=window.SuiriAndroidNative;
+const ids={a:{user:'ficticio-a',company:'empresa-ficticia-a',nome:'Pessoa A'},b:{user:'ficticio-b',company:'empresa-ficticia-b',nome:'Pessoa B'}};
+const status=t=>{el('status').textContent=t;};
+function conta(){return ids[el('conta').value];}
+function fila(c){n.offlineRetain(c.user,c.company); const f=JSON.parse(n.offlinePending(c.user,c.company)||'null');if(!Array.isArray(f))throw Error('Fila indisponível');return f;}
+function snapshot(c){
+ const missao=(id,titulo,recorrente=false)=>({id:c.company+'-'+id,titulo,status:'Pendente',status_code:'pendente',execucao:'',responsavel:false,participa:false,pode_iniciar:true,pode_apoiar:true,pausada:false,bloqueada:false,checklist_obrigatorio:true,itens_completos:true,ref_missao:'a'.repeat(64),fluxo_missao:2,recorrente,itens:[{id:'item1',texto:'Conferir material',concluido:false,opcional:false},{id:'item2',texto:'Organizar setor',concluido:false,opcional:false}]});
+ return {usuario:c.user,empresa:c.company,nome:c.nome,nomeEmpresa:'Empresa fictícia · Laboratório',habilitado:true,ponto_bloqueado:false,ponto:'Sem registro',ponto_estado:'sem_registro',limitado:false,missoes:[missao('m1','Missão de teste'),missao('r1','Rotina de teste',true)],...(el('gps').checked?{gps_exigido:true,gps_regra:'b'.repeat(64)}:{})};
+}
+if(!n||!['offlineRetain','offlineSave','offlineOpen','offlinePending','offlineAck','offlineClear','offlineEnabled'].every(k=>typeof n[k]==='function')){
+ status('Abra somente o APK Android de laboratório.');document.querySelectorAll('button').forEach(b=>b.disabled=true);
+}else{
+ el('preparar').onclick=()=>{try{const c=conta(),f=fila(c);if(f.length){status('Há '+f.length+' registros pendentes de teste. Preserve-os; não substituir a cópia.');return;}status(n.offlineSave(JSON.stringify(snapshot(c)),true)?'Cópia fictícia criada. Ative o modo avião e abra o diálogo nativo.':'Não criou a cópia. Confira bloqueio de tela seguro e tente novamente.');}catch(e){status('Falha ao preparar: '+e.message);}};
+ el('abrir').onclick=()=>{const c=conta();n.offlineRetain(c.user,c.company);n.offlineOpen();};
+ el('ver').onclick=()=>{try{const c=conta();status(c.nome+': '+fila(c).length+' pendência(s) fictícia(s) armazenada(s).');}catch(e){status(e.message);}};
+ el('conta').onchange=()=>{const c=conta();n.offlineRetain(c.user,c.company);status('Selecionada '+c.nome+'. A cópia anterior não deve abrir.');};
+ el('remover').onclick=()=>{if(confirm('Remover a cópia fictícia? A fila de teste deve permanecer.')){n.offlineClear();status('Cópia removida. Pendências de teste preservadas.');}};
+ el('simular').onclick=()=>{if(!confirm('Somente neste laboratório: simular recibos de teste e remover entradas fictícias já lidas? Nenhum servidor participa.'))return;try{const c=conta(),f=fila(c);let total=0;for(const e of f){if(!e?.id||!n.offlineAck(c.user,c.company,e.id)){status('Recibo simulado interrompido; '+total+' entradas confirmadas localmente.');return;}total++;}status(total+' recibo(s) SIMULADO(S), sem servidor. Confira as pendências.');}catch(e){status(e.message);}};
+}
+</script></body></html>
