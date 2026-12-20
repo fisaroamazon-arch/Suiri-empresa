@@ -2309,7 +2309,8 @@ window.iniciarAppSeguro = async function() {
 
     window.atualizarIndicadorOffline();
     window.processarFilaOffline();
-    void window.suiriOfflineLocal?.preparar();
+    if(window.suiriOfflineLocal?.sincronizar) void window.suiriOfflineLocal.sincronizar().then(()=>window.suiriOfflineLocal?.preparar());
+    else void window.suiriOfflineLocal?.preparar();
 };
 
 let sessaoSuiriRecarregando = false;
@@ -2386,6 +2387,8 @@ window.addEventListener('online', () => {
     }
     if (usuarioAtual && !empresaAtualId && document.getElementById('tela-app')?.classList.contains('oculto')) {
         window.iniciarApp();
+    } else if(usuarioAtual && empresaAtualId) {
+        void window.suiriOfflineLocal?.sincronizar?.();
     }
 });
 

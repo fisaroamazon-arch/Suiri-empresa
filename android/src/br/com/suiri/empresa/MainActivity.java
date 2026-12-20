@@ -659,6 +659,12 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void offlineOpen() {
             runOnUiThread(() -> offlineAccess.open());
         }
+        @JavascriptInterface public String offlinePending(String user,String company) {
+            return offlineAccess.pendingEvents(user,company);
+        }
+        @JavascriptInterface public boolean offlineAck(String user,String company,String id) {
+            return offlineAccess.acknowledgeEvent(user,company,id);
+        }
         @JavascriptInterface public void offlineClose() { offlineAccess.close(); }
         @JavascriptInterface public void offlineClear() { offlineAccess.clear(); }
 

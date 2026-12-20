@@ -44,6 +44,8 @@ final class OfflineAccess {
     private static final int MAX_BYTES = 256 * 1024;
     private final Activity activity;
     private final AtomicFile cache;
+    private final OfflineJournal journal;
+    private String onlineUser, onlineCompany;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private long generation = 0;
     private Long pending = null;
@@ -51,6 +53,7 @@ final class OfflineAccess {
 
     OfflineAccess(Activity activity) {
         this.activity = activity;
+        this.journal = new OfflineJournal(activity);
         this.cache = new AtomicFile(new File(activity.getNoBackupFilesDir(), KEY));
     }
 
@@ -125,6 +128,19 @@ final class OfflineAccess {
 
     synchronized void retainOnly(String user, String company) {
         if (cache.getBaseFile().exists() && !enabled(user, company)) clear();
+        onlineUser=user; onlineCompany=company;
+    }
+
+    private boolean currentOnline(String user,String company) {
+        return user != null && company != null && user.equals(onlineUser) && company.equals(onlineCompany);
+    }
+    synchronized String pendingEvents(String user,String company) {
+        if(!currentOnline(user,company))return null;
+        try{return journal.pending(user,company).toString();}catch(Exception error){return null;}
+    }
+    synchronized boolean acknowledgeEvent(String user,String company,String id) {
+        if(!currentOnline(user,company))return false;
+        try{return journal.ack(user,company,id);}catch(Exception error){return false;}
     }
 
     /** Called only after current online Auth, active company and personal data were confirmed. */
@@ -136,13 +152,16 @@ final class OfflineAccess {
             String user = snapshot.getString("usuario"), company = snapshot.getString("empresa");
             if (user.isEmpty() || company.isEmpty() || snapshot.getJSONArray("missoes").length() > 180
                 || (!enroll && !enabled(user, company))) return false;
+            // Never replace the working snapshot before the owner has uploaded its pending actions.
+            if (journal.pending(user,company).length()>0 || (snapshot.optBoolean("habilitado") && !currentOnline(user,company))) return false;
+            snapshot.put("lote", java.util.UUID.randomUUID().toString());
             // Save time is assigned locally only on successful online verification, never on offline open.
             snapshot.put("salvo", System.currentTimeMillis());
             snapshot.put("decorrido", SystemClock.elapsedRealtime());
             snapshot.put("boot", bootCount());
             byte[] plain = snapshot.toString().getBytes(StandardCharsets.UTF_8);
             if (plain.length > MAX_BYTES) return false;
-            if (enroll) clear(); // explicit re-enrolment also repairs a key invalidated by Android
+            if (enroll) { clear(); onlineUser=user; onlineCompany=company; } // renew only the snapshot key, never journal
             PublicKey publicKey = publicKey(enroll);
             byte[] scope = scope(user, company);
             byte[] secret = new byte[32];
@@ -161,6 +180,7 @@ final class OfflineAccess {
             stream = cache.startWrite();
             stream.write(scope); stream.write(wrapped); stream.write(iv); stream.write(ciphertext);
             cache.finishWrite(stream); stream = null;
+            try { journal.compact(user,company,snapshot.getString("lote")); } catch(Exception ignored) { /* keep prior events */ }
             close();
             return true;
         } catch (Exception error) {
@@ -182,6 +202,7 @@ final class OfflineAccess {
     }
 
     synchronized void clear() {
+        onlineUser=null; onlineCompany=null;
         close();
         cache.delete();
         try {
@@ -231,6 +252,9 @@ final class OfflineAccess {
     private void message(String text) { Toast.makeText(activity, text, Toast.LENGTH_LONG).show(); }
 
     private void show(JSONObject saved, long valid) throws Exception {
+        if(saved.optBoolean("habilitado") && saved.has("lote")){
+            showWork(saved,valid);return;
+        }
         StringBuilder body = new StringBuilder();
         body.append(saved.getString("nome")).append(" · ").append(saved.getString("nomeEmpresa")).append("\n");
         body.append("Última atualização: ").append(DateFormat.getDateTimeInstance().format(new Date(saved.getLong("salvo"))));
@@ -262,4 +286,22 @@ final class OfflineAccess {
         if (opened.getWindow() != null) opened.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         handler.postDelayed(expire, valid);
     }
+    private void showWork(JSONObject saved,long valid)throws Exception{
+        final long openedGeneration=generation;
+        OfflineWork work=new OfflineWork(activity,saved,journal,()->{
+            synchronized(OfflineAccess.this){
+                try{return dialog!=null&&generation==openedGeneration&&secure()&&remaining(saved)>0;}
+                catch(Exception error){return false;}
+            }
+        });
+        final AlertDialog opened=new AlertDialog.Builder(activity).setTitle("Suíri · Trabalho offline")
+            .setView(work.view()).setPositiveButton("Fechar",null).create();
+        dialog=opened;
+        Runnable expire=()->{if(dialog==opened)opened.dismiss();};
+        opened.setOnDismissListener(unused->{handler.removeCallbacks(expire);if(dialog==opened)dialog=null;});
+        opened.show();
+        if(opened.getWindow()!=null)opened.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        handler.postDelayed(expire,valid);
+    }
+
 }
