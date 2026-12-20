@@ -63,10 +63,12 @@
     if (['offlineEnabled','offlineSave','offlineOpen','offlineClose','offlineClear','offlineRetain']
         .every(nome => typeof nativo[nome] === 'function')) {
         let recurso = null, trabalhar = null, mensagem = null, revisao = 0, aguardandoRede = false, preparando = false, envio = null;
+        let retryTimer=null,retryCount=0;
         const eventosNativos = typeof nativo.offlinePending === "function" && typeof nativo.offlineAck === "function";
         const el = id => document.getElementById(id);
         const online = () => navigator.onLine;
-        const limpar = () => { revisao++; aguardandoRede = false; nativo.offlineClear(); };
+        const cancelarRetry=()=>{clearTimeout(retryTimer);retryTimer=null;retryCount=0;};
+        const limpar = () => { cancelarRetry();revisao++; aguardandoRede = false; nativo.offlineClear(); };
         const loginDisponivel = (redeFalhou = false) => {
             aguardandoRede = redeFalhou || !online();
             if (recurso) recurso.hidden = !aguardandoRede;
@@ -82,12 +84,15 @@
             if(envio)return envio;
             const ativa=()=>tentativa===revisao && usuarioAtual?.id===uid && empresaAtualId===empresa
                 && online()&&!window.suiriConfirmandoTroca;
+            const transitorio=err=>/fetch|network|timeout|conex[aã]o|load failed|temporar|connection|503|502|504|429/i.test(String(err?.message||err||''))
+                && !['42501','22023','23505','PGRST202','54000'].includes(err?.code);
+            let tentar=false;
             const trabalho=(async()=>{
                 let confirmados=0;
                 try{
                     const acesso=await cliente.rpc('suiri_acesso_empresa_v1');
                     if(!ativa())return false;
-                    if(acesso.error)return false;
+                    if(acesso.error){tentar=transitorio(acesso.error);return false;}
                     if(acesso.data?.usuario_id!==uid||acesso.data?.empresa_id!==String(empresa)){limpar();return false;}
                     nativo.offlineRetain(String(uid),String(empresa));
                     for(let lote=0;lote<30 && ativa();lote++){
@@ -100,14 +105,16 @@
                             if(!ativa())return false;
                             const r=await cliente.rpc('suiri_receber_evento_offline_v1',{p_empresa:String(empresa),p_evento:evento});
                             if(!ativa())return false;
-                            if(r.error || r.data?.id!==evento.id || !Number.isFinite(Date.parse(r.data?.recebido_em))
+                            if(r.error){tentar=transitorio(r.error);return false;}
+                            if(r.data?.id!==evento.id || !Number.isFinite(Date.parse(r.data?.recebido_em))
                                 || !['pendente','conferido','recusado'].includes(r.data?.estado))return false;
                             if(!nativo.offlineAck(String(uid),String(empresa),evento.id))return false;
                             confirmados++;
                         }
                     }
-                    return false;
-                }catch{return false;}
+                    const final=nativo.offlinePending(String(uid),String(empresa));
+                    return ativa()&&typeof final==='string'&&JSON.parse(final).length===0;
+                }catch(err){tentar=transitorio(err);return false;}
                 finally{
                     if(ativa()&&confirmados){
                         window.mostrarToast?.(confirmados+' evidência(s) offline recebida(s) para conferência.');
@@ -116,7 +123,20 @@
                 }
             })();
             envio=trabalho;
-            try{return await trabalho;}finally{if(envio===trabalho)envio=null;}
+            try{
+                const ok=await trabalho;
+                if(ativa()){
+                    if(ok||!tentar)cancelarRetry();
+                    else if(tentar&&retryTimer===null&&retryCount<5){
+                        const atraso=[15000,30000,60000,120000,300000][retryCount++];
+                        retryTimer=setTimeout(()=>{
+                            retryTimer=null;
+                            if(ativa())void sincronizar().then(done=>{if(done&&ativa())void preparar();});
+                        },atraso);
+                    }
+                }
+                return ok;
+            }finally{if(envio===trabalho)envio=null;}
         }
         async function preparar(inscrever = false) {
             const uid = usuarioAtual?.id, empresa = empresaAtualId;
@@ -254,10 +274,10 @@
             trabalhar.textContent='Trabalhar offline';trabalhar.hidden=online();
             trabalhar.onclick=()=>{if(!online())nativo.offlineOpen();};banner.append(trabalhar);
         }
-        window.addEventListener('offline', () => loginDisponivel(true));
+        window.addEventListener('offline', () => {cancelarRetry();loginDisponivel(true);});
         window.suiriOfflineLocal = {
             preparar, sincronizar, montarAjustes, loginDisponivel, fechar, limpar,
-            validarConta: (uid, empresa) => { revisao++; nativo.offlineRetain(String(uid), String(empresa)); },
+            validarConta: (uid, empresa) => { cancelarRetry();revisao++; nativo.offlineRetain(String(uid), String(empresa)); },
             aguardavaRede: () => aguardandoRede,
             redeRestaurada: () => { const estava = aguardandoRede; aguardandoRede = false; fechar(); return estava; }
         };

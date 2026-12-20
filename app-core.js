@@ -2388,7 +2388,8 @@ window.addEventListener('online', () => {
     if (usuarioAtual && !empresaAtualId && document.getElementById('tela-app')?.classList.contains('oculto')) {
         window.iniciarApp();
     } else if(usuarioAtual && empresaAtualId) {
-        void window.suiriOfflineLocal?.sincronizar?.();
+        const local=window.suiriOfflineLocal;
+        if(local?.sincronizar)void local.sincronizar().then(ok=>{if(ok)void local.preparar();});
     }
 });
 
