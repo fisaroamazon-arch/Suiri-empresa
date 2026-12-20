@@ -131,7 +131,16 @@ assert.equal(r.conciliada,true);
 assert.equal(ok(await rpc('suiri_conciliar_coletiva_offline_v1',admin.token,args),'Repetição da missão').repetida,true);
 assert.equal(sql(`select status from public.tarefas where id='${tarefa}';`,true).trim(),'concluida');
 assert.equal(sql(`select count(*) from public.suiri_historico_tarefas where tarefa_id='${tarefa}';`,true).trim(),'1');
-assert.equal(sql(`select total from suiri_private.total_pontos_jornada('${iso(0)}','${iso(480)}','${membro.id}');`,true).trim(),'49800');
-assert.equal(sql(`select total from suiri_private.total_pontos_jornada('${iso(0)}','${iso(480)}','${apoio.id}');`,true).trim(),'49400');
+// O cálculo privado usa auth.uid() e o vínculo. A consulta de inspeção via psql
+// deve reproduzir o contexto de uma conta fictícia já autenticada na Data API.
+const xp=u=>sql(`begin;
+ set local "request.jwt.claim.sub" = '${admin.id}';
+ set local "request.jwt.claims" = '${JSON.stringify({sub:admin.id,role:'authenticated'})}';
+ select total from suiri_private.total_pontos_jornada('${iso(0)}','${iso(480)}','${u.id}');
+ rollback;`,true).trim();
+assert.equal(sql(`select string_agg(segundos::text,',' order by segundos) from
+ (select extract(epoch from fim-inicio)::int as segundos from suiri_private.atividade_pontos where execucao='${r.execucao}') s;`,true).trim(),'4200,5400');
+assert.equal(xp(membro),'49800');
+assert.equal(xp(apoio),'49400');
 assert.equal(sql("select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='suiri_private' and c.relname in ('eventos_offline','conciliacoes_offline','conciliacoes_missoes_offline','conciliacoes_coletivas_offline','replay_missao_ctx') and c.relrowsecurity and not has_table_privilege('anon',c.oid,'select') and not has_table_privilege('authenticated',c.oid,'select');",true).trim(),'5');
 console.log('Supabase isolado: SQL 39–43 juntos, Auth/PostgREST, jornada, missão coletiva, XP, recibos, isolamento e RLS PASS');
