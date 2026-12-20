@@ -25,6 +25,9 @@ final class OfflineWork {
     private final ScrollView scroll;
     private final LinearLayout content;
     private String selected = null;
+    private boolean aguardandoGps;
+    private Runnable cancelarLeitura;
+    void cancelarGps(){if(cancelarLeitura!=null)cancelarLeitura.run();cancelarLeitura=null;aguardandoGps=false;}
     private JSONArray rows;
 
     OfflineWork(Activity activity,JSONObject snapshot,OfflineJournal journal,BooleanSupplier allowed) throws Exception {
@@ -129,6 +132,17 @@ final class OfflineWork {
             &&!item.optString("id").isEmpty()&&!m.done.contains(item.optString("id"));
     }
     private void capture(String type,String missionId,String itemId){
+        if(aguardandoGps||!allowed.getAsBoolean())return;
+        long ocorrido=System.currentTimeMillis(),elapsed=android.os.SystemClock.elapsedRealtime();
+        if(snapshot.optBoolean("gps_exigido")&&("ponto_entrada".equals(type)||"ponto_saida".equals(type))){
+            aguardandoGps=true;
+            message("Buscando localização GPS por até 15 segundos…");
+            cancelarLeitura=OfflineLocation.capture(activity,snapshot.optString("gps_regra"),elapsed,gps->{
+                aguardandoGps=false;registrar(type,missionId,itemId,ocorrido,elapsed,gps);
+            });
+        }else registrar(type,missionId,itemId,ocorrido,elapsed,null);
+    }
+    private void registrar(String type,String missionId,String itemId,long ocorrido,long elapsed,JSONObject gps){
         try{
             if(!allowed.getAsBoolean()){message("Acesso expirado. Conecte-se para preparar nova cópia.");return;}
             rows=journal.forLot(snapshot);
@@ -141,8 +155,8 @@ final class OfflineWork {
                 if(item==null)return;
             }
             if(!can(type,m,item))return;
-            journal.append(snapshot,type,m==null?null:m.m,item);
-            message("Registro salvo neste aparelho · pendente de conferência.");
+            journal.append(snapshot,type,m==null?null:m.m,item,ocorrido,elapsed,gps);
+            message(gps!=null&&gps.optBoolean("indisponivel")?"GPS indisponível: registro salvo para revisão.":"Registro salvo neste aparelho · pendente de conferência.");
             safeRender();
         }catch(Exception error){message("Não foi possível salvar. Nenhuma ação foi confirmada; confira a fila.");}
     }

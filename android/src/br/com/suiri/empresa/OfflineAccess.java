@@ -288,17 +288,18 @@ final class OfflineAccess {
     }
     private void showWork(JSONObject saved,long valid)throws Exception{
         final long openedGeneration=generation;
+        final AlertDialog[] ref=new AlertDialog[1];
         OfflineWork work=new OfflineWork(activity,saved,journal,()->{
             synchronized(OfflineAccess.this){
-                try{return dialog!=null&&generation==openedGeneration&&secure()&&remaining(saved)>0;}
+                try{return dialog!=null&&dialog==ref[0]&&generation==openedGeneration&&secure()&&remaining(saved)>0;}
                 catch(Exception error){return false;}
             }
         });
         final AlertDialog opened=new AlertDialog.Builder(activity).setTitle("Suíri · Trabalho offline")
             .setView(work.view()).setPositiveButton("Fechar",null).create();
-        dialog=opened;
+        ref[0]=opened;dialog=opened;
         Runnable expire=()->{if(dialog==opened)opened.dismiss();};
-        opened.setOnDismissListener(unused->{handler.removeCallbacks(expire);if(dialog==opened)dialog=null;});
+        opened.setOnDismissListener(unused->{handler.removeCallbacks(expire);if(dialog==opened)dialog=null;work.cancelarGps();});
         opened.show();
         if(opened.getWindow()!=null)opened.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         handler.postDelayed(expire,valid);
