@@ -1,5 +1,5 @@
 {
-  "versao": "dd1ecff937f0-5110f59c1ed7",
+  "versao": "e7ac21f631d4-5b85bd84aba7",
   "ambiente": "producao",
   "sha256": {
     "android/android-web.css": "49cbc95098b4e09a855f4bcb434208bfbc98b872bff6bb08156025818308f63a",
@@ -12,7 +12,7 @@
     "app-consumo.js": "8df90e821575e891595fd10fdafbeb1216aa9ac8069ee5ccec3d4309ad0753ec",
     "app-convites.js": "a0f974bb9b6e58b61cd7431f85094047699d08fd3116c7f2b5123ef5536e45e9",
     "app-core.js": "721aabc6c3c7382bc5e979abacb4c529b46f5280f65d7c0fe680b440cb6636a0",
-    "app-empresa.js": "f959be7d484bc97d85b1cf2d003344e5c5a8949f820f94df194a1bf982c7e30f",
+    "app-empresa.js": "b2ddbb635589a7405532c3d52be6825aa7488a7194ddaf8a4cd3bbc493499b6d",
     "app-familia.js": "d5392fc29d8f8dcc64f500ca5c3530eb734c122c3579727f1fcb12bafaadaf0c",
     "app-gestao.js": "85c4bdc0f9ab81d710d52cd887b2a7fc238a4db5f87b441256b9cd7bea95efa6",
     "app-inteligente.js": "b7b061fe308d2f2fed74e891b6da1a037ed1e8f46d2ca8a38e0c8d5fd97898c4",
@@ -30,6 +30,7 @@
     "app-relatorios-exportacao.js": "15dab63e2ca1317844dec8a7e08d9eaf570dedcb326dfc4fe327da14c10e0045",
     "app-relatorios.js": "350261a6288923b2f55b7beb6457fdda783983606b3b182908524ca13b1de72a",
     "app-segmentos.js": "1d259d90ba6bedebe82a73aaeb93242121a2cb3f8c7e6f7e3a29cab1e76d8725",
+    "app-seletores.js": "2317d12c38871fac191ad0ddea8227304b724adb591b22659478b6dbed732185",
     "cardapio-original.js": "83aba6ecfe16b3d373f9651f6048add8dbd1efbed2fb5283e84484030f4ad2e0",
     "cenas-trabalho.css": "821b1c50b13193fba07f26b60f6cf9dd5d91eeb8e800d2bb0b4bfce24a2208cb",
     "cenas-trabalho.js": "fa3492e523fe1bc9faa5989289e27f22283ae0f9348d597e90f8809d34316b09",
@@ -43,13 +44,13 @@
     "fonts/inter-latin.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
     "icon-192x192.png": "8f521baefdd14254d4cd337fa58f244659992f7f7e68655a68ea06b2eb769501",
     "icon-512x512.png": "c28a86f514b6b97313a668c9bbc7314980b091462937ed6a643046d49de0a721",
-    "index.html": "17d8a4c9f8b4b743b9d826943e2ec98242f2ddc0e7cfd3b648d249dc1a57a360",
+    "index.html": "7750fad7bbf3b2a5c9b9403b103691d2d099cad615afb96b905db3cd760d2185",
     "manifest.json": "d83ce71f4345d0d2adfb9ad28a5aca8309e2c31064482316c0ec29e4337429f8",
     "marca-suiri.png": "d77d365974156e969e7f8ee922132a6131d71dca84de9e249c88944178178b2c",
     "marca.css": "7c808ad049f765936473ab381cf0c754b3670686a5d37337e94d40f97b51453a",
     "relatorios.css": "951da7998bbbef3c7c2030f99c2024cf9523f23c988626f71ee2eb7044cfc12b",
     "style.css": "028546d986600f7b657bcf4b3683b8ee5e2de83064c4c38d2f9631533968f781",
-    "suiri-config.js": "72202a7d10703af72fb36eec5e83096a622606a179b0bef9768f4d771d070ee2",
+    "suiri-config.js": "9f80b51edcd5e2a342cacaf5999b1781e3e3c37ae8620b3599982a6aa2321e63",
     "sw.js": "58c1375db723f801d89892a4f31cb94b6184d65fd5ce6a39fb9c01af2fd2f506",
     "tema/fundo-claro.webp": "c781d041f21db4ce06c43352d9450439253050bc064f910e3c9189d278e154a4",
     "tema/fundo-escuro.webp": "518a117a6af524eb1d1b560a41bf3c8a72ec9ce7c5b81129a8a68c1a64bb0c01",
@@ -64,7 +65,7 @@
     "vendor/zxing.min.js": "d7cc8f69dd70bdcf3ac00c9ae572bf2acb9f4132ba379c72df842e4db918652d",
     "vincular-familia.html": "ef12b72fee0819bdead626fdf901bcd6a50bb0c09b59e5358c7d9a4bed227dc4",
     "vincular-familia.js": "5b071481f4292c321b66330e0caac61c3dde272f8d6b93c16464a570fd523a4c",
-    "visual-suiri.css": "c491c14b2b04f62b1d02d1d2496ab9b00528ac88407b3ef340567523802dc52a",
+    "visual-suiri.css": "f75418f9e3162257b959c9dcd2d3ef444a3febe1e55025bf1f69db6689e20d6d",
     "visual-suiri.js": "9e3d6ef0ec5a3f1bf583202c17cdc23172cea0577a52a088e9ff52d159f62d3b",
     "wellknown/assetlinks.json": "ce863e43e49c69b9205cd9549a03765c134de0728ca8888f79b587f54d65b864"
   }
