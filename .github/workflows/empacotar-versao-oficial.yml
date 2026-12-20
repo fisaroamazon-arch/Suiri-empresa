@@ -1,9 +1,9 @@
-name: Empacotar versão oficial 4.4.37
+name: Empacotar versão oficial 4.4.38
 
 on:
   workflow_dispatch:
   push:
-    branches: [main, codex/suiri-inteligente-4.4.37]
+    branches: [main, codex/central-independente-4.4.38]
     paths: [.github/workflows/empacotar-versao-oficial.yml, android/google-services.json, downloads/Suiri-Empresa.apk]
 
 permissions:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   assinar:
-    if: github.ref_name == 'codex/suiri-inteligente-4.4.37'
+    if: github.ref_name == 'codex/central-independente-4.4.38'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -99,8 +99,8 @@ jobs:
           SUIRI_KEYSTORE_PASSWORD: ${{ secrets.SUIRI_KEYSTORE_PASSWORD }}
           SUIRI_ANDROID_CHANNEL: oficial
           SUIRI_ANDROID_PUSH: '1'
-          SUIRI_VERSION_NAME: 4.4.37
-          SUIRI_VERSION_CODE: 45027
+          SUIRI_VERSION_NAME: 4.4.38
+          SUIRI_VERSION_CODE: 45028
         run: |
           umask 077
           export SUIRI_TEST_KEYSTORE="$RUNNER_TEMP/suiri-oficial.p12"
@@ -111,7 +111,7 @@ jobs:
           sdk="$ANDROID_SDK_ROOT/build-tools/35.0.0"
           export SUIRI_PREVIOUS_APK="$GITHUB_WORKSPACE/downloads/Suiri-Empresa.apk"
           sha256sum --check <<'VERSAO_PUBLICADA'
-          9d7c1851bbd38ccf952d24a73c606d648b2d713c35167cd8a4d6f80d1993931d  downloads/Suiri-Empresa.apk
+          afaf64bd7d3f2298f7d4024bbdf9e5d64cbcb9fcfe6deaf9880d8c2afc54bab9  downloads/Suiri-Empresa.apk
           VERSAO_PUBLICADA
 
           python3 android/preparar-assets.py . "$RUNNER_TEMP/suiri-web" \
@@ -120,12 +120,12 @@ jobs:
           bash android/build-test.sh "$RUNNER_TEMP/suiri-web" "$apk"
           "$sdk/aapt2" dump badging "$apk" > "$RUNNER_TEMP/suiri-versao-atual"
           grep -F "package: name='br.com.suiri.empresa'" "$RUNNER_TEMP/suiri-versao-atual"
-          grep -F "versionCode='45027' versionName='4.4.37'" "$RUNNER_TEMP/suiri-versao-atual"
+          grep -F "versionCode='45028' versionName='4.4.38'" "$RUNNER_TEMP/suiri-versao-atual"
           "$sdk/apksigner" verify --print-certs "$apk"
           python3 android/package-web.py "$RUNNER_TEMP/suiri-web" "$apk" "$RUNNER_TEMP/Suiri-Web-e-APK.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: Suiri-Empresa-4.4.37
+          name: Suiri-Empresa-4.4.38
           path: ${{ runner.temp }}/Suiri-Web-e-APK.zip
           if-no-files-found: error
 
@@ -138,17 +138,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Suiri-Empresa-4.4.37
+          name: Suiri-Empresa-4.4.38
           path: ${{ runner.temp }}/suiri-release
       - name: Atualizar somente o PR em revisão
         run: |
-          test "$GITHUB_REF_NAME" = codex/suiri-inteligente-4.4.37
+          test "$GITHUB_REF_NAME" = codex/central-independente-4.4.38
           unzip -oq "$RUNNER_TEMP/suiri-release/Suiri-Web-e-APK.zip" -d .
           git add -- index.html suiri-config.js suiri-build.json downloads/Suiri-Empresa.apk
           git diff --exit-code
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Prepara site e APK oficiais 4.4.37 para publicação'
+          git commit -m 'Prepara site e APK oficiais 4.4.38 para publicação'
           git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
 
   verificar-publicado:
