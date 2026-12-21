@@ -94,17 +94,13 @@ html[data-tema="escuro"] {
     }html[data-tema="escuro"] .linha-tempo-container { background: #1e293b !important; border-color: #334155 !important; }html[data-tema="escuro"] .linha-tempo-item { background: #0f172a !important; border-color: #334155 !important; color: #f8fafc !important; }html[data-tema="escuro"] .cartao-compra-pendente { background: rgba(220, 38, 38, 0.12) !important; border-color: #ef4444 !important; }html[data-tema="escuro"] .cartao-compra-comprado { background: rgba(4, 120, 87, 0.12) !important; border-color: #10b981 !important; }html[data-tema="escuro"] .badge-cat-compras { background: #334155 !important; color: #cbd5e1 !important; }html[data-tema="escuro"] .consumo-item-linha { background: #0f172a !important; border-color: #334155 !important; }html[data-tema="escuro"] .autocomplete-dropdown { background: #0f172a !important; border-color: #334155 !important; }html[data-tema="escuro"] .autocomplete-item { border-bottom-color: #1e293b !important; color: #f8fafc !important; }html[data-tema="escuro"] .autocomplete-item:hover { background: #1e293b !important; }html[data-tema="escuro"] .autocomplete-item-preco { color: #5eead4 !important; }html[data-tema="escuro"] .cartao-conta-item { background: #0f172a !important; border-color: #334155 !important; }html[data-tema="escuro"] .alerta-contas-dia { background: rgba(234, 88, 12, 0.15) !important; border-color: #ea580c !important; color: #fdba74 !important; }html[data-tema="escuro"] .camera-leitor-box { background: #020617 !important; border-color: #334155 !important; }html[data-tema="escuro"] .painel-unificado-bloco { background: #1e293b !important; border-color: #334155 !important; }html[data-tema="escuro"] .secao-topo-filtro-gestao { background: #0f172a !important; border-color: #334155 !important; }html[data-tema="escuro"] .perfil-item-financeiro-linha {
         background: #0f172a !important;
         border-color: #334155 !important;
-    }html[data-tema="escuro"] .btn-travar-home, html[data-tema="escuro"] .btn-atualizar-topo {
+    }html[data-tema="escuro"] .btn-atualizar-topo {
         border-color: #334155 !important;
         color: #f8fafc !important;
-    }html[data-tema="escuro"] .btn-travar-home.destravado, html[data-tema="escuro"] .btn-atualizar-topo {
+    }html[data-tema="escuro"] .btn-atualizar-topo {
         background: rgba(255, 255, 255, 0.05) !important;
     }html[data-tema="escuro"] .btn-atualizar-topo:hover {
         background: rgba(255, 255, 255, 0.1) !important;
-        border-color: #5eead4 !important;
-        color: #5eead4 !important;
-    }html[data-tema="escuro"] .btn-travar-home.travado {
-        background: rgba(94, 234, 212, 0.18) !important;
         border-color: #5eead4 !important;
         color: #5eead4 !important;
     }html[data-tema="escuro"] .card-metrica-caixa {
@@ -250,12 +246,6 @@ html:is([data-visual="elegante-1"], [data-visual="elegante-2"]) .ponto-offline-p
     50% { transform: scale(1.6); opacity: 0.4; }
 }
 
-/* Botão Unificado Compras & Contas */
-.btn-topo-gestao-unificada {
-    background: linear-gradient(135deg, var(--cor-pedido) 0%, #0284c7 100%) !important;
-    border-color: #0369a1 !important;
-    color: #fff !important;
-}
 
 #tela-app { padding-top: 54px; padding-bottom: 30px; }
 .cabecalho-app { 
@@ -437,7 +427,7 @@ button { font-family: 'Inter', sans-serif; outline: none; }
 /* ================================================= */
 /* 🔒 BOTÃO DE TRAVAR HOME & 🔄 ATUALIZAR TOPO       */
 /* ================================================= */
-.btn-travar-home, .btn-atualizar-topo {
+.btn-atualizar-topo {
     background: transparent;
     border: 1px solid #cbd5e1;
     border-radius: 8px;
@@ -452,11 +442,11 @@ button { font-family: 'Inter', sans-serif; outline: none; }
     user-select: none;
 }
 
-.btn-travar-home.destravado, .btn-atualizar-topo {
+.btn-atualizar-topo {
     opacity: 0.75;
 }
 
-.btn-travar-home.destravado:hover, .btn-atualizar-topo:hover {
+.btn-atualizar-topo:hover {
     opacity: 1;
     transform: scale(1.08);
     border-color: var(--cor-primaria);
@@ -467,14 +457,7 @@ button { font-family: 'Inter', sans-serif; outline: none; }
     transform: scale(0.92) rotate(180deg);
 }
 
-.btn-travar-home.travado {
-    opacity: 1;
-    filter: none;
-    background: rgba(15, 76, 92, 0.1);
-    border-color: var(--cor-primaria);
-    box-shadow: 0 0 0 2px rgba(15, 76, 92, 0.15);
-    transform: scale(1.03);
-}
+
 
 /* ================================================= */
 /* 💬 BARRA DOS 3 BOTÕES DE MENSAGEM (PAINEL AO VIVO)*/

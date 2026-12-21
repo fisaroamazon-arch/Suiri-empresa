@@ -374,6 +374,7 @@ window.inicializarCardapioConsumo = async function() {
     if (escopo !== escopoCardapioConsumo) {
         cacheCardapioConsumo = [];
         escopoCardapioConsumo = escopo;
+        suiriProdutosDatalist();
     }
     if (!escopo) return;
     const consulta = cliente.from('cardapio_consumo').select('*').eq('ativo', true).order('nome_item').order('id');
@@ -384,12 +385,8 @@ window.inicializarCardapioConsumo = async function() {
         return;
     }
     cacheCardapioConsumo = data || [];
-};
-
-// Modal para Sócios/Admin gerenciarem o cardápio
-window.abrirModalGerenciarCardapio = function() {
-    window.renderizarListaCardapioGerenciar();
-    document.getElementById('modal-gerenciar-cardapio')?.classList.remove('oculto');
+    suiriProdutosDatalist();
+    window.atualizarPrecoConsumoSuiri?.();
 };
 
 window.fecharModalGerenciarCardapio = function() {
@@ -418,37 +415,6 @@ window.renderizarListaCardapioGerenciar = function() {
         `;
         container.appendChild(linha);
     });
-};
-
-window.salvarNovoItemCardapio = async function() {
-    const inputNome = document.getElementById('input-novo-item-cardapio-nome');
-    const inputValor = document.getElementById('input-novo-item-cardapio-valor');
-    const nome = inputNome?.value.trim();
-    const valor = parseFloat(inputValor?.value);
-
-    if (!nome || isNaN(valor) || valor <= 0) {
-        return window.mostrarToast("Informe o nome e um valor válido.", "erro");
-    }
-
-    const payload = {
-        nome_item: nome,
-        valor_padrao: valor,
-        ativo: true
-    };
-
-    const { data, error } = await cliente.from('cardapio_consumo').insert([payload]).select();
-
-    if (error) {
-        window.mostrarToast("Erro ao adicionar item: " + error.message, "erro");
-    } else {
-        window.mostrarToast("Item cadastrado no cardápio!");
-        if (data && data[0]) cacheCardapioConsumo.push(data[0]);
-        else cacheCardapioConsumo.push({ id: 'local_' + Date.now(), ...payload });
-        
-        if (inputNome) inputNome.value = '';
-        if (inputValor) inputValor.value = '';
-        window.renderizarListaCardapioGerenciar();
-    }
 };
 
 window.excluirItemCardapio = async function(id) {

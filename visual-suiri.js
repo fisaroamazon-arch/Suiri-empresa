@@ -2,6 +2,7 @@
 (() => {
     'use strict';
     const paths = {
+        voltar:'<path d="m10 5-7 7 7 7M3 12h18"/>',
         central:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 10h18M10 10v11M6 6.5h.01M9 6.5h.01M14 14h3m-3 3h4"/>',
         operacao:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
         painel:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5"/>',
@@ -133,6 +134,10 @@
         dialog.classList.remove('suiri-dialog-fallback');previousFocus?.focus();
     });
     document.getElementById('abrir-ajustes-marca')?.addEventListener('click',()=>window.alternarTelas('configuracoes'));
+    for (const btn of document.querySelectorAll("[data-turno]")) {
+        btn.insertAdjacentHTML("afterbegin", icon(btn.dataset.turno === "avisos" ? "aviso" : "compras"));
+    }
+    document.querySelector(".turno-voltar")?.insertAdjacentHTML("afterbegin", icon("voltar"));
     const titulos = [
         ['#central-pagina-titulo','central'],['#secao-meu-consumo h3','cardapio'],['#secao-compras h3','compras'],['.cartao-ponto > h3','operacao'],['#secao-quadro-avisos summary','aviso'],['#secao-tarefas h3','tarefas'],
         ['#suiri-bloco-compras h3','compras'],['#suiri-bloco-pagar h3','pagar'],['#suiri-bloco-caixa h3','caixa'],

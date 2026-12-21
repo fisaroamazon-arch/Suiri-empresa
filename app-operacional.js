@@ -150,6 +150,11 @@ window.carregarStatusPonto = async function() {
         && String(registroPontoAtual.empresa_id) === String(empresa)) data = [registroPontoAtual];
     else if(erroPonto) { window.mostrarToast('Não foi possível consultar seu ponto. Confira a conexão.', 'erro'); return; }
 
+    const dataTurno = document.getElementById("data-turno");
+    if (dataTurno) {
+        dataTurno.dateTime = hoje;
+        dataTurno.textContent = new Date(hoje + "T12:00:00").toLocaleDateString("pt-BR", {weekday:"short", day:"numeric", month:"short"});
+    }
     const btnPontoEntrada = document.getElementById('btn-ponto-entrada');
     const btnPontoSaida = document.getElementById('btn-ponto-saida');
     const btnDescanso = document.getElementById('btn-ponto-descanso');
@@ -198,7 +203,7 @@ window.carregarStatusPonto = async function() {
                 if (registroPontoAtual.id && registroPontoAtual.horario_entrada && registroPontoAtual.status_turno === 'presente'
                     && Array.isArray(registroPontoAtual.suiri_descansos)) {
                     const descanso = descansoAberto(registroPontoAtual);
-                    btnDescanso.textContent = descanso ? 'Finalizar momento de descanso' : 'Iniciar momento de descanso';
+                    btnDescanso.textContent = descanso ? 'Retomar turno' : 'Iniciar pausa';
                     btnDescanso.classList.remove('oculto');
                     if (descanso) {
                         const hora = new Date(descanso.inicio).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'});
@@ -220,7 +225,7 @@ window.carregarStatusPonto = async function() {
         registroPontoAtual = { status_turno: 'folga' };
     } else {
         registroPontoAtual = null;
-        statusPonto.textContent = "Verificando seu turno...";
+        statusPonto.textContent = 'Sem entrada registrada hoje.';
         btnPontoEntrada.classList.remove('oculto');
     }
 };
@@ -1172,7 +1177,7 @@ window.toggleCategoriaTarefas = function(idLista, btn) {
     container.classList.toggle('oculto', !abrir);
     btn.setAttribute('aria-expanded', String(abrir));
 
-    if (usuarioAtual?.id) {
+    if (usuarioAtual?.id && !window.filtroTurno?.ativo()) {
         try {
             window.localStorage.setItem(chaveCategoriaMissao(idLista), abrir ? 'aberto' : 'fechado');
         } catch {}
@@ -1190,7 +1195,8 @@ window.aplicarEstadoSanfonasTarefas = function() {
         try {
             salvo = window.localStorage.getItem(chaveCategoriaMissao(idLista));
         } catch {}
-        const aberta = salvo ? salvo === 'aberto' : idLista === 'lista-tarefas-em-servico' || idLista === 'lista-tarefas-abertura';
+        const ativa = idLista === 'lista-tarefas-em-servico' || idLista === 'lista-tarefas-abertura';
+        const aberta = salvo ? salvo === 'aberto' : ativa && !!container.querySelector('.missao-tarefa');
         container.classList.toggle('oculto', !aberta);
         btn.setAttribute('aria-expanded', String(aberta));
     }
@@ -1411,7 +1417,7 @@ window.carregarTarefas = async function({atualizarPainel = true, atualizarHistor
     }
     window.verificarReinicioTarefasRecorrentes?.();
     window.desenharTarefas(cacheTarefas);
-    window.aplicarEstadoSanfonasTarefas();
+    if (!window.filtroTurno?.ativo()) window.aplicarEstadoSanfonasTarefas();
     window.suiriCentral?.carregar();
 
     const painel = document.getElementById('conteudo-painel-ao-vivo');
@@ -1622,6 +1628,7 @@ window.desenharTarefas = function(tarefas) {
     tarefasFiltradas.forEach(tarefa => {
         const card = document.createElement('div');
         card.id = `card-tarefa-${tarefa.id}`;
+        window.filtroTurno?.indexar(card, tarefa);
         
         const responsavelNome = window.obterNomeColaborador(tarefa.assumido_por, '');
         const ajudantesLista = Array.isArray(tarefa.ajudantes) ? tarefa.ajudantes : [];
@@ -1825,6 +1832,7 @@ window.desenharTarefas = function(tarefas) {
     if (totalConcluidasGeral === 0 && contConcluidasMain) {
         contConcluidasMain.innerHTML = '<p class="missao-vazio">Nenhuma tarefa concluída no turno.</p>';
     }
+    window.filtroTurno?.atualizar();
     if (progressoAnterior) window.suiriMissaoFoco?.animarProgresso(contEmServico, progressoAnterior);
     window.suiriMissaoFoco?.atualizar(tarefas);
 };
@@ -2060,7 +2068,7 @@ window.carregarPainelAoVivo = async function() {
         const avatarUrl = window.obterAvatarColaborador(f.id);
         const nomeExibicao = window.obterNomeColaborador(f.id, f.nome || 'Equipe');
         const botaoMensagem = window.podeSuiri('avisos')
-            ? `<button class="btn-secundario" style="padding:4px 8px; font-size:11px; white-space:nowrap;" onclick="window.abrirModalMensagemDireta('${f.id}', ${window.atributoJS(nomeExibicao)})">✉️ Mensagem</button>` : '';
+            ? `<button class="btn-secundario mensagem-colaborador" type="button" onclick="window.abrirModalMensagemDireta('${f.id}', ${window.atributoJS(nomeExibicao)})">Mensagem</button>` : '';
         
         const avatarHTML = avatarUrl
             ? `<img src="${esc(avatarUrl)}" class="avatar-painel-colab" loading="lazy" alt="${esc(nomeExibicao)}">`
@@ -2464,23 +2472,6 @@ window.apagarAviso = async function(id) {
         await cliente.from('avisos').delete().eq('id', id); 
         window.mostrarToast("Aviso removido.");
         window.carregarAvisos(); 
-    }
-};
-
-window.marcarAvisoLido = async function(id) {
-    const { data, error } = await cliente.from('avisos').select('lidos_por').eq('id', id).single();
-    if (error || !data) return;
-
-    let listaLidos = Array.isArray(data.lidos_por) ? [...data.lidos_por] : [];
-    if (!listaLidos.includes(usuarioAtual.id)) {
-        listaLidos.push(usuarioAtual.id);
-        const payloadOffline = { id: id, lidos_por: listaLidos };
-
-        await window.executarOuOffline('aviso_leitura', payloadOffline, () => cliente.from('avisos').update({ lidos_por: listaLidos }).eq('id', id));
-
-        window.somIniciarTarefa();
-        window.mostrarToast("Leitura confirmada!");
-        window.carregarAvisos();
     }
 };
 

@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="cenas-trabalho.css?v=dd2cd7e766b1-9ddfb5de5c18">
     <link rel="stylesheet" href="familia.css?v=dd2cd7e766b1-9ddfb5de5c18">
     <link rel="stylesheet" href="relatorios.css?v=dd2cd7e766b1-9ddfb5de5c18">
+    <link rel="stylesheet" href="turno.css">
     <link rel="stylesheet" href="android/android-web.css?v=dd2cd7e766b1-9ddfb5de5c18">
 </head>
 <body>
@@ -104,8 +105,7 @@
         <div class="card-login">
             <div class="faixa-marca suiri-marca-login"><div class="assinatura"><span class="marca-recorte"><img src="marca-suiri.png" alt="Suiri" width="154" height="77"></span><span class="empresa">Empresa</span></div><button type="button" class="config-marca" id="abrir-aparencia-login" aria-label="Configurações de aparência"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h5m4 0h9M3 17h11m4 0h3"/><circle cx="10" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></svg></button></div>
             <div data-suiri-cena aria-hidden="true"></div>
-            <h1 class="logo-estilizada" id="login-logo-titulo">Suiri</h1>
-            <p class="subtitulo">Acesso da Equipe</p>
+            <h1 class="logo-estilizada" id="login-logo-titulo">Acesso da equipe</h1>
             <section id="suiri-convite-receber" hidden aria-labelledby="suiri-convite-titulo">
                 <h2 id="suiri-convite-titulo">Convite para a equipe</h2>
                 <p id="suiri-convite-info" role="status"></p>
@@ -128,12 +128,15 @@
                 </div>
                 <div class="input-group">
                     <label for="senha">Senha</label>
-                    <input type="password" id="senha" autocomplete="current-password" required placeholder="Sua senha">
+                    <div class="campo-senha">
+                        <input type="password" id="senha" autocomplete="current-password" required placeholder="Sua senha">
+                        <button type="button" id="ver-senha" aria-controls="senha" aria-pressed="false">Mostrar</button>
+                    </div>
                 </div>
-                <button type="submit" class="btn-principal" id="btn-entrar">Entrar no Sistema</button>
+                <button type="submit" class="btn-principal" id="btn-entrar">Entrar</button>
             </form>
-            <p id="link-alternar-modo" class="link-alternar" onclick="alternarModoCadastro()">Não tem conta? Cadastre-se</p>
-            <p id="link-esqueci-senha" class="link-alternar" style="margin-top: 8px; font-size: 11px; cursor: pointer; color: var(--cor-primaria); text-decoration: underline;" onclick="window.abrirModalEsqueciSenha()">Esqueci minha senha</p>
+            <button type="button" id="link-esqueci-senha" class="link-alternar" onclick="window.abrirModalEsqueciSenha()">Esqueci minha senha</button>
+            <button type="button" id="link-alternar-modo" class="link-alternar" onclick="alternarModoCadastro()">Criar conta</button>
             <div id="vinculo-pendente" class="oculto"><button type="button" class="btn-secundario" onclick="window.retomarVinculo()">Vincular minha conta</button><button type="button" class="btn-secundario" onclick="fazerLogoff()">Sair</button></div><p id="msg-erro" class="mensagem-erro oculto"></p>
         </div>
     </div>
@@ -152,6 +155,7 @@
                 <div class="suiri-marca-titulos">
                     <strong id="suiri-nome-empresa" aria-live="polite">Sua empresa</strong>
                     <span id="suiri-tela-nome">Missão</span>
+                    <span id="turno-usuario"></span>
                 </div>
                 <button type="button" id="suiri-trocar-usuario" class="suiri-trocar-usuario" aria-label="Trocar usuário">
                     <span id="suiri-foto-usuario" aria-hidden="true">?</span><small>Trocar usuário</small>
@@ -173,8 +177,10 @@
         <button type="button" id="suiri-menu-abrir" aria-controls="suiri-menu-lateral" aria-expanded="false" aria-label="Abrir menu"><span class="suiri-menu-icone" aria-hidden="true"></span></button>
         <span id="suiri-menu-contexto" aria-hidden="true"></span>
         <div class="suiri-acoes-topo">
-            <button type="button" id="btn-tarefa-autonoma" class="btn-secundario" onclick="window.abrirModalTarefaAutonoma()">+ Tarefa</button>
-            <button id="suiri-atualizar-dados" type="button" class="btn-atualizar-topo" onclick="window.atualizarDadosGeral()" aria-label="Atualizar dados agora"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg></button>
+            <button type="button" class="turno-voltar" onclick="alternarTelas('operacao')" hidden>Missão</button>
+            <button type="button" data-turno="avisos">Avisos</button>
+            <button type="button" data-turno="solicitacoes">Solicitações</button>
+            <button id="suiri-atualizar-dados" type="button" class="btn-atualizar-topo" aria-label="Atualizar dados agora"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg></button>
         </div>
         <button type="button" id="suiri-missao-rapida" class="btn-secundario" hidden>
             <span class="suiri-missao-avatar" aria-hidden="true"></span>
@@ -185,32 +191,19 @@
             <span class="missao-prioridade"></span>
         </button>
 
-        <!-- Controles usados pelas rotinas de navegação existentes -->
-        <nav class="botoes-topo" hidden>
-            <button id="btn-tela-gestao" class="btn-topo btn-topo-gestao-unificada oculto" onclick="alternarTelas('gestao')">🛍️ Gestão</button>
-            <button id="btn-tela-painel" class="btn-topo oculto" onclick="abrirPainelAoVivo()">Painel</button>
-            <button id="btn-tela-relatorios" class="btn-topo oculto" onclick="alternarTelas('relatorios')">Relatórios</button>
-            <button id="btn-tela-admin" class="btn-topo oculto" onclick="alternarTelas('admin')">Equipe</button>
-            <button id="btn-tela-operacao" class="btn-topo oculto" onclick="alternarTelas('operacao')">Voltar</button>
-            <button id="btn-tela-perfil" class="btn-topo" onclick="abrirPainelPerfil()">👤 Perfil</button>
-            <button id="btn-sair" class="btn-topo btn-topo-sair" onclick="fazerLogoff()">Sair</button>
-        </nav>
-
         <!-- CABEÇALHO DO UTILIZADOR (TELA DE OPERAÇÃO) -->
         <header id="cabecalho-topo-usuario" class="cabecalho-app">
             <div class="perfil-info">
-                <div id="avatar-container" onclick="abrirPainelPerfil()" title="Abrir perfil">
-                    <div id="avatar-placeholder" class="avatar-topo">?</div>
-                    <img id="avatar-img" class="avatar-topo oculto" src="" alt="Avatar" loading="lazy">
-                </div>
+                <button type="button" id="avatar-container" onclick="abrirPainelPerfil()" aria-label="Abrir meu perfil">
+                    <span id="avatar-placeholder" class="avatar-topo">?</span>
+                    <img id="avatar-img" class="avatar-topo oculto" src="" alt="" loading="lazy">
+                </button>
                 <div>
                     <h2>Olá, <span id="nome-usuario">Equipe</span></h2>
-                    <p style="font-size:12px; color:var(--texto-suave);">Painel Operacional <span id="tag-meu-setor" class="tag-setor"></span></p>
+                    <p style="font-size:12px; color:var(--texto-suave);"><span id="tag-meu-setor" class="tag-setor"></span></p>
                 </div>
             </div>
-            <div style="display:flex; align-items:center; gap:6px;">
-                <button class="btn-travar-home destravado oculto btn-admin-only" data-tela="operacao" onclick="window.alternarTravamentoHome('operacao')" title="Definir Operação como Página Inicial">🔓</button>
-            </div>
+            <time id="data-turno"></time>
         </header>
 
         <!-- PÁGINA UNIFICADA: GESTÃO (COMPRAS A FAZER, CONTAS A PAGAR & FECHAMENTO DE CAIXA) -->
@@ -222,10 +215,6 @@
                     <div>
                         <h3 style="margin-bottom: 2px; color: var(--cor-pedido);">🛒 Compras a Fazer</h3>
                         <p style="font-size: 11px; color: var(--texto-suave);">Itens pendentes solicitados pela equipe</p>
-                    </div>
-                    <div style="display:flex; align-items:center; gap:6px;">
-                        <button class="btn-travar-home destravado oculto btn-admin-only" data-tela="gestao" onclick="window.alternarTravamentoHome('gestao')" title="Definir Gestão como Página Inicial">🔓</button>
-                        <button class="btn-secundario" onclick="alternarTelas('operacao')">← Voltar</button>
                     </div>
                 </div>
 
@@ -514,10 +503,6 @@
                         <h3 id="perfil-pagina-nome" style="margin-bottom: 2px;">Colaborador</h3>
                         <p style="font-size: 12px; color: var(--texto-suave);">Seus dados e extrato</p>
                     </div>
-                    <div style="display:flex; align-items:center; gap:6px;">
-                        <button class="btn-travar-home destravado oculto btn-admin-only" data-tela="perfil" onclick="window.alternarTravamentoHome('perfil')" title="Definir Perfil como Página Inicial">🔓</button>
-                        <button class="btn-secundario" onclick="fecharPainelPerfil()">← Voltar</button>
-                    </div>
                 </div>
 
                 <details class="suiri-detalhes suiri-editar-perfil">
@@ -564,8 +549,6 @@
                         <p style="font-size: 12px; color: var(--texto-suave);">Status em tempo real de cada colaborador</p>
                     </div>
                     <div class="suiri-acoes-ao-vivo">
-                        <button class="btn-travar-home destravado oculto btn-admin-only" data-tela="painel" onclick="window.alternarTravamentoHome('painel')" title="Definir Painel ao Vivo como Página Inicial">🔓</button>
-                        <button class="btn-secundario" onclick="fecharPainelAoVivo()">← Voltar</button>
                     </div>
                 </div>
 
@@ -607,10 +590,6 @@
             <section id="suiri-equipe-cartao" class="cartao-geral cartao-admin">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
                     <h2 style="margin-bottom: 0;">Equipe</h2>
-                    <div style="display:flex; align-items:center; gap:6px;">
-                        <button class="btn-travar-home destravado oculto btn-admin-only" data-tela="admin" onclick="window.alternarTravamentoHome('admin')" title="Definir Equipe como Página Inicial">🔓</button>
-                        <button class="btn-secundario" onclick="alternarTelas('operacao')">← Voltar</button>
-                    </div>
                 </div>
 
             </section>
@@ -623,7 +602,7 @@
                     </div>
                 </div>
 
-                <label for="select-inspecionar-colab" style="color: var(--cor-texto); font-weight: 700; font-size: 14px; display: block; margin-bottom: 6px;">Selecione o Funcionário</label>
+                <label for="select-inspecionar-colab" hidden>Selecione o Funcionário</label>
                 <select id="select-inspecionar-colab" onchange="window.selecionarFuncionarioAdmin(this.value)" style="margin-bottom: 12px;">
                     <option value="">Selecione um funcionário...</option>
                 </select>
@@ -929,10 +908,10 @@
             </div>
             <div id="central-secao-resumo">
             <section id="suiri-central" class="cartao-geral suiri-central" hidden aria-labelledby="suiri-central-titulo">
-                <header class="central-cabecalho"><h3 id="suiri-central-titulo">Indicadores</h3><button type="button" id="suiri-central-atualizar" class="btn-secundario" aria-label="Atualizar central">↻</button></header>
+                <header class="central-cabecalho"><h3 id="suiri-central-titulo">Indicadores</h3></header>
                 <div id="suiri-central-visoes" class="central-visoes" hidden><button type="button" data-central-visao="empresa" aria-pressed="true">Empresa</button><button type="button" data-central-visao="pessoal" aria-pressed="false">Minha jornada</button></div>
                 <section id="suiri-inteligente" class="suiri-inteligente" hidden aria-labelledby="intel-titulo">
-                    <header class="central-cabecalho"><h4 id="intel-titulo">Suíri Inteligente</h4><button type="button" id="intel-atualizar" class="btn-secundario" aria-label="Atualizar recomendações">↻</button></header>
+                    <header class="central-cabecalho"><h4 id="intel-titulo">Suíri Inteligente</h4></header>
                     <p id="intel-estado" class="intel-evidencia" role="status"></p>
                     <div id="intel-dados" class="intel-grid"></div>
                     <details id="intel-detalhe" hidden><summary>Recomendações e decisões</summary><div id="intel-lista"></div><div id="intel-historico" hidden></div></details>
@@ -1011,17 +990,18 @@
             <button type="button" id="btn-ponto-encerrar-anterior" class="btn-secundario oculto">Encerrar turno anterior</button>
             <section id="cartao-registro-ponto" class="cartao-geral cartao-ponto" aria-labelledby="ponto-titulo">
                 <h3 id="ponto-titulo">Registro de ponto</h3>
-                <p id="status-ponto" class="status-texto">Verificando turno...</p>
+                <p id="status-ponto" class="status-texto" role="status">Verificando turno...</p>
                 <p id="ponto-localizacao-indicacao" class="oculto"></p>
-                <button id="btn-ponto-entrada" class="btn-sucesso oculto">Iniciar Expediente</button>
+                <button id="btn-ponto-entrada" class="btn-sucesso oculto">Iniciar expediente</button>
                 <button type="button" id="btn-ponto-descanso" class="btn-secundario oculto">Iniciar momento de descanso</button>
-                <button id="btn-ponto-saida" class="btn-erro oculto">Encerrar Expediente</button>
+                <button id="btn-ponto-saida" class="btn-erro oculto">Encerrar expediente</button>
             </section>
 
             <!-- TAREFAS OPERACIONAIS -->
             <section class="cartao-geral" id="secao-tarefas">
                 <header class="missao-cabecalho">
                     <h3>Tarefas do turno</h3>
+                    <button type="button" id="btn-tarefa-autonoma" class="btn-secundario" onclick="window.abrirModalTarefaAutonoma()">Criar tarefa</button>
                     <button id="btn-toggle-form-tarefa" class="btn-secundario oculto" onclick="window.toggleFormDelegar()">Delegar tarefa</button>
                 </header>
 
@@ -1129,6 +1109,14 @@
                     <button class="btn-principal" id="salvar-form-tarefa" type="submit">Criar tarefa</button>
                 </form>
                 
+                <div id="filtros-turno" hidden>
+                    <input type="search" id="buscar-tarefa" autocomplete="off" aria-label="Buscar tarefa ou subtarefa" placeholder="Tarefa ou subtarefa">
+                    <button type="button" id="so-urgentes" aria-pressed="false">Urgentes</button>
+                </div>
+                <div id="resultado-turno" hidden>
+                    <span role="status"></span>
+                    <button type="button" id="limpar-turno">Limpar filtros</button>
+                </div>
                 <div id="lista-tarefas">
                     <section class="bloco-categoria-tarefas" id="bloco-tarefas-em-servico">
                         <div class="missao-categoria-cabecalho">
@@ -1204,7 +1192,6 @@
                         <h3 id="relatorios-titulo">Relatórios</h3>
                         <p>Acompanhe os resultados da empresa por período.</p>
                     </div>
-                    <button class="btn-travar-home destravado oculto btn-admin-only" type="button" data-tela="relatorios" onclick="window.alternarTravamentoHome('relatorios')" aria-label="Definir Relatórios como página inicial">🔓</button>
                 </header>
 
                 <form id="relatorios-filtros">
@@ -1686,11 +1673,15 @@
                 <h2 id="suiri-menu-titulo">Suíri Empresas</h2>
                 <button type="button" id="suiri-menu-fechar" class="btn-secundario" aria-label="Fechar menu" autofocus>×</button>
             </header>
+            <label for="buscar-funcao" class="sr-only">Buscar função no menu</label>
+            <input type="search" id="buscar-funcao" placeholder="Buscar função…" autocomplete="off" enterkeyhint="search">
+            <div id="resultados-funcao" hidden></div>
             <nav id="suiri-nav" aria-label="Navegação principal"></nav>
             <button type="button" id="suiri-menu-ranking" data-suiri-menu-acao="ranking" aria-haspopup="dialog" aria-controls="suiri-desempenho"><span aria-hidden="true">♜</span><span>Ranking</span></button>
             <button type="button" id="suiri-menu-empresa" data-tela-suiri="empresa" aria-controls="conteudo-minha-empresa" hidden><span aria-hidden="true">▥</span><span>Minha empresa</span></button>
             <button type="button" id="suiri-menu-ajustes" data-suiri-menu-acao="configuracoes" aria-controls="suiri-menu-configuracoes" aria-expanded="false"><span aria-hidden="true">☷</span><span>Ajustes</span></button>
             <div id="suiri-menu-configuracoes" aria-label="Seções de Ajustes" hidden></div>
+            <label id="inicio-preferencia" hidden>Tela inicial<select id="inicio-tela" data-suiri-nativo></select></label>
         </div>
     </dialog>
 
@@ -1791,6 +1782,7 @@
 
     <script src="app-convites.js?v=dd2cd7e766b1-9ddfb5de5c18"></script>
 
+    <script src="turno.js"></script>
     <script src="app-seletores.js?v=dd2cd7e766b1-9ddfb5de5c18"></script>
 
     <!-- REGISTRO DO SERVICE WORKER (PWA) PROTEGIDO CONTRA ERRO FILE:// -->

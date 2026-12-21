@@ -100,109 +100,8 @@ let cropZoom = 1.0;
 // =========================================================================
 const CHAVE_STORAGE_OFFLINE = 'suiri_offline_queue_v2';
 
-window.obterFilaOffline = function() {
-    try {
-        const raw = localStorage.getItem(CHAVE_STORAGE_OFFLINE);
-        return raw ? JSON.parse(raw) : [];
-    } catch (e) { return []; }
-};
-
-window.salvarFilaOffline = function(fila) {
-    try {
-        localStorage.setItem(CHAVE_STORAGE_OFFLINE, JSON.stringify(fila));
-        window.atualizarIndicadorOffline();
-    } catch (e) {}
-};
-
-window.adicionarFilaOffline = function(tipo, payload) {
-    const fila = window.obterFilaOffline();
-    fila.push({
-        idLocal: 'off_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
-        tipo: tipo,
-        payload: payload,
-        timestamp: new Date().toISOString()
-    });
-    window.salvarFilaOffline(fila);
-    window.mostrarToast("Sem conexão. Ação salva no celular e enviada ao reconectar!", "info");
-};
-
-window.atualizarIndicadorOffline = function() {
-    const banner = document.getElementById('banner-offline-status');
-    const texto = document.getElementById('texto-offline-status');
-    const fila = window.obterFilaOffline();
-    const online = navigator.onLine;
-
-    if (!banner) return;
-    if (!online || fila.length > 0) {
-        banner.classList.remove('oculto');
-        if (!online) {
-            if (texto) texto.textContent = fila.length > 0 
-                ? `Offline: ${fila.length} ação(ões) pendente(s) de envio` 
-                : 'Sem conexão com a internet';
-        } else {
-            if (texto) texto.textContent = `Sincronizando ${fila.length} alteração(ões) pendente(s)...`;
-        }
-    } else {
-        banner.classList.add('oculto');
-    }
-};
-
-window.processarFilaOffline = async function() {
-    if (!navigator.onLine || !cliente) return;
-    const fila = window.obterFilaOffline();
-    if (fila.length === 0) return;
-
-    const filaRestante = [];
-    let enviadasComSucesso = 0;
-
-    for (const item of fila) {
-        try {
-            let error = null;
-            if (item.tipo === 'ponto') ({ error } = await cliente.from('livro_ponto').upsert([item.payload]));
-            else if (item.tipo === 'tarefa_update') ({ error } = await cliente.from('tarefas').update(item.payload.dados).eq('id', item.payload.id));
-            else if (item.tipo === 'tarefa_insert') ({ error } = await cliente.from('tarefas').insert([item.payload]));
-            else if (item.tipo === 'consumo_insert') ({ error } = await cliente.from('itens_comprados').insert([item.payload]));
-            else if (item.tipo === 'vale_insert') ({ error } = await cliente.from('vales').insert([item.payload]));
-            else if (item.tipo === 'aviso_leitura') ({ error } = await cliente.from('avisos').update({ lidos_por: item.payload.lidos_por }).eq('id', item.payload.id));
-            else if (item.tipo === 'fechamento_caixa_insert') ({ error } = await cliente.from('fechamento_caixa').insert([item.payload]));
-
-            if (error) filaRestante.push(item);
-            else enviadasComSucesso++;
-        } catch (err) {
-            filaRestante.push(item);
-        }
-    }
-
-    window.salvarFilaOffline(filaRestante);
-    if (enviadasComSucesso > 0) {
-        window.mostrarToast(`Sincronização concluída! (${enviadasComSucesso} ações enviadas)`);
-        if (typeof window.carregarTarefas === 'function') window.carregarTarefas();
-        if (typeof window.carregarStatusPonto === 'function') window.carregarStatusPonto();
-        if (typeof window.carregarPainelAoVivo === 'function') window.carregarPainelAoVivo();
-        if (typeof window.carregarFechamentoCaixaAtual === 'function') window.carregarFechamentoCaixaAtual();
-    }
-};
-
-window.executarOuOffline = async function(tipo, payload, funcaoOnline) {
-    if (!navigator.onLine) {
-        window.adicionarFilaOffline(tipo, payload);
-        return { offline: true };
-    }
-    try {
-        const res = await funcaoOnline();
-        if (res && res.error) {
-            window.adicionarFilaOffline(tipo, payload);
-            return { offline: true, error: res.error };
-        }
-        return res || { success: true };
-    } catch (e) {
-        window.adicionarFilaOffline(tipo, payload);
-        return { offline: true };
-    }
-};
-
-window.addEventListener('online', () => { window.atualizarIndicadorOffline(); window.processarFilaOffline(); });
-window.addEventListener('offline', () => { window.atualizarIndicadorOffline(); });
+window.addEventListener('online', () => { window.atualizarIndicadorOffline?.(); window.processarFilaOffline?.(); });
+window.addEventListener('offline', () => { window.atualizarIndicadorOffline?.(); });
 
 // =========================================================================
 // ATUALIZAÇÃO GERAL E NOTIFICAÇÕES (TOAST)
@@ -214,16 +113,17 @@ window.atualizarDadosGeral = async function() {
     window.mostrarToast("Atualizando dados do sistema...", "info");
 
     const promessas = [];
+    if (suiriTelaAtual === 'gestao' && suiriComercial()) promessas.push(window.carregarComercialSuiri());
     if (window.atualizarConsumoSuiri) promessas.push(window.atualizarConsumoSuiri(true));
     if (typeof window.carregarDadosEmpresa === 'function') promessas.push(window.carregarDadosEmpresa());
-    if (typeof window.carregarTarefas === 'function') promessas.push(window.carregarTarefas());
+    if (typeof window.carregarTarefas === 'function') promessas.push(window.carregarTarefas({atualizarPainel:false}));
     if (typeof window.carregarAvisos === 'function') promessas.push(window.carregarAvisos());
     if (typeof window.carregarStatusPonto === 'function') promessas.push(window.carregarStatusPonto());
     if (typeof window.carregarPedidosCompra === 'function') promessas.push(window.carregarPedidosCompra());
-    if (typeof window.carregarItensComprasModal === 'function') promessas.push(window.carregarItensComprasModal());
-    if (typeof window.carregarContasPagar === 'function') promessas.push(window.carregarContasPagar());
-    if (typeof window.carregarFechamentoCaixaAtual === 'function') promessas.push(window.carregarFechamentoCaixaAtual());
-    if (typeof window.carregarPainelAoVivo === 'function') promessas.push(window.carregarPainelAoVivo());
+    if (window.podeSuiri('compras') && typeof window.carregarItensComprasModal === 'function') promessas.push(window.carregarItensComprasModal());
+    if (window.podeSuiri('contas') && typeof window.carregarContasPagar === 'function') promessas.push(window.carregarContasPagar());
+    if (window.podeSuiri('fechar_caixa') && typeof window.carregarFechamentoCaixaAtual === 'function') promessas.push(window.carregarFechamentoCaixaAtual());
+    if (window.podeSuiri('inspecao') && typeof window.carregarPainelAoVivo === 'function') promessas.push(window.carregarPainelAoVivo());
     if (typeof window.renderizarPainelPerfilCompleto === 'function') promessas.push(window.renderizarPainelPerfilCompleto());
 
     try {
@@ -232,7 +132,8 @@ window.atualizarDadosGeral = async function() {
         await window.processarFilaOffline();
         if (!mesmaSessao()) return;
         if (window.suiriFilaComPendencias?.()) window.mostrarToast("Atualização concluída com ações pendentes. Confira a fila.", "info");
-        else window.mostrarToast("Dados sincronizados com sucesso!");
+        else if (!navigator.onLine) window.mostrarToast('Sem conexão. Confira os dados salvos neste aparelho.', 'info');
+        else window.mostrarToast('Atualização concluída.');
     } catch (e) {
         if (mesmaSessao()) window.mostrarToast("Atualização concluída com avisos.", "info");
     }
@@ -273,16 +174,6 @@ window.toggleFormAviso = function() {
     btn.textContent = aberto ? 'Fechar publicação' : 'Publicar aviso';
     btn.setAttribute('aria-expanded', String(aberto));
     btn.classList.toggle('btn-toggle-aberto', aberto);
-};
-
-window.toggleCategoriaTarefas = function(idLista, cabecalhoEl) {
-    window.somPop();
-    const lista = document.getElementById(idLista);
-    if (lista) {
-        lista.classList.toggle('oculto');
-        const btnExp = cabecalhoEl.querySelector('.btn-expandir-cat');
-        if (btnExp) btnExp.textContent = lista.classList.contains('oculto') ? '+' : '−';
-    }
 };
 
 // ------------------ FINANÇAS E VALES ------------------
@@ -440,289 +331,13 @@ window.fecharModalTarefaAutonoma = function() {
 };
 
 // =========================================================================
-// GESTÃO DE PÁGINA INICIAL PERMANENTE (HOME CADEADO)
+// TELA INICIAL POR CONTA
 // =========================================================================
 window.obterTelaHomeTravada = function() {
     if (!usuarioAtual) return 'operacao';
     try {
         return localStorage.getItem(`suiri_home_page_${usuarioAtual.id}`) || 'operacao';
     } catch (e) { return 'operacao'; }
-};
-
-window.atualizarVisualCadeadosHome = function(telaAtiva) {
-    const podeTravar = perfilAtual?.is_admin || perfilAtual?.is_socio || perfilAtual?.is_gerente;
-    const telaHomeAtual = window.obterTelaHomeTravada();
-
-    document.querySelectorAll('.btn-travar-home').forEach(btn => {
-        if (!podeTravar) {
-            btn.classList.add('oculto');
-            return;
-        }
-
-        btn.classList.remove('oculto');
-        const telaDoBtn = btn.dataset.tela;
-
-        if (telaDoBtn === telaHomeAtual) {
-            btn.classList.add('travado');
-            btn.classList.remove('destravado');
-            btn.textContent = '🔒';
-            btn.title = 'Esta é sua Página Inicial permanente (Toque para destravar)';
-        } else {
-            btn.classList.remove('travado');
-            btn.classList.add('destravado');
-            btn.textContent = '🔓';
-            btn.title = 'Definir como sua Página Inicial permanente';
-        }
-    });
-};
-
-window.alternarTravamentoHome = function(nomeTela) {
-    if (typeof window.somPop === 'function') window.somPop();
-    if (!usuarioAtual) return;
-
-    const telaHomeAtual = window.obterTelaHomeTravada();
-    let novaHome = nomeTela;
-
-    if (telaHomeAtual === nomeTela) {
-        novaHome = 'operacao';
-        window.mostrarToast("Página inicial destravada! Padrão: Operação.");
-    } else {
-        window.mostrarToast(`Página inicial travada em: ${nomeTela.toUpperCase()}!`);
-    }
-
-    try {
-        localStorage.setItem(`suiri_home_page_${usuarioAtual.id}`, novaHome);
-    } catch (e) {}
-
-    window.atualizarVisualCadeadosHome(nomeTela);
-};
-
-// ------------------ CONTROLE DE TELAS (BLINDADO) ------------------
-window.abrirPainelPerfil = function() {
-    window.somPop();
-    const cabecalho = document.getElementById('cabecalho-topo-usuario');
-    const cOp = document.getElementById('conteudo-operacional');
-    const cRel = document.getElementById('conteudo-relatorios');
-    const cAoVivo = document.getElementById('conteudo-painel-ao-vivo');
-    const cAdmin = document.getElementById('conteudo-admin');
-    const cPerfil = document.getElementById('conteudo-perfil');
-    const cGestao = document.getElementById('conteudo-gestao-compras-contas');
-    
-    cabecalho?.classList.add('oculto');
-    cOp?.classList.add('oculto');
-    cRel?.classList.add('oculto');
-    cAoVivo?.classList.add('oculto');
-    cAdmin?.classList.add('oculto');
-    cGestao?.classList.add('oculto');
-    cPerfil?.classList.remove('oculto');
-    
-    document.getElementById('btn-tela-operacao')?.classList.remove('oculto');
-    document.getElementById('btn-tela-gestao')?.classList.add('oculto');
-    document.getElementById('btn-tela-relatorios')?.classList.add('oculto');
-    document.getElementById('btn-tela-admin')?.classList.add('oculto');
-    document.getElementById('btn-tela-painel')?.classList.add('oculto');
-    document.getElementById('btn-tela-perfil')?.classList.add('oculto');
-    document.getElementById('btn-tarefa-autonoma')?.classList.add('oculto');
-
-    const nomeEl = document.getElementById('perfil-pagina-nome');
-    if (nomeEl) nomeEl.textContent = perfilAtual?.nome || 'Funcionário';
-    
-    const inMeuWhats = document.getElementById('input-meu-whatsapp');
-    if (inMeuWhats) inMeuWhats.value = perfilAtual?.telefone_whatsapp || '';
-
-    window.atualizarVisualCadeadosHome('perfil');
-    if (typeof window.renderizarPainelPerfilCompleto === 'function') {
-        window.renderizarPainelPerfilCompleto();
-    }
-};
-
-window.abrirPainelAoVivo = function() {
-    window.somPop();
-    const cabecalho = document.getElementById('cabecalho-topo-usuario');
-    const cOp = document.getElementById('conteudo-operacional');
-    const cRel = document.getElementById('conteudo-relatorios');
-    const cPerfil = document.getElementById('conteudo-perfil');
-    const cAdmin = document.getElementById('conteudo-admin');
-    const cAoVivo = document.getElementById('conteudo-painel-ao-vivo');
-    const cGestao = document.getElementById('conteudo-gestao-compras-contas');
-
-    cabecalho?.classList.add('oculto');
-    cOp?.classList.add('oculto');
-    cRel?.classList.add('oculto');
-    cPerfil?.classList.add('oculto');
-    cAdmin?.classList.add('oculto');
-    cGestao?.classList.add('oculto');
-    cAoVivo?.classList.remove('oculto');
-    
-    document.getElementById('btn-tela-operacao')?.classList.remove('oculto');
-    document.getElementById('btn-tela-gestao')?.classList.add('oculto');
-    document.getElementById('btn-tela-relatorios')?.classList.add('oculto');
-    document.getElementById('btn-tela-admin')?.classList.add('oculto');
-    document.getElementById('btn-tela-painel')?.classList.add('oculto');
-    document.getElementById('btn-tela-perfil')?.classList.remove('oculto');
-    document.getElementById('btn-tarefa-autonoma')?.classList.add('oculto');
-
-    window.atualizarVisualCadeadosHome('painel');
-    if(typeof window.carregarPainelAoVivo === 'function') window.carregarPainelAoVivo();
-};
-
-window.fecharPainelPerfil = function() {
-    window.somPop();
-    const cPerfil = document.getElementById('conteudo-perfil');
-    const cAoVivo = document.getElementById('conteudo-painel-ao-vivo');
-    const cRel = document.getElementById('conteudo-relatorios');
-    const cAdmin = document.getElementById('conteudo-admin');
-    const cGestao = document.getElementById('conteudo-gestao-compras-contas');
-    const cabecalho = document.getElementById('cabecalho-topo-usuario');
-    const cOp = document.getElementById('conteudo-operacional');
-
-    cPerfil?.classList.add('oculto');
-    cAoVivo?.classList.add('oculto');
-    cRel?.classList.add('oculto');
-    cAdmin?.classList.add('oculto');
-    cGestao?.classList.add('oculto');
-    cabecalho?.classList.remove('oculto');
-    cOp?.classList.remove('oculto');
-
-    document.getElementById('btn-tela-operacao')?.classList.add('oculto');
-    document.getElementById('btn-tela-perfil')?.classList.remove('oculto');
-
-    const isAdmin = !!perfilAtual?.is_admin;
-    const isSocio = !!perfilAtual?.is_socio;
-    const isGerente = !!perfilAtual?.is_gerente;
-
-    const podeVerGestao = ['gestao','compras','contas','financeiro','fechar_caixa'].some(window.podeSuiri);
-    const podeVerRelatorios = window.podeSuiri('relatorios');
-    const podeVerPainel = window.podeSuiri('inspecao');
-
-    if (podeVerGestao) document.getElementById('btn-tela-gestao')?.classList.remove('oculto');
-    else document.getElementById('btn-tela-gestao')?.classList.add('oculto');
-
-    if (podeVerRelatorios) document.getElementById('btn-tela-relatorios')?.classList.remove('oculto');
-    else document.getElementById('btn-tela-relatorios')?.classList.add('oculto');
-
-    if (podeVerPainel) document.getElementById('btn-tela-painel')?.classList.remove('oculto');
-    else document.getElementById('btn-tela-painel')?.classList.add('oculto');
-
-    const ehStaffSimples = !isAdmin && !isSocio && !isGerente && !podeVerGestao && !podeVerRelatorios;
-    document.getElementById('btn-tarefa-autonoma')?.classList.toggle('oculto', !ehStaffSimples || perfilAtual?.suiri_participa_missoes === false);
-    
-    document.getElementById('btn-tela-admin')?.classList.toggle('oculto', !['ponto','financeiro'].some(window.podeSuiri));
-
-    window.atualizarVisualCadeadosHome('operacao');
-};
-
-window.fecharPainelAoVivo = function() { 
-    window.fecharPainelPerfil(); 
-};
-
-window.alternarTelas = function(tela) {
-    if (typeof window.somPop === 'function') window.somPop();
-
-    const op = document.getElementById('conteudo-operacional');
-    const rel = document.getElementById('conteudo-relatorios');
-    const perfil = document.getElementById('conteudo-perfil');
-    const aoVivo = document.getElementById('conteudo-painel-ao-vivo');
-    const admin = document.getElementById('conteudo-admin');
-    const gestao = document.getElementById('conteudo-gestao-compras-contas');
-    const cabecalho = document.getElementById('cabecalho-topo-usuario');
-    
-    const btnOp = document.getElementById('btn-tela-operacao');
-    const btnGestao = document.getElementById('btn-tela-gestao');
-    const btnRel = document.getElementById('btn-tela-relatorios');
-    const btnPainel = document.getElementById('btn-tela-painel');
-    const btnAdmin = document.getElementById('btn-tela-admin');
-    const btnPerfil = document.getElementById('btn-tela-perfil');
-    const btnAutonoma = document.getElementById('btn-tarefa-autonoma');
-
-    op?.classList.add('oculto');
-    rel?.classList.add('oculto');
-    perfil?.classList.add('oculto');
-    aoVivo?.classList.add('oculto');
-    admin?.classList.add('oculto');
-    gestao?.classList.add('oculto');
-
-    const isAdmin = !!perfilAtual?.is_admin;
-    const isSocio = !!perfilAtual?.is_socio;
-    const isGerente = !!perfilAtual?.is_gerente;
-
-    const podeVerGestao = ['gestao','compras','contas','financeiro','fechar_caixa'].some(window.podeSuiri);
-    const podeVerRelatorios = window.podeSuiri('relatorios');
-    const podeVerPainel = window.podeSuiri('inspecao');
-
-    if (tela === 'gestao') {
-        if (!podeVerGestao) {
-            window.mostrarToast("Você não possui permissão para acessar o quadro de Gestão.", "erro");
-            return window.alternarTelas('operacao');
-        }
-
-        cabecalho?.classList.add('oculto');
-        gestao?.classList.remove('oculto');
-
-        btnOp?.classList.remove('oculto');
-        btnGestao?.classList.add('oculto');
-        btnRel?.classList.add('oculto');
-        btnPainel?.classList.add('oculto');
-        btnAdmin?.classList.add('oculto');
-        btnPerfil?.classList.remove('oculto');
-        btnAutonoma?.classList.add('oculto');
-
-        if (typeof window.carregarItensComprasModal === 'function') window.carregarItensComprasModal();
-        if (typeof window.carregarContasPagar === 'function') window.carregarContasPagar();
-        if (typeof window.carregarFechamentoCaixaAtual === 'function') window.carregarFechamentoCaixaAtual();
-    } else if (tela === 'relatorios') {
-        if (!podeVerRelatorios) {
-            window.mostrarToast("Você não possui permissão para acessar Relatórios.", "erro");
-            return window.alternarTelas('operacao');
-        }
-
-        cabecalho?.classList.add('oculto');
-        rel?.classList.remove('oculto');
-
-        btnOp?.classList.remove('oculto');
-        btnGestao?.classList.add('oculto');
-        btnRel?.classList.add('oculto');
-        btnPainel?.classList.add('oculto');
-        btnAdmin?.classList.add('oculto');
-        btnPerfil?.classList.remove('oculto');
-        btnAutonoma?.classList.add('oculto');
-
-    } else if (tela === 'admin') {
-        cabecalho?.classList.add('oculto');
-        admin?.classList.remove('oculto');
-
-        btnOp?.classList.remove('oculto');
-        btnGestao?.classList.add('oculto');
-        btnRel?.classList.add('oculto');
-        btnPainel?.classList.add('oculto');
-        btnAdmin?.classList.add('oculto');
-        btnPerfil?.classList.remove('oculto');
-        btnAutonoma?.classList.add('oculto');
-        
-        window.prepararTelaAdministracao();
-    } else {
-        cabecalho?.classList.remove('oculto');
-        op?.classList.remove('oculto');
-
-        btnOp?.classList.add('oculto');
-        btnPerfil?.classList.remove('oculto');
-        
-        if (podeVerGestao) btnGestao?.classList.remove('oculto');
-        else btnGestao?.classList.add('oculto');
-
-        if (podeVerRelatorios) btnRel?.classList.remove('oculto');
-        else btnRel?.classList.add('oculto');
-
-        if (podeVerPainel) btnPainel?.classList.remove('oculto');
-        else btnPainel?.classList.add('oculto');
-
-        const ehStaffSimples = !isAdmin && !isSocio && !isGerente && !podeVerGestao && !podeVerRelatorios;
-        btnAutonoma?.classList.toggle('oculto', !ehStaffSimples || perfilAtual?.suiri_participa_missoes === false);
-        
-        btnAdmin?.classList.toggle('oculto', !['ponto','financeiro'].some(window.podeSuiri));
-    }
-
-    window.atualizarVisualCadeadosHome(tela);
 };
 
 // ------------------ RECUPERAÇÃO DE SENHA ------------------
@@ -1343,32 +958,9 @@ window.removerFotoColaboradorModal = async function() {
     }
 };
 
-// Exclusão de funcionário
-window.excluirColaboradorModal = async function() {
-    const colabId = document.getElementById('select-inspecionar-colab')?.value;
-    if (!colabId) return window.mostrarToast("Selecione um colaborador.", "erro");
-
-    const nome = mapaNomes[colabId] || 'este colaborador';
-    if (!confirm(`TEM CERTEZA ABSOLUTA que deseja excluir ${nome}? Todos os registros e o acesso serão removidos!`)) return;
-
-    const { error } = await cliente.rpc('apagar_usuario_completo', { usuario_id: colabId });
-
-    if (error) {
-        window.mostrarToast("Erro ao excluir: " + error.message, "erro");
-    } else {
-        window.mostrarToast("Funcionário excluído com sucesso!");
-        const cardInspecao = document.getElementById('resultado-inspecao-colab');
-        if (cardInspecao) cardInspecao.classList.add('oculto');
-        const selInspecao = document.getElementById('select-inspecionar-colab');
-        if (selInspecao) selInspecao.value = '';
-        await window.iniciarApp();
-    }
-};
-
 window.emitirRelatorioPagamento = colabId => window.irParaRelatorioFuncionario(colabId, 'financeiro');
 
 window.irParaRelatorioFuncionario = function(colabId, tipo) {
-    window.fecharPainelPerfil();
     window.alternarTelas('relatorios');
     const seletor = document.getElementById('filtro-func-relatorio');
     if (seletor) seletor.value = colabId;
@@ -2061,8 +1653,11 @@ window.alternarModoCadastro = function() {
     if (gSetor) gSetor.classList.add('oculto');
     document.getElementById('nome-cadastro').required = modoCadastro;
     document.getElementById('senha').minLength = modoCadastro ? 8 : 1;
-    if (btnEntrar) btnEntrar.textContent = modoCadastro ? 'Criar Minha Conta' : 'Entrar no Sistema';
-    if (linkAlt) linkAlt.textContent = modoCadastro ? 'Já tem conta? Entrar' : 'Não tem conta? Cadastre-se';
+    document.getElementById('login-logo-titulo').textContent = modoCadastro ? 'Criar conta' : 'Acesso da equipe';
+    document.getElementById('senha').autocomplete = modoCadastro ? 'new-password' : 'current-password';
+    document.getElementById('link-esqueci-senha').hidden = modoCadastro;
+    if (btnEntrar) btnEntrar.textContent = modoCadastro ? 'Criar Minha Conta' : 'Entrar';
+    if (linkAlt) linkAlt.textContent = modoCadastro ? 'Já tem conta? Entrar' : 'Criar conta';
 };
 var alternarModoCadastro = window.alternarModoCadastro;
 
@@ -2142,6 +1737,7 @@ window.iniciarAppSeguro = async function() {
     window.suiriCentral?.limpar();
     window.suiriAparencia?.entrar(usuarioAtual);
     window.atualizarVisibilidadePonto?.();
+    suiriAtualizarAcoes();
     window.suiriDesenharNav?.();
     document.getElementById('abertura-suiri')?.classList.add('oculto');
     telaLogin?.classList.add('oculto'); telaApp?.classList.remove('oculto');
@@ -2190,9 +1786,6 @@ window.iniciarAppSeguro = async function() {
     }
 
     const isAdmin = !!perfilAtual?.is_admin;
-    const isSocio = !!perfilAtual?.is_socio;
-    const isGerente = !!perfilAtual?.is_gerente;
-
     const podeFecharCaixa = window.podeSuiri('fechar_caixa');
     const btnNovoCaixa = document.getElementById('btn-toggle-form-caixa');
     if (btnNovoCaixa) {
@@ -2200,30 +1793,6 @@ window.iniciarAppSeguro = async function() {
     }
 
     const podeVerGestao = ['gestao','compras','contas','financeiro','fechar_caixa'].some(window.podeSuiri);
-    const podeVerRelatorios = window.podeSuiri('relatorios');
-    const podeVerPainel = window.podeSuiri('inspecao');
-
-    const btnPainelTopo = document.getElementById('btn-tela-painel');
-    const btnRelatoriosTopo = document.getElementById('btn-tela-relatorios');
-    const btnGestaoTopo = document.getElementById('btn-tela-gestao');
-    const btnPerfilTopo = document.getElementById('btn-tela-perfil');
-    const btnAutonoma = document.getElementById('btn-tarefa-autonoma');
-
-    if (btnPerfilTopo) btnPerfilTopo.classList.remove('oculto');
-    if (btnPainelTopo) btnPainelTopo.classList.toggle('oculto', !podeVerPainel);
-    if (btnRelatoriosTopo) btnRelatoriosTopo.classList.toggle('oculto', !podeVerRelatorios);
-    if (btnGestaoTopo) btnGestaoTopo.classList.toggle('oculto', !podeVerGestao);
-
-    const ehStaffSimples = !isAdmin && !isSocio && !isGerente && !podeVerGestao && !podeVerRelatorios;
-    if (btnAutonoma) {
-        btnAutonoma.classList.toggle('oculto', !ehStaffSimples || perfilAtual?.suiri_participa_missoes === false);
-    }
-
-    const btnAdminTopo = document.getElementById('btn-tela-admin');
-    if (btnAdminTopo) {
-        if (window.podeSuiri('ponto') || window.podeSuiri('financeiro')) btnAdminTopo.classList.remove('oculto');
-        else btnAdminTopo.classList.add('oculto');
-    }
 
     document.querySelectorAll('.btn-admin-only').forEach(el => {
         if (isAdmin) el.classList.remove('oculto');
@@ -2288,23 +1857,9 @@ window.iniciarAppSeguro = async function() {
     if(typeof window.inicializarCardapioConsumo === 'function') window.inicializarCardapioConsumo();
     if(typeof window.verificarContasVencendoHojeGestao === 'function' && podeVerGestao) window.verificarContasVencendoHojeGestao();
 
-    const telaGravada = window.obterTelaHomeTravada();
-    if (telaGravada && telaGravada !== 'operacao') {
-        if (telaGravada === 'perfil') {
-            window.abrirPainelPerfil();
-        } else if (telaGravada === 'painel' && podeVerPainel) {
-            window.abrirPainelAoVivo();
-        } else if (telaGravada === 'gestao' && podeVerGestao) {
-            window.alternarTelas('gestao');
-        } else if (telaGravada === 'relatorios' && podeVerRelatorios) {
-            window.alternarTelas('relatorios');
-        } else if (telaGravada === 'admin' && (isAdmin || podeVerRelatorios)) {
-            window.alternarTelas('admin');
-        } else {
-            window.atualizarVisualCadeadosHome('operacao');
-        }
-    } else {
-        window.atualizarVisualCadeadosHome('operacao');
+    const inicial = window.obterTelaHomeTravada();
+    if (inicial !== 'operacao' && suiriTelasPermitidas().some(([id]) => id === inicial)) {
+        window.alternarTelas(inicial);
     }
 
     window.atualizarIndicadorOffline();
@@ -2481,7 +2036,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     await window.iniciarApp();
                 }
                 if (btnEntrar) {
-                    btnEntrar.textContent = 'Entrar no Sistema';
+                    btnEntrar.textContent = 'Entrar';
                     btnEntrar.disabled = false;
                 }
             }

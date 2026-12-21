@@ -129,8 +129,8 @@
     const vales = el('cartao-financeiro-gerencial');
     vales.hidden = false;
     vales.classList.remove('cartao-geral');
+    agrupar('equipe', 'Ficha individual da equipe', [editorEquipe, editorCatalogo], 'admin');
     agrupar('vales', 'Vales e consumo da equipe', [vales], 'admin');
-    agrupar('equipe', 'Ficha individual da equipe', [editorCatalogo, editorEquipe], 'admin');
     agrupar('convites', 'Convidar funcionário', [], 'admin');
 
     const rotuloCargo = codigo => cargos.get(codigo) || padraoCargos[codigo];
@@ -288,7 +288,6 @@
     notificacoes.classList.remove('cartao-geral');
     const avisos = agrupar('notificacoes', 'Notificações', [notificacoes], 'configuracoes');
     const exclusaoEmpresa = cartao.querySelector('.suiri-zona-exclusao [data-suiri-admin]');
-    agrupar('exclusao-empresa', 'Excluir empresa', [exclusaoEmpresa]);
     const conta = agrupar('conta', 'Conta e aplicativo', [cartao.querySelector('.suiri-baixar-apk'),
         cartao.querySelector('[onclick="fazerLogoff()"]'), cartao.querySelector('.suiri-zona-exclusao'),
         el('fila-antiga-aviso')], 'configuracoes');
@@ -297,6 +296,7 @@
     const familia = agrupar('familia', 'Vincular Suíri Família', [], 'configuracoes');
     const regrasFamilia = agrupar('integracao-familia', 'Suíri Família e dia do pagamento', []);
     regrasFamilia.setAttribute('data-suiri-admin', '');
+    agrupar('exclusao-empresa', 'Excluir empresa', [exclusaoEmpresa]);
     const limparFamilia = window.suiriFamilia.montar(familia, false);
     const limparRegrasFamilia = window.suiriFamilia.montar(regrasFamilia, true);
     let sessaoFamilia;
@@ -322,6 +322,11 @@
         botoes.set(chave, botao);
     }
     cartao.append(aparencia, avisos, familia, conta);
+
+    function destinos() {
+        return [...grupos].filter(([id]) => podeAbrirSecao(id) && id !== 'exclusao-empresa')
+            .map(([id, grupo]) => [areas.get(id), id, grupo.querySelector('summary').textContent]);
+    }
 
     function prepararMenu() {
         for (const [chave, botao] of botoes) {
@@ -455,6 +460,6 @@
         titulo.focus({preventScroll: true});
     });
     window.suiriConfiguracoes = {horarios, atualizar, selecionarColaborador, podeEditarEquipe,
-        atualizarPontoRelatorio, carregarCargos, cargoDe, mostrarArea, prepararMenu, areaDaSecao: chave => areas.get(chave)};
+        atualizarPontoRelatorio, carregarCargos, cargoDe, mostrarArea, prepararMenu, destinos, areaDaSecao: chave => areas.get(chave)};
 })();
 

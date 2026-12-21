@@ -349,9 +349,20 @@ function suiriTelasPermitidas() {
         id === 'painel' ? window.podeSuiri('inspecao') :
         id === 'relatorios' ? window.podeSuiri('relatorios') : ['gestao','compras','contas','fechar_caixa'].some(window.podeSuiri)));
 }
-const suiriAbrirPerfilAntigo = window.abrirPainelPerfil;
-const suiriAbrirEquipeAntigo = window.abrirPainelAoVivo;
-const suiriAlternarAntigo = window.alternarTelas;
+function suiriAtualizarAcoes() {
+    const turno = suiriTelaAtual === 'operacao';
+    const simples = !perfilAtual?.is_admin && !perfilAtual?.is_socio && !perfilAtual?.is_gerente
+        && !['gestao','compras','contas','financeiro','fechar_caixa','relatorios'].some(window.podeSuiri);
+    suiriEl('btn-tarefa-autonoma').classList.toggle('oculto',
+        !turno || !simples || perfilAtual?.suiri_participa_missoes === false);
+    suiriEl('tela-app').dataset.tela = suiriTelaAtual;
+    suiriEl('turno-usuario').textContent = perfilAtual?.nome || '';
+    document.querySelector('.turno-voltar').hidden = turno;
+    document.querySelectorAll('[data-turno]').forEach(btn => btn.hidden = !turno);
+    suiriEl('suiri-atualizar-dados').setAttribute('aria-label', suiriTelaAtual === 'central'
+        ? 'Atualizar seção da Central' : 'Atualizar dados agora');
+}
+
 let suiriTransicaoTela;
 
 function suiriCancelarTransicaoTela() {
@@ -368,15 +379,18 @@ window.alternarTelas = function(tela, secaoGestao) {
     if (tela === 'gestao' && secaoGestao === 'vales') tela = 'admin';
     if (!suiriTransicaoTela?.atualizando) suiriCancelarTransicaoTela();
     if (!suiriTelasPermitidas().some(t => t[0] === tela)) { window.mostrarToast('Seu acesso não permite abrir esta tela.', 'erro'); return; }
-    suiriTelas.forEach(([,id]) => suiriEl(id)?.classList.add('oculto'));
-    if (tela === 'perfil') suiriAbrirPerfilAntigo();
-    else if (tela === 'painel') suiriAbrirEquipeAntigo();
-    else if (tela === 'admin' && !suiriPodeConsultarEquipe()) window.prepararTelaAdministracao();
-    else if (!suiriTelasNaoConfiguraveis.includes(tela)) suiriAlternarAntigo(tela);
-    if (['central','admin','empresa','configuracoes'].includes(tela)) suiriEl('btn-tarefa-autonoma')?.classList.add('oculto');
-    suiriEl(suiriTelas.find(t => t[0] === tela)[1])?.classList.remove('oculto');
-    suiriEl('cabecalho-topo-usuario')?.classList.toggle('oculto',tela !== 'operacao');
+    window.somPop?.();
     suiriTelaAtual = tela;
+    for (const [nome,id] of suiriTelas) suiriEl(id)?.classList.toggle('oculto', nome !== tela);
+    suiriEl('cabecalho-topo-usuario').classList.toggle('oculto',tela !== 'operacao');
+    suiriAtualizarAcoes();
+    if (tela === 'perfil') {
+        suiriEl('perfil-pagina-nome').textContent = perfilAtual?.nome || 'Funcionário';
+        suiriEl('input-meu-whatsapp').value = perfilAtual?.telefone_whatsapp || '';
+        window.renderizarPainelPerfilCompleto?.();
+    }
+    if (tela === 'painel') window.carregarPainelAoVivo?.();
+    if (tela === 'admin') window.prepararTelaAdministracao();
     suiriDesenharNav(); suiriAplicarPermissoes();
     if (tela === 'relatorios') window.suiriPrepararRelatorios?.();
     if (tela !== 'gestao') window.fecharLeitorCameraGestao?.();
@@ -384,6 +398,9 @@ window.alternarTelas = function(tela, secaoGestao) {
     else if (tela === 'operacao') window.suiriCentral?.carregar();
     if (tela === 'gestao') {
         suiriMostrarBlocoGestao(secaoGestao);
+        if (window.podeSuiri('compras')) window.carregarItensComprasModal?.();
+        if (window.podeSuiri('contas')) window.carregarContasPagar?.();
+        if (window.podeSuiri('fechar_caixa')) window.carregarFechamentoCaixaAtual?.();
         if (suiriComercial()) window.carregarComercialSuiri();
     }
     if (['admin','empresa','configuracoes'].includes(tela)) {
@@ -484,13 +501,16 @@ function suiriDesenharNav() {
     if(suiriEl('suiri-menu-contexto'))suiriEl('suiri-menu-contexto').textContent=nomeTela;
 }
 let suiriBlocoGestao = '';
-function suiriMostrarBlocoGestao(escolha = suiriBlocoGestao) {
-    const secoes = [
+function suiriSecoesGestao() {
+    return [
         ['comercial','comercial-suiri',suiriComercial()],
         ['pagar','suiri-bloco-pagar',window.podeSuiri('contas')],
         ['compras','suiri-bloco-compras',window.podeSuiri('compras')],
         ['caixa','suiri-bloco-caixa',window.podeSuiri('fechar_caixa')]
     ];
+}
+function suiriMostrarBlocoGestao(escolha = suiriBlocoGestao) {
+    const secoes = suiriSecoesGestao();
     const disponiveis = secoes.filter(([, , permitido]) => permitido);
     suiriBlocoGestao = disponiveis.some(([chave]) => chave === escolha) ? escolha : disponiveis[0]?.[0];
     if (suiriBlocoGestao !== 'pagar') window.fecharLeitorCameraGestao?.();
@@ -515,7 +535,7 @@ function suiriAplicarPermissoes() {
     suiriEl('suiri-bloco-pagar')?.classList.toggle('suiri-sem-acesso',!window.podeSuiri('contas'));
     suiriEl('suiri-bloco-caixa')?.classList.toggle('suiri-sem-acesso',!window.podeSuiri('fechar_caixa'));
     // Replace broad staff role visibility with explicit capability checks.
-    const checks = {'cartao-financeiro-gerencial':'financeiro','form-delegar':'tarefas','form-novo-aviso':'avisos','btn-toggle-form-aviso':'avisos','btn-toggle-form-delegar':'tarefas'};
+    const checks = {'cartao-financeiro-gerencial':'financeiro','form-nova-tarefa':'tarefas','form-novo-aviso':'avisos','btn-toggle-form-aviso':'avisos','btn-toggle-form-tarefa':'tarefas'};
     for (const [id,perm] of Object.entries(checks)) suiriEl(id)?.classList.toggle('suiri-sem-acesso',!window.podeSuiri(perm));
 }
 const suiriIniciarOriginal = window.iniciarAppSeguro;
@@ -845,14 +865,12 @@ window.salvarNovoItemCardapio = async function() {
         const nome=suiriEl('input-novo-item-cardapio-nome').value.trim(); const valor=window.centavosSuiri(suiriEl('input-novo-item-cardapio-valor').value);
         if(!nome || !valor) throw new Error('Informe nome e preço.');
         await suiriDB(cliente.rpc('suiri_importar_cardapio',{p_itens:[{nome_item:nome,valor_padrao:valor/100}],p_atualizar:true}));
-        await window.inicializarCardapioConsumo(); window.renderizarListaCardapioGerenciar();suiriProdutosDatalist();
+        await window.inicializarCardapioConsumo(); window.renderizarListaCardapioGerenciar();
         suiriEl('input-novo-item-cardapio-nome').value='';suiriEl('input-novo-item-cardapio-valor').value='';
         window.mostrarToast('Item salvo no catálogo.');
     }catch(e){suiriErro(e);}
 };
 function suiriProdutosDatalist() { suiriEl('suiri-produtos').innerHTML=cacheCardapioConsumo.map(i=>`<option value="${esc(i.nome_item)}"></option>`).join(''); }
-const suiriInicializarCardapio = window.inicializarCardapioConsumo;
-window.inicializarCardapioConsumo = async function() {await suiriInicializarCardapio(); suiriProdutosDatalist(); window.atualizarPrecoConsumoSuiri?.();};
 window.abrirModalGerenciarCardapio = function() {
     if(!suiriCatalogo())return suiriErro(new Error('Você não tem permissão para editar o catálogo.'));
     window.renderizarListaCardapioGerenciar();suiriEl('modal-gerenciar-cardapio').classList.remove('oculto');
@@ -987,6 +1005,7 @@ function suiriMontarUI() {
         if (haJanelaAberta() || !usuarioAtual || telaApp.classList.contains('oculto')) return;
         window.suiriConfiguracoes?.prepararMenu();
         expandirAjustes(suiriTelaAtual === 'configuracoes');
+        window.prepararBuscaMenu?.();
         menu.showModal();
         abrirMenu.setAttribute('aria-expanded', 'true');
     };

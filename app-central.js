@@ -462,9 +462,8 @@
     period.addEventListener('change',()=>{salvarPeriodo();void carregar(true);});
     painel.querySelectorAll('[data-central-visao]').forEach(b=>b.addEventListener('click',()=>{modo=b.dataset.centralVisao;void carregar(true);}));
     el('suiri-central-datas').addEventListener('submit',e=>{e.preventDefault();salvarPeriodo();void carregar(true);});
-    el('suiri-central-atualizar').addEventListener('click',()=>void carregar(true));
     window.addEventListener('offline',()=>void carregar(true));window.addEventListener('online',()=>agendar(true));
     document.addEventListener('visibilitychange',()=>{if(!document.hidden&&emFoco())agendar(true);});
-    window.suiriCentral={carregar:agendar,abrirSecao,limpar:()=>{offlineClear();window.suiriInteligente?.limpar();clearTimeout(timer);++sequencia;sessao='';ultima=0;ultimaVisao='';secao='resumo';for(const b of pagina.querySelectorAll('[data-central-secao]')){const ativa=b.dataset.centralSecao==='resumo';b.setAttribute('aria-pressed',String(ativa));el(b.getAttribute('aria-controls')).hidden=!ativa;}corpo.replaceChildren();status.textContent='';painel.hidden=true;},concluidas,intervalo,tempoFechado};
+    window.suiriCentral={atualizar:()=>abrirSecao(secao),carregar:agendar,abrirSecao,limpar:()=>{offlineClear();window.suiriInteligente?.limpar();clearTimeout(timer);++sequencia;sessao='';ultima=0;ultimaVisao='';secao='resumo';for(const b of pagina.querySelectorAll('[data-central-secao]')){const ativa=b.dataset.centralSecao==='resumo';b.setAttribute('aria-pressed',String(ativa));el(b.getAttribute('aria-controls')).hidden=!ativa;}corpo.replaceChildren();status.textContent='';painel.hidden=true;},concluidas,intervalo,tempoFechado};
 })();
 

@@ -127,7 +127,6 @@
         if(ctx!==sessao){limpar();sessao=ctx;visao=v;}else if(v!==visao){++geracao;visao=v;ultima=0;dados=cache.get(cacheKey())||null;filtro='todos';mostrarOcultos=false;render();forcar=true;}
         clearTimeout(timer);timer=setTimeout(()=>void consultar(forcar),150);
     }
-    el('intel-atualizar').addEventListener('click',()=>void consultar(true));
     window.addEventListener('offline',()=>{if(sessao)void consultar(true);});
     window.addEventListener('online',()=>{if(sessao)void consultar(true);});
     window.suiriInteligente={carregar,limpar};
