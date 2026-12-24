@@ -925,24 +925,32 @@
             <div class="central-pagina-cabecalho">
                 <h2 id="central-pagina-titulo">Central de Comando</h2>
                 <nav class="central-secoes" aria-label="Seções da Central de Comando">
-                    <button type="button" data-central-secao="resumo" aria-controls="central-secao-resumo" aria-pressed="true">Visão geral</button>
+                    <button type="button" data-central-secao="resumo" aria-controls="central-secao-resumo" aria-pressed="true">Visão geral<span id="intel-criticos" hidden></span></button>
                     <button type="button" data-central-secao="avisos" aria-controls="central-secao-avisos" aria-pressed="false">Avisos e aprovações</button>
                     <button type="button" data-central-secao="solicitacoes" aria-controls="central-secao-solicitacoes" aria-pressed="false">Solicitações</button>
                 </nav>
             </div>
             <div id="central-secao-resumo">
             <section id="suiri-central" class="cartao-geral suiri-central" hidden aria-labelledby="suiri-central-titulo">
-                <header class="central-cabecalho"><h3 id="suiri-central-titulo">Indicadores</h3></header>
+                <h3 class="sr-only" id="suiri-central-titulo">Indicadores</h3>
                 <div id="suiri-central-visoes" class="central-visoes" hidden><button type="button" data-central-visao="empresa" aria-pressed="true">Empresa</button><button type="button" data-central-visao="pessoal" aria-pressed="false">Minha jornada</button></div>
                 <section id="suiri-inteligente" class="suiri-inteligente" hidden aria-labelledby="intel-titulo">
-                    <header class="central-cabecalho"><h4 id="intel-titulo">Suíri Inteligente</h4></header>
-                    <p id="intel-estado" class="intel-evidencia" role="status"></p>
-                    <div id="intel-dados" class="intel-grid"></div>
-                    <details id="intel-detalhe" hidden><summary>Recomendações e decisões</summary><div id="intel-lista"></div><div id="intel-historico" hidden></div></details>
+                    <header class="central-cabecalho"><h4 id="intel-titulo">Suíri Inteligente</h4>
+                        <p id="intel-estado" class="intel-evidencia" role="status"></p>
+                    </header>
+                    <div id="intel-dados" class="intel-grid" role="group" aria-label="Filtrar por prioridade"></div>
+                    <div id="intel-lista"></div>
+                    <details id="intel-detalhe" hidden>
+                        <summary>Histórico e opções</summary>
+                        <div id="intel-opcoes"></div><div id="intel-historico" hidden></div>
+                    </details>
                 </section>
-                <label class="central-periodo">Período<select id="suiri-central-periodo"><option value="hoje">Hoje</option><option value="semana">Semana atual</option><option value="mes">Mês atual</option><option value="ano">Ano atual</option><option value="personalizado">Personalizado</option></select></label>
+                <header class="central-cabecalho" id="central-agora"><h4>Agora</h4><p id="suiri-central-status" role="status"></p></header>
+                <div id="suiri-central-dados"></div>
+                <div id="central-periodo-controles">
+                <label class="central-periodo">Histórico<select id="suiri-central-periodo"><option value="hoje">Hoje</option><option value="semana">Semana atual</option><option value="mes">Mês atual</option><option value="ano">Ano atual</option><option value="personalizado">Personalizado</option></select></label>
                 <form id="suiri-central-datas" hidden class="central-datas"><label>De<input id="suiri-central-inicio" type="date" required></label><label>Até<input id="suiri-central-fim" type="date" required></label><button class="btn-secundario" type="submit">Aplicar</button></form>
-                <p id="suiri-central-status" role="status"></p><div id="suiri-central-dados"></div>
+                </div>
             </section>
             </div>
             <div id="central-secao-avisos" hidden>

@@ -41,5 +41,37 @@ assert.equal(w.document.querySelector('#central-secao-solicitacoes').hidden,fals
 w.suiriCentral.limpar();
 assert.equal(w.document.querySelector('#suiri-central-dados').textContent,'');
 assert.equal(w.document.querySelector('#suiri-central').hidden,true);
+
+// Um prazo com pausa e um turno que passa da meia-noite não vencem antecipadamente.
+const agora=Date.parse('2026-12-24T00:40:00-03:00');
+w.Date.now=()=>agora;
+w.perfilAtual={is_admin:true};
+w.podeSuiri=()=>true;
+const emCurso={status:'em_andamento',assumido_por:'b',hora_inicio:'2026-12-23T23:15:00-03:00'};
+const tarefas=[
+  {...emCurso,id:'1',suiri_prazo_execucao:new Date(agora-1000).toISOString()},
+  {...emCurso,id:'2',suiri_prazo_execucao:new Date(agora-1000).toISOString(),suiri_pausa_total_ms:9000},
+  {...emCurso,id:'3',suiri_prazo_execucao:new Date(agora-1000).toISOString(),suiri_pausa_inicio:'2026-12-24T00:30:00-03:00'},
+  {...emCurso,id:'4',suiri_inicio_previsto:'23:00:00',horario_limite_alerta:'01:30:00'},
+  {...emCurso,id:'5',suiri_inicio_previsto:'23:00:00',horario_limite_alerta:'00:05:00'},
+  {id:'6',status:'pendente',horario_limite_alerta:'00:01:00'}
+];
+w.todosRegistrosSuiri=async q=>({data:q.t==='tarefas'&&q.filters.some(f=>f[0]==='in')?tarefas:[],error:null});
+w.suiriCentral.abrirSecao('resumo');
+await new Promise(r=>setTimeout(r,250));
+const indicador=nome=>[...w.document.querySelectorAll('.central-vivo button')].find(b=>b.textContent.includes(nome));
+assert.equal(indicador('Atrasadas').querySelector('strong').textContent,'2');
+let selecao;
+w.filtroTurno={porSituacao:(nome,aceita)=>{selecao=tarefas.filter(aceita).map(t=>t.id);}};
+indicador('Atrasadas').click();assert.deepEqual(selecao,['1','5']);
+indicador('Pendentes').click();assert.deepEqual(selecao,['6']);
+indicador('Em execução').click();assert.equal(selecao.length,5);
+let filtrou=0;
+w.filtrarContasHojeGestao=()=>filtrou++;
+indicador('Contas vencidas').click();assert.equal(filtrou,1);assert.deepEqual(rotas.at(-1),['gestao','pagar']);
+w.podeSuiri=()=>false;
+indicador('Contas vencidas').click();assert.equal(filtrou,1);
+w.suiriCentral.limpar();
+console.log('Central: prazo, virada do dia, pausas, atalhos e perda de acesso passaram.');
 w.close();
 console.log('Central: calendário, deduplicação, pausas, limites, escopo e limpeza de sessão passaram.');

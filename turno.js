@@ -275,10 +275,11 @@
     const expandida = card => !card.hidden && !card.parentElement.classList.contains('oculto')
         && !card.closest('.bloco-categoria-tarefas').hidden;
     const estadoAtual = () => JSON.stringify([usuarioAtual?.id, empresaAtualId]);
-    let contexto, filtrando = false, concluidas = false;
+    let contexto, situacao, filtrando = false, concluidas = false;
     let selecao, destino, restaurar, rolagem = 0;
 
     function limparFiltros() {
+        situacao = undefined;
         filtro.value = '';
         urgente.setAttribute('aria-pressed','false');
     }
@@ -407,7 +408,7 @@
         if (estadoAtual() !== contexto) limparSessao();
         const palavras = termos(filtro);
         const prioridade = urgente.getAttribute('aria-pressed') === 'true';
-        const ativo = prioridade || palavras.length > 0;
+        const ativo = !!situacao || prioridade || palavras.length > 0;
         let total = 0, encerradas = 0, pendentes = 0;
         abertas.setAttribute('aria-pressed',String(!concluidas));
         feitas.setAttribute('aria-pressed',String(concluidas));
@@ -421,7 +422,8 @@
             for (const card of grupo.querySelectorAll('.missao-tarefa')) {
                 total++;
                 const atende = (fechado || !prioridade || card.matches('[data-em-aberto][data-prioridade="1"]'))
-                    && palavras.every(t => indice.get(card)?.texto.includes(t));
+                    && palavras.every(t => indice.get(card)?.texto.includes(t))
+                    && (fechado || !situacao || (indice.has(card) && situacao.incluir(indice.get(card).tarefa)));
                 card.hidden = !atende || fechado !== concluidas;
                 if (atende) quantidade++;
             }
@@ -443,12 +445,14 @@
         el('filtros-turno').hidden = !ativo && !total;
         resumo.hidden = !ativo;
         resumo.firstElementChild.textContent = visiveis ? (visiveis === 1 ? '1 tarefa' : visiveis + ' tarefas') : 'Nenhuma tarefa encontrada';
+        if (situacao) resumo.firstElementChild.textContent = situacao.nome + ' · ' + resumo.firstElementChild.textContent;
         vazio.hidden = !!visiveis || ativo;
         vazio.textContent = concluidas ? 'Ainda não há tarefas concluídas neste turno.' : 'Nenhuma tarefa aberta neste turno.';
         selecionarVisivel();
     }
-    abertas.onclick = () => { concluidas = false; atualizar(); };
+    abertas.onclick = () => { situacao = undefined; concluidas = false; atualizar(); };
     feitas.onclick = () => {
+        situacao = undefined;
         concluidas = true;
         urgente.setAttribute('aria-pressed','false');
         atualizar();
@@ -463,8 +467,36 @@
         indexar(card, tarefa) {
             const textos = [tarefa.titulo];
             if (Array.isArray(tarefa.subitens)) textos.push(...tarefa.subitens.map(s => s.texto));
-            indice.set(card, {id:tarefa.id, texto:normalizar(textos.join(' '))});
+            indice.set(card, {id:tarefa.id, tarefa, texto:normalizar(textos.join(' '))});
             configurarBotao(card);
+        },
+        missaoVisivel(id) {
+            if(contexto!==estadoAtual()||id==null)return null;
+            const tarefa=indice.get(el('card-tarefa-'+id))?.tarefa;
+            if(!tarefa || tarefa.status==='concluida' || String(tarefa.empresa_id)!==String(empresaAtualId))return null;
+            const situacaoCard=el('card-tarefa-'+id).querySelector('.missao-status');
+            return {titulo:tarefa.titulo,estado:situacaoCard?.textContent?.trim()||''};
+        },
+        revisar(id) {
+            if(contexto!==estadoAtual())limparSessao();
+            limparFiltros();
+            concluidas=false;
+            const disponivel=!!this.missaoVisivel(id);
+            if(disponivel)situacao={nome:'Em revisão',incluir:t=>String(t.id)===String(id)};
+            atualizar();
+            if(!disponivel)return false;
+            const card=el('card-tarefa-'+id);
+            if(!expandida(card))return false;
+            card.scrollIntoView?.({block:'center'});
+            window.abrirChecklistMissao?.(id);
+            return true;
+        },
+        porSituacao(nome, incluir) {
+            if (contexto !== estadoAtual()) limparSessao();
+            limparFiltros();
+            concluidas = false;
+            situacao = {nome, incluir};
+            atualizar();
         },
         ativo: () => filtrando,
         atualizar, antesDeDesenhar, selecionarVisivel, destacar, limparSessao, ficha

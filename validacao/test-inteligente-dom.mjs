@@ -30,5 +30,45 @@ online=true;w.dispatchEvent(new w.Event('online'));await wait(50);
 assert.equal(reqs.at(-1).p.p_visao,'pessoal');
 w.suiriInteligente.limpar();assert.equal(w.document.querySelector('#suiri-inteligente').hidden,true);
 assert.equal(w.document.querySelector('#intel-lista').textContent,'');
+
+w.usuarioAtual={id:'u-a'};w.empresaAtualId='a';w.perfilAtual={is_admin:true};w.podeSuiri=()=>true;
+const id=n=>w.document.getElementById(n), primeiro=()=>id('intel-lista').querySelector('h5')?.textContent;
+const pendencias=[
+    {...alert,id:'m',nivel:'melhoria',titulo:'Organização'},
+    {...alert,id:'a',nivel:'atencao',titulo:'Conta'},
+    {...alert,id:'d',titulo:'Dispensada',acao:'dispensar'},
+    {...alert,id:'b',titulo:'Recente',evidencia:{prazo:'2026-12-24T10:45:00Z'}},
+    {...alert,id:'c',titulo:'Mais antiga',evidencia:{prazo:'2026-12-24T08:30:00Z'}},
+    {...alert,id:'e',titulo:'Adiada',acao:'adiar',adiado_ate:new Date(Date.now()+3600000).toISOString()}
+];
+let vencida=false,operacoes=0;
+w.cliente.rpc=async(nome,p)=>{
+    if(nome==='suiri_inteligente_listar_v1')return {data:{habilitado:true,analisado_em:new Date().toISOString(),desatualizado:vencida,alertas:pendencias.map(a=>({...a}))}};
+    if(nome==='suiri_inteligente_decidir_v1'){
+        ++operacoes;
+        pendencias.find(a=>a.id===p.p_alerta).acao=p.p_acao;
+        return {data:true};
+    }
+    return {error:'inesperado'};
+};
+w.suiriInteligente.carregar('empresa',true);await wait(230);
+assert.equal(primeiro(),'Mais antiga');
+assert.equal(id('intel-criticos').textContent,'2 críticos');
+assert.equal(id('intel-lista').querySelectorAll('article').length,1);
+id('intel-dados').querySelector('.intel-atencao').click();assert.equal(primeiro(),'Conta');
+w.suiriInteligente.priorizar();assert.equal(primeiro(),'Mais antiga');
+id('intel-lista').querySelector('.intel-paginas button').click();
+assert.equal(id('intel-lista').querySelectorAll('article').length,4);
+assert.doesNotMatch(id('intel-lista').textContent,/Dispensada|Adiada/);
+id('intel-lista').querySelector('.intel-opcoes button:last-child').click();await wait(30);
+assert.equal(primeiro(),'Recente');
+id('intel-lista').querySelector('.intel-retorno button').click();await wait(30);
+assert.equal(primeiro(),'Mais antiga');assert.equal(operacoes,2);
+vencida=true;w.suiriInteligente.carregar('empresa',true);await wait(230);
+assert.ok(btn().disabled && id('intel-criticos').hidden);
+btn().click();assert.equal(operacoes,2);
+w.suiriInteligente.limpar();
+assert.equal(id('intel-criticos').textContent,'');
+console.log('Assistente: urgência, prazo, preferências, desfazer, dados desatualizados e sessão passaram.');
 w.close();
 console.log('Inteligente DOM: visão autorizada, decisão assistida, offline sem ações e troca de sessão passaram.');
