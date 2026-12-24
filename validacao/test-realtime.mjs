@@ -69,7 +69,7 @@ const funcionario = aparelho('funcionario', 'empresa-a');
 try {
     for (const app of [adm, funcionario]) {
         const [dados, remocoes] = app.canais;
-        assert.equal(dados.bindings.length, 6);
+        assert.equal(dados.bindings.length, 12);
         assert.ok(dados.bindings.every(({filtro}) => filtro.filter === 'empresa_id=eq.empresa-a' && filtro.event !== 'DELETE'));
         assert.equal(remocoes.nome, 'suiri-remocoes:empresa-a');
         assert.equal(remocoes.opcoes.config.private, true);
@@ -79,6 +79,18 @@ try {
         assert.equal(app.chamada('tarefas').length, 1);
         assert.equal(app.chamada('ponto').length, 1);
         app.chamadas.length = 0;
+    }
+    for (const [tabela, grupos] of [
+        ['itens_comprados', ['compras','revisaoGestao','revisaoPessoal']],
+        ['pedidos_compra', ['pedidos']], ['contas_pagar', ['vencimentos','atrasos','pagamentos']]
+    ]) {
+        adm.emitir(tabela,{empresa_id:'empresa-externa'});
+        await adm.flush();
+        assert.equal(adm.chamadas.length,0);
+        adm.emitir(tabela,{empresa_id:'empresa-a'});
+        await adm.flush();
+        assert.deepEqual(adm.chamadas,[['notificacoes', ...grupos]]);
+        adm.chamadas.length = 0;
     }
     const tarefa = {id: '1', empresa_id: 'empresa-a', assumido_por: 'funcionario', status: 'em_andamento', hora_inicio: 'inicio', subitens: []};
     for (const app of [adm, funcionario]) {

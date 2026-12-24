@@ -104,6 +104,11 @@ win.perfilAtual = {};
 win.localStorage.setItem('suiri-alertas:empresa:pessoa', JSON.stringify({preferencias: {
     mural: {ativa: true, janela: true}
 }}));
+let contaAtiva;
+win.SuiriAndroidNative.bindAlerts = id => contaAtiva = id;
+const intervalos = [];
+const agendar = win.setInterval.bind(win);
+win.setInterval = (f,ms) => { intervalos.push(ms); return agendar(f,ms); };
 win.eval(ler('app-notificacoes.js'));
 win.iniciarNotificacoesSuiri();
 const bandejaMural = el('[data-alerta="mural"] [data-opcao="bandeja"]');
@@ -132,13 +137,24 @@ win.cliente = {
             then(resolve) { resolve({data: registros[tabela] || []}); }
         };
     },
-    async rpc() { return {data: {itens: []}}; }
+    async rpc(nome) {
+        if (nome === 'suiri_push_registrar_v1') return {data:true};
+        if (nome === 'suiri_inteligente_listar_v1') return {data:registros.intel};
+        return {data:{itens:[]}};
+    }
 };
 win.todosRegistrosSuiri = consulta => Promise.resolve(consulta);
 win.buscarAvisosSuiri = async () => ({data: registros.avisos || [], error: null});
 win.podeSuiri = () => false;
 win.obterNomeColaborador = () => 'Pessoa de teste';
 online = true;
+assert.equal(contaAtiva, 'suiri-alertas:empresa:outra-pessoa');
+assert.deepEqual(intervalos,[300000,300000]);
+estado.notificacoes = "permitidas";
+win.SuiriAndroidNative.requestPush = id => win.suiriResultadoNativo(id,{token:'qa', sessao:'qa',instalacao:'qa'});
+win.dispatchEvent(new win.Event('online'));
+await setImmediate();
+assert.ok(win.suiriPushAtivo('tarefaInicio'));
 el('#abrir-preferencias-alertas').click();
 assert.equal(el('#preferencias-alertas-suiri').open, true);
 assert.match(el('[data-alerta="tarefaInicio"] legend').textContent, /minhas tarefas/);
@@ -171,7 +187,9 @@ assert.equal(tarefa.titulo, 'Pessoa de teste iniciou uma tarefa');
 assert.equal(tarefa.detalhe, 'Montar a varanda');
 const consumo = notificacoes.find(item => item.id.startsWith('consumo:'));
 assert.equal(consumo.instante, 0);
-assert.match(consumo.detalhe, /R\$\s*4,50/);
+assert.doesNotMatch(consumo.detalhe, /R\$|4,50/);
+assert.equal(tarefa.identidade,contaAtiva);
+assert.equal(tarefa.chave,'tarefaInicio:tarefa:' + tarefa.instante);
 assert.equal(el('#notificacoes-suiri').open, true);
 assert.equal(el('#notificacoes-titulo').textContent, 'Novos avisos');
 assert.doesNotMatch(el('#alertas-lista').textContent, /Conclusão própria|Água/);
@@ -188,6 +206,32 @@ await win.atualizarNotificacoesSuiri(['inicio']);
 assert.deepEqual(consultasAlertas, ['tarefas']);
 assert.doesNotMatch(el('#alertas-lista').textContent, /Montar a varanda/);
 assert.match(el('#alertas-lista').textContent, /Água/);
+assert.match(el('#alertas-lista').textContent, /R\$\s*4,50/);
+el('#abrir-alertas').click();
+await win.atualizarNotificacoesSuiri();
+el('#buscar-alertas').click();
+el('#termo-alertas').value='agua';
+el('#termo-alertas').dispatchEvent(new win.Event('input'));
+assert.equal(win.document.querySelectorAll('.alerta-linha').length,1);
+el('#ler-alertas').click();
+el('#buscar-alertas').click();
+el('[data-filtro-alertas="novas"]').click();
+assert.doesNotMatch(el('#alertas-lista').textContent,/Água/);
+assert.match(el('#alertas-lista').textContent,/Conclusão própria/);
+el('[data-filtro-alertas="acao"]').click();
+registros.intel={habilitado:true,alertas:[{id:'ativo',titulo:'Atenção à jornada',nivel:'critico'},
+    {id:'fora',titulo:'Fora da lista',nivel:'critico',acao:'dispensar'}]};
+await win.atualizarNotificacoesSuiri(['intel-pessoal']);
+assert.match(el('#alertas-lista').textContent,/Atenção à jornada/);
+assert.doesNotMatch(el('#alertas-lista').textContent,/Fora da lista/);
+el('.alerta-leitura').click();
+assert.ok(el('.alerta-linha'));
+assert.equal(el('.suiri-alerta-novo'),null);
+registros.intel.alertas[0].acao='adiar';
+registros.intel.alertas[0].adiado_ate=new Date(Date.now()+50000).toISOString();
+await win.atualizarNotificacoesSuiri(['intel-pessoal']);
+assert.equal(el('.alerta-linha'),null);
+assert.equal(notificacoes.filter(i=>i.id===tarefa.id).length,1);
 win.close();
 
 const primeiraAbertura = pagina();

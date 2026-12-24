@@ -1,7 +1,7 @@
 (() => {
     'use strict';
 
-    const tabelas = ['tarefas', 'livro_ponto', 'avisos'];
+    const tabelas = ['tarefas', 'livro_ponto', 'avisos', 'itens_comprados', 'pedidos_compra', 'contas_pagar'];
     const intervalo = 15000;
     const atraso = 200;
     let sessao;
@@ -26,9 +26,10 @@
         }, atraso);
     }
 
-    function conferirOperacao(contexto) {
-        agendar(contexto, 'tarefas', 'historico', 'ponto', 'mural', 'painel',
-            'alerta:mural', 'alerta:inicio', 'alerta:fim', 'alerta:ponto', 'acessos');
+    function conferirOperacao(contexto, comAlertas = true) {
+        agendar(contexto, 'tarefas', 'historico', 'ponto', 'mural', 'painel', 'acessos');
+        // A conferência periódica de notificações já é feita pelo módulo de avisos.
+        if (comAlertas) agendar(contexto, 'alerta:mural', 'alerta:inicio', 'alerta:fim', 'alerta:ponto');
     }
 
     async function sincronizar(contexto) {
@@ -75,6 +76,9 @@
             return;
         }
 
+        if (tabela === 'itens_comprados') return agendar(contexto, 'alerta:compras', 'alerta:revisaoGestao', 'alerta:revisaoPessoal');
+        if (tabela === 'pedidos_compra') return agendar(contexto, 'alerta:pedidos');
+        if (tabela === 'contas_pagar') return agendar(contexto, 'alerta:vencimentos', 'alerta:atrasos', 'alerta:pagamentos');
         const nova = evento.new;
         const anterior = cacheTarefas.find(tarefa => String(tarefa.id) === String(nova.id));
         agendar(contexto, 'tarefas', 'painel');
@@ -150,7 +154,7 @@
             if (!visivel(contexto)) return;
             verificacoes++;
             const canaisAtivos = contexto.canais.size === 2 && [...contexto.canais.values()].every(Boolean);
-            if (!canaisAtivos || verificacoes % 4 === 0) conferirOperacao(contexto);
+            if (!canaisAtivos || verificacoes % 4 === 0) conferirOperacao(contexto, false);
         }, intervalo);
     }
 

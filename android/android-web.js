@@ -30,8 +30,10 @@
         permitirNotificacoes() {
             return solicitarNativo(id => nativo.requestNotifications(id));
         },
+        iniciarAvisos(identidade) { nativo.bindAlerts?.(identidade); },
         async notificarDetalhes(novas) {
             nativo.notifyDetails(JSON.stringify(novas.map(item => ({
+                identidade: String(item.identidade || ''), chave: String(item.chave || item.id),
                 id: String(item.id), titulo: String(item.titulo ?? ''), detalhe: String(item.detalhe ?? ''),
                 categoria: String(item.categoria ?? ''), instante: Number(item.instante) || 0
             }))));

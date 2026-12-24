@@ -29,17 +29,37 @@
         </button>`);
     tela.insertAdjacentHTML('beforeend', `
         <dialog id="notificacoes-suiri" aria-labelledby="notificacoes-titulo">
-            <div class="suiri-dialog-cabecalho"><h2 id="notificacoes-titulo">Notificações</h2>
+            <div class="suiri-dialog-cabecalho">
+                <h2 id="notificacoes-titulo" tabindex="-1">Notificações</h2>
+                <button type="button" id="buscar-alertas" aria-label="Pesquisar notificações" aria-expanded="false" aria-controls="alertas-busca">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.7"/><path d="m16 16 5 5"/></svg>
+                </button>
+                <button type="button" id="ajustar-alertas" aria-label="Preferências de notificações">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h10m5 0h3"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+                </button>
                 <button type="button" id="fechar-alertas" aria-label="Fechar notificações">×</button>
             </div>
-            <div class="suiri-alertas-acoes">
-                <button type="button" class="btn-secundario" id="ler-alertas">Marcar todas como lidas</button>
-                <button type="button" class="btn-secundario" id="ver-central-alertas" hidden>Ver todas as notificações</button>
-                <button type="button" class="btn-secundario" id="abrir-central-pelas-notificacoes">Central de Comando</button>
-                <button type="button" class="btn-secundario" id="ajustar-alertas">Ajustes</button>
+            <div id="alertas-busca" hidden>
+                <input type="search" id="termo-alertas" placeholder="Buscar aviso, pessoa ou assunto" aria-label="Pesquisar nos avisos" autocomplete="off">
             </div>
-            <p id="alertas-status" role="status"></p>
-            <ul id="alertas-lista"></ul>
+            <div id="filtros-alertas" role="group" aria-label="Filtrar notificações">
+                <button type="button" data-filtro-alertas="todas" aria-pressed="true">Todas</button>
+                <button type="button" data-filtro-alertas="acao" aria-pressed="false">Pendências <b></b></button>
+                <button type="button" data-filtro-alertas="novas" aria-pressed="false">Não lidas <b></b></button>
+            </div>
+            <div class="alertas-barra">
+                <small id="resumo-alertas" role="status"></small>
+                <button type="button" id="ler-alertas">Marcar todas como lidas</button>
+            </div>
+            <div class="alertas-rolagem">
+                <p id="alertas-status" role="status"></p>
+                <ul id="alertas-lista"></ul>
+                <button type="button" class="btn-secundario" id="mais-alertas" hidden>Mostrar mais</button>
+            </div>
+            <button type="button" class="btn-principal" id="ver-central-alertas" hidden>Ver todas as notificações</button>
+            <div class="suiri-alertas-acoes">
+                <button type="button" class="btn-secundario" id="abrir-central-pelas-notificacoes">Central de Comando</button>
+            </div>
         </dialog>
         <dialog id="preferencias-alertas-suiri" aria-labelledby="preferencias-alertas-titulo">
             <div class="suiri-dialog-cabecalho"><h2 id="preferencias-alertas-titulo">Preferências de notificações</h2>
@@ -55,7 +75,13 @@
     dialogo.querySelector('.suiri-alertas-acoes').append(aprovacoes);
     const [publicar, formularioAviso] = el('publicacao-aviso-suiri').content.children;
     dialogo.querySelector('.suiri-alertas-acoes').append(publicar);
-    dialogo.insertBefore(formularioAviso, el('alertas-status'));
+    dialogo.querySelector('.alertas-rolagem').insertBefore(formularioAviso, el('alertas-status'));
+    publicar.addEventListener('click', () => {
+        if (!formularioAviso.classList.contains('oculto')) {
+            rolagem.scrollTop = 0;
+            el('input-titulo-aviso')?.focus({preventScroll:true});
+        }
+    });
     aprovacoes.addEventListener('click', () => { if(dialogo.open) dialogo.close(); });
     el('conteudo-configuracoes').insertAdjacentHTML('beforeend', `
         <section class="cartao-geral suiri-alertas-ajustes">
@@ -154,9 +180,9 @@
     function lerEstado() {
         try {
             const salvo = JSON.parse(localStorage.getItem(identidade) || '{}');
-            return { preferencias: salvo.preferencias || {}, vistos: new Set(salvo.vistos || []), lidos: new Set(salvo.lidos || []), inicializadas: new Set(salvo.inicializadas || []) };
+            return { muralLidos: new Set(salvo.muralLidos || []), preferencias: salvo.preferencias || {}, vistos: new Set(salvo.vistos || []), lidos: new Set(salvo.lidos || []), inicializadas: new Set(salvo.inicializadas || []) };
         } catch {
-            return { preferencias: {}, vistos: new Set(), lidos: new Set(), inicializadas: new Set() };
+            return { muralLidos: new Set(), preferencias: {}, vistos: new Set(), lidos: new Set(), inicializadas: new Set() };
         }
     }
 
@@ -164,6 +190,7 @@
         try {
             localStorage.setItem(identidade, JSON.stringify({
                 preferencias: estado.preferencias,
+                muralLidos: [...estado.muralLidos].slice(-1500),
                 vistos: [...estado.vistos].slice(-1500),
                 lidos: [...estado.lidos].slice(-1500),
                 inicializadas: [...estado.inicializadas]
@@ -181,7 +208,13 @@
     }
 
     function alertaPermitido(item) {
-        return (item.tipo !== 'tarefaInicio' && item.tipo !== 'tarefaFim') || podeReceberAcaoDaTarefa(item.executor);
+        if (item.escopo !== escopo()) return false;
+        if (item.grupo === 'ponto') return item.executor === usuarioAtual.id || permissao('ponto','inspecao','financeiro','relatorios');
+        if (item.grupo === 'compras') return item.executor === usuarioAtual.id || permissao('financeiro','relatorios');
+        if (item.grupo === 'revisaoGestao') return podeRevisar();
+        if (item.grupo === 'pedidos') return item.executor === usuarioAtual.id || permissao('compras');
+        if (['vencimentos','atrasos','pagamentos'].includes(item.grupo)) return permissao('contas');
+        return !['tarefaInicio','tarefaFim'].includes(item.tipo) || podeReceberAcaoDaTarefa(item.executor);
     }
 
     function alertasVisiveis() {
@@ -205,54 +238,187 @@
         }).join('');
     }
 
+    const assuntos = {
+        mural: ['Mural', 'Ler aviso', 'aviso'], mensagem: ['Mensagem', 'Ler mensagem', 'aviso'],
+        aprovacao: ['Aprovação', 'Revisar solicitação', 'revisao'],
+        inteligente: ['Assistente', 'Ver recomendação', 'alerta'],
+        atraso: ['Financeiro', 'Revisar conta', 'conta'], vencimento: ['Financeiro', 'Ver conta', 'conta'],
+        pagamento: ['Financeiro', 'Ver pagamentos', 'conta'],
+        tarefaInicio: ['Missões', 'Ver missão', 'missao'], tarefaFim: ['Missões', 'Ver missões', 'missao'],
+        pontoEntrada: ['Livro ponto', 'Ver jornada', 'ponto'], pontoSaida: ['Livro ponto', 'Ver jornada', 'ponto'],
+        pontoPausa: ['Livro ponto', 'Ver jornada', 'ponto'], pontoRetorno: ['Livro ponto', 'Ver jornada', 'ponto'],
+        consumo: ['Consumo', 'Ver consumo', 'consumo'], revisao: ['Consumo', 'Revisar consumo', 'revisao'],
+        pedido: ['Compras', 'Ver pedido', 'consumo']
+    };
+    const icones = {
+        conta: 'M5 3h14v18l-3-2-4 2-4-2-3 2z M9 8h6m-6 4h4',
+        alerta: 'M10.4 4.6a1.85 1.85 0 0 1 3.2 0l8 13.5a1.85 1.85 0 0 1-1.6 2.8H4a1.85 1.85 0 0 1-1.6-2.8ZM12 10v4m0 3v.1',
+        aviso: 'M4 4h16q1 0 1 2v10q0 2-2 2h-9l-5 3v-3q-2 0-2-2V6q0-2 1-2ZM7 9h10m-10 4h6',
+        ponto: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 6v6l4 2',
+        revisao: 'M8 5H5v16h14V5h-3M9 3h6v4H9z M8.5 13l2.5 2.5 5-5',
+        consumo: 'M3 4h2l3 12h11l2-9H6M9 20h.2m8.8 0h.2M12 3v8m-3-3 3 3 3-3',
+        missao: 'M19 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9 M8 11l4 4 9-11',
+        ler: 'M3 6h18v13H3z M3 7l9 6 9-6', lida: 'M3 10l9-7 9 7v10H3zM3 10l9 5 9-5'
+    };
+    function icone(nome) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        const path = document.createElementNS(svg.namespaceURI, 'path');
+        svg.setAttribute('viewBox','0 0 24 24');
+        svg.setAttribute('aria-hidden','true');
+        path.setAttribute('d', icones[nome]);
+        svg.append(path);
+        return svg;
+    }
+    const texto = (tag, classe, conteudo) => {
+        const node = document.createElement(tag);
+        node.className = classe;
+        node.textContent = conteudo;
+        return node;
+    };
+    const normalizar = valor => String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+    const filtros = [...dialogo.querySelectorAll('[data-filtro-alertas]')];
+    const rolagem = dialogo.querySelector('.alertas-rolagem');
+    let filtro = 'todas';
+    let limite = 30;
+    const naoLida = item => !estado.lidos.has(item.id);
+    const exigeAcao = item => !!item.prioridade;
+    function filtrar(itens) {
+        if (avisosDaJanela) return itens.filter(item => avisosDaJanela.has(item.id));
+        const termo = normalizar(el('termo-alertas').value);
+        return itens.filter(item => (filtro === 'todas' || (filtro === 'acao' ? exigeAcao(item) : naoLida(item)))
+            && (!termo || normalizar([item.titulo, item.detalhe, assuntos[item.tipo][0], categorias[item.tipo]].join(' ')).includes(termo)));
+    }
+
+    function criarLinha(item) {
+        const [assunto, acao, simbolo] = assuntos[item.tipo];
+        const linha = document.createElement('li');
+        const nova = naoLida(item);
+        linha.className = 'alerta-linha';
+        linha.dataset.item = item.id;
+        linha.dataset.nivel = item.prioridade === 2 ? 'urgente' : item.prioridade ? 'pendente' : simbolo;
+        const botao = document.createElement('button');
+        botao.type = 'button';
+        botao.className = 'suiri-alerta-item';
+        botao.classList.toggle('suiri-alerta-novo', nova);
+        const marca = texto('span','alerta-marca','');
+        marca.append(icone(simbolo));
+        const bloco = document.createElement('div');
+        const categoria = texto('small','suiri-alerta-contexto', assunto);
+        const horario = instanteDeAviso(item.data);
+        const quando = horario && diaBrasil.format(horario) === diaBrasil.format(Date.now())
+            ? dataDeAviso(item.data).slice(-5) : item.prazo ? '' : dataDeAviso(item.data);
+        if (quando) {
+            const data = texto('time','',quando);
+            data.dateTime = item.data;
+            categoria.append(' · ',data);
+        }
+        bloco.append(categoria, texto('strong','',item.titulo));
+        if (item.detalhe) bloco.append(texto('span','alerta-detalhe',item.detalhe));
+        if (item.abrir) bloco.append(texto('span','alerta-destino',item.acao || acao));
+        botao.append(marca, bloco);
+        botao.onclick = () => {
+            estado.lidos.add(item.id);
+            salvarEstado();
+            dialogo.close();
+            item.abrir?.();
+        };
+        const alternar = document.createElement('button');
+        alternar.type = 'button';
+        alternar.className = 'alerta-leitura';
+        alternar.title = nova ? 'Marcar como lida' : 'Marcar como não lida';
+        alternar.setAttribute('aria-label', alternar.title + ' · ' + item.titulo);
+        alternar.append(icone(nova ? 'ler' : 'lida'));
+        alternar.onclick = () => {
+            if (naoLida(item)) estado.lidos.add(item.id);
+            else estado.lidos.delete(item.id);
+            salvarEstado();
+            renderizar();
+            const alvo = [...el('alertas-lista').children].find(li => li.dataset.item === item.id);
+            (alvo?.querySelector('.alerta-leitura') || filtros.find(b => b.dataset.filtroAlertas === filtro)).focus({preventScroll:true});
+        };
+        linha.append(botao, alternar);
+        return linha;
+    }
+
     function renderizar() {
         const lista = el('alertas-lista');
-        lista.replaceChildren();
         const habilitados = alertasVisiveis();
-        const total = habilitados.filter(item => !estado.lidos.has(item.id)).length;
-        const exibidos = avisosDaJanela ? habilitados.filter(item => avisosDaJanela.has(item.id)) : habilitados;
+        const total = habilitados.filter(naoLida).length;
+        const pendentes = habilitados.filter(exigeAcao).length;
+        const exibidos = filtrar(habilitados);
         el('alertas-contador').textContent = total > 99 ? '99+' : total;
         el('alertas-contador').classList.toggle('oculto', total === 0);
-        el('abrir-alertas').hidden = total === 0;
+        el('abrir-alertas').hidden = !identidade;
         el('abrir-alertas').setAttribute('aria-label', total ? `Notificações, ${total} não lidas` : 'Notificações');
         el('notificacoes-titulo').textContent = avisosDaJanela ? 'Novos avisos' : 'Notificações';
         el('ver-central-alertas').hidden = !avisosDaJanela;
-        el('ler-alertas').textContent = avisosDaJanela ? 'Marcar estes avisos como lidos' : 'Marcar todas como lidas';
-        el('ler-alertas').disabled = !exibidos.some(item => !estado.lidos.has(item.id));
-        el('alertas-status').textContent = erroConsulta
-            ? 'Alguns alertas podem estar desatualizados. A consulta será repetida.'
-            : exibidos.length ? '' : 'Nenhuma notificação recente.';
+        el('filtros-alertas').hidden = el('buscar-alertas').hidden = !!avisosDaJanela;
+        filtros.forEach(b => {
+            b.setAttribute('aria-pressed', String(b.dataset.filtroAlertas === filtro));
+            const n = b.querySelector('b');
+            if (n) n.textContent = b.dataset.filtroAlertas === 'acao' ? pendentes : total;
+        });
+        const parcial = avisosDaJanela || filtro !== 'todas' || normalizar(el('termo-alertas').value);
+        el('ler-alertas').textContent = parcial ? 'Marcar seleção como lida' : 'Marcar todas como lidas';
+        el('ler-alertas').disabled = !exibidos.some(naoLida);
+        el('resumo-alertas').textContent = exibidos.length === 1 ? '1 aviso' : exibidos.length + ' avisos';
+        const aviso = !navigator.onLine ? 'Sem conexão. Exibindo a última consulta.' :
+            erroConsulta ? 'Algumas informações podem estar desatualizadas.' : '';
+        const vazio = normalizar(el('termo-alertas').value) ? 'Nenhum resultado. Tente outro termo.' :
+            filtro === 'novas' ? 'Você leu todos os avisos.' : filtro === 'acao' ? 'Nenhuma pendência por aqui.' : 'Nenhuma notificação recente.';
+        el('alertas-status').textContent = aviso || (!exibidos.length ? vazio : '');
+        const grupos = new Map();
+        const hoje = diaBrasil.format(new Date());
         for (const item of exibidos) {
-            const linha = document.createElement('li');
-            const botao = document.createElement('button');
-            botao.type = 'button';
-            botao.className = 'suiri-alerta-item';
-            botao.classList.toggle('suiri-alerta-novo', !estado.lidos.has(item.id));
-            const titulo = document.createElement('strong');
-            titulo.textContent = item.titulo;
-            const categoria = document.createElement('small');
-            categoria.className = 'suiri-alerta-contexto';
-            categoria.textContent = categorias[item.tipo];
-            const quando = dataDeAviso(item.data);
-            if (quando) {
-                const data = document.createElement('time');
-                data.dateTime = item.data;
-                data.textContent = quando;
-                categoria.append(' · ', data);
-            }
-            const detalhe = document.createElement('span');
-            detalhe.textContent = item.detalhe;
-            botao.append(categoria, titulo, detalhe);
-            botao.onclick = () => {
-                estado.lidos.add(item.id);
-                salvarEstado();
-                dialogo.close();
-                if (item.abrir) item.abrir();
-                renderizar();
-            };
-            linha.append(botao);
-            lista.append(linha);
+            const instante = instanteDeAviso(item.data);
+            const dia = instante ? diaBrasil.format(instante) : item.data;
+            const grupo = item.prioridade === 2 ? 'Atenção imediata' : item.prioridade ? 'Aguardam ação' :
+                dia === hoje ? 'Hoje' : 'Dias anteriores';
+            if (!grupos.has(grupo)) grupos.set(grupo, []);
+            grupos.get(grupo).push(item);
         }
+        const fragmento = document.createDocumentFragment();
+        let restantes = limite;
+        for (const grupo of ['Atenção imediata', 'Aguardam ação', 'Hoje', 'Dias anteriores']) {
+            const itens = grupos.get(grupo);
+            if (!itens || restantes <= 0) continue;
+            const cabecalho = texto('li','alerta-grupo',grupo);
+            if (grupo === 'Atenção imediata') cabecalho.classList.add('alerta-critico');
+            fragmento.append(cabecalho);
+            for (const item of itens.slice(0, restantes)) fragmento.append(criarLinha(item));
+            restantes -= itens.length;
+        }
+        const posicao = rolagem.scrollTop;
+        lista.replaceChildren(fragmento);
+        el('mais-alertas').hidden = restantes >= 0;
+        rolagem.scrollTop = posicao;
+    }
+
+    function reiniciarLista() {
+        limite = 30;
+        rolagem.scrollTop = 0;
+        renderizar();
+    }
+    filtros.forEach(b => b.onclick = () => {
+        filtro = b.dataset.filtroAlertas;
+        reiniciarLista();
+    });
+    el('mais-alertas').onclick = () => { limite += 30; renderizar(); };
+    el('termo-alertas').oninput = reiniciarLista;
+    el('buscar-alertas').onclick = () => {
+        const aberta = el('alertas-busca').hidden;
+        el('alertas-busca').hidden = !aberta;
+        el('buscar-alertas').setAttribute('aria-expanded',String(aberta));
+        if (aberta) el('termo-alertas').focus();
+        else { el('termo-alertas').value = ''; reiniciarLista(); }
+    };
+    function limparFiltros() {
+        filtro = 'todas';
+        el('alertas-busca').hidden = true;
+        el('buscar-alertas').setAttribute('aria-expanded','false');
+        el('termo-alertas').value = '';
+        limite = 30;
+        rolagem.scrollTop = 0;
     }
 
     const diaBrasil = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' });
@@ -268,7 +434,7 @@
         return instante ? dataHoraBrasil.format(instante) : '';
     };
     const moeda = valor => valor != null && valor !== '' && Number.isFinite(Number(valor)) ? moedaBrasil.format(Number(valor)) : '';
-    const detalhes = (...partes) => partes.filter(Boolean).join('\n');
+    const detalhes = (...partes) => partes.filter(Boolean).join(' · ');
     const permissao = (...chaves) => chaves.some(chave => window.podeSuiri(chave));
     const pessoa = id => window.obterNomeColaborador?.(id, 'Colaborador') || 'Colaborador';
 
@@ -285,17 +451,70 @@
 
     function abrirDialogo(ids = null) {
         if (dialogo.open) return;
+        limparFiltros();
         avisosDaJanela = ids;
         renderizar();
         foco = document.activeElement;
         dialogo.showModal();
+        el("notificacoes-titulo").focus({preventScroll:true});
     }
+
+    function chaveDoAviso(tipo, ref) {
+        const partes = /^(tarefaInicio|pontoPausa|pontoRetorno)$/.test(tipo) && /^([^:]+):(.+)$/.exec(ref);
+        if (partes && Number.isFinite(Date.parse(partes[2]))) ref = partes[1] + ':' + Date.parse(partes[2]);
+        return tipo + ':' + ref;
+    }
+
+    const podeRevisar = () => window.podeRevisarConsumoSuiri?.()
+        ?? !!(perfilAtual?.is_admin || perfilAtual?.is_socio || perfilAtual?.is_gerente);
+    const escopo = () => JSON.stringify([usuarioAtual?.id, empresaAtualId, perfilAtual?.is_admin, perfilAtual?.setor,
+        window.permissoesSuiri?.() || [], podeRevisar()]);
+
+    // O conteúdo completo continua acessível depois de entrar no app.
+    function paraAndroid(item) {
+        const {id, chave, titulo, detalhe, tipo, data} = item;
+        const texto = {
+            mural: ['Novo aviso no mural', 'Confira o comunicado da equipe.'],
+            mensagem: ['Nova mensagem direta', 'Toque para ler sua mensagem privada.'],
+            aprovacao: ['Solicitação para aprovação', 'Confira os detalhes antes de decidir.'],
+            inteligente: ['Suíri Inteligente · Atenção necessária', 'Confira o motivo e a ação recomendada na Central.'],
+            consumo: [titulo, 'Confira o item e o valor em Consumo.'],
+            revisao: [titulo, item.prioridade ? 'Revise o item, a quantidade e o valor antes de decidir.' : 'Confira a decisão em Meu consumo.'],
+            pedido: [titulo, 'Confira os itens na área de compras.'],
+            pagamento: [titulo, 'Confira o registro em Contas pagas.']
+        }[tipo];
+        const instante = instanteDeAviso(data);
+        let corpo = texto?.[1] || detalhe || titulo;
+        if (tipo === 'vencimento' || tipo === 'atraso') corpo = 'Vencimento em ' + dataCurta(item.prazo) + ' · Confira o pagamento em Contas.';
+        return {id, identidade, chave, titulo: texto?.[0] || titulo, detalhe: corpo,
+            categoria: categorias[tipo], instante};
+    }
+
+    const abrirConsumo = () => {
+        window.abrirMeuConsumo();
+        el('meu-consumo-solicitacoes').open = true;
+    };
+
+    const visaoEmpresa = () => perfilAtual?.is_admin || permissao('tarefas','inspecao','relatorios','ponto','contas','compras','financeiro');
+    const verAssistente = (visao, id) => {
+        window.alternarTelas('central','resumo');
+        const seletor = document.querySelector('[data-central-visao="' + visao + '"]');
+        if (seletor && seletor.getAttribute('aria-pressed') !== 'true') seletor.click();
+        window.suiriInteligente?.verAviso?.(visao,id);
+        el('suiri-inteligente')?.scrollIntoView?.({block:'start'});
+    };
+    const dadosIntel = new Map();
+    window.registrarAlertasInteligentesSuiri = (visao, dados) => {
+        if (!identidade || identidade !== `suiri-alertas:${empresaAtualId}:${usuarioAtual?.id}`) return;
+        dadosIntel.set(visao, {dados, escopo: escopo()});
+        sincronizar(['intel-' + visao]);
+    };
 
     async function consultar(grupos) {
         const versao = geracao;
         const uid = usuarioAtual.id;
-        const perfil = perfilAtual;
-        const gestaoConsumo = perfil.is_admin || perfil.is_socio || perfil.is_gerente;
+        const acesso = escopo();
+        const gestaoConsumo = podeRevisar();
         const agora = Date.now();
         const desde = new Date(agora - 7 * 86400000).toISOString();
         const hoje = diaBrasil.format(agora);
@@ -307,8 +526,9 @@
         const registros = [];
         const fontes = [];
         const avisosLidosNoMural = new Set();
-        const adicionar = (grupo, tipo, ref, data, titulo, detalhe, abrir, aprovac = false, executor) => {
-            registros.push({ grupo, tipo, id: tipo + ':' + ref, data, titulo, detalhe, abrir, aprovacaoTarefa: aprovac, executor });
+        const adicionar = (grupo, tipo, ref, data, titulo, detalhe, abrir, aprovac = false, executor, opcoes = {}) => {
+            registros.push({ grupo, tipo, id: tipo + ':' + ref, escopo: acesso, data, titulo, detalhe, abrir,
+                chave: chaveDoAviso(tipo, opcoes.referencia || ref), aprovacaoTarefa: aprovac, executor, ...opcoes });
         };
         const fonte = (grupo, consultarFonte, aplicar) => {
             if (grupos && !grupos.has(grupo)) return;
@@ -319,6 +539,24 @@
             fontes.push({grupo, promessa});
         };
 
+        for (const visao of visaoEmpresa() ? ['empresa','pessoal'] : ['pessoal']) {
+            const grupo = 'intel-' + visao;
+            fonte(grupo, async () => {
+                const cache = dadosIntel.get(visao);
+                dadosIntel.delete(visao);
+                if (cache?.escopo === acesso) return {data: cache.dados};
+                const r = await cliente.rpc('suiri_inteligente_listar_v1', {p_visao: visao});
+                return r.error?.code === 'PGRST202' ? {data: null} : r;
+            }, dados => {
+                if (!dados?.habilitado || dados.desatualizado) return;
+                for (const a of dados.alertas || []) {
+                    if (a.nivel !== 'critico' || a.acao === 'dispensar' ||
+                        (a.acao === 'adiar' && Date.parse(a.adiado_ate) > agora)) continue;
+                    adicionar(grupo, 'inteligente', a.id, a.aberto_em, a.titulo, detalhes(a.motivo,a.sugestao),
+                        () => verAssistente(visao, a.id), false, null, {prioridade: 2});
+                }
+            });
+        }
         fonte('mural', () => window.buscarAvisosSuiri(desde, false), avisos => {
             for (const aviso of avisos || []) {
                 const aprovar = aviso.tarefa_autonoma_id || aviso.ponto_freelance_id;
@@ -327,14 +565,17 @@
                 adicionar('mural', tipo,
                     aviso.id, aviso.criado_em, aviso.titulo || 'Novo aviso',
                     detalhes(aviso.mensagem, aviso.criado_por && `De ${pessoa(aviso.criado_por)}`),
-                    () => window.abrirAvisoNoMuralSuiri(aviso.id), !!aviso.tarefa_autonoma_id);
+                    () => window.abrirAvisoNoMuralSuiri(aviso.id), !!aviso.tarefa_autonoma_id, null, {prioridade: aprovar ? 1 : 0});
             }
         });
         fonte('inicio', () => recentes(tabela('tarefas', 'id,titulo,hora_inicio,assumido_por'), 'hora_inicio'), tarefas => {
             for (const tarefa of (tarefas || [])) {
                 if (!podeReceberAcaoDaTarefa(tarefa.assumido_por)) continue;
                 adicionar('inicio', 'tarefaInicio', tarefa.id + ':' + tarefa.hora_inicio, tarefa.hora_inicio,
-                    `${pessoa(tarefa.assumido_por)} iniciou uma tarefa`, tarefa.titulo, ir('operacao', 'secao-tarefas'),
+                    `${pessoa(tarefa.assumido_por)} iniciou uma tarefa`, tarefa.titulo, () => {
+                        window.alternarTelas('operacao');
+                        if (!window.filtroTurno?.revisar?.(tarefa.id)) el('secao-tarefas')?.scrollIntoView?.({block:'start'});
+                    },
                     false, tarefa.assumido_por);
             }
         });
@@ -355,45 +596,54 @@
         fonte('ponto', () => consultarPontos(), pontos => {
             for (const linha of pontos || []) {
                 const autor = pessoa(linha.perfil_id);
-                const destino = linha.perfil_id !== uid && permissao('inspecao') ? ir('painel') : ir('operacao', 'status-ponto');
-                const registrar = (tipo, instante, acao, detalhe) => {
-                    if (instante) adicionar('ponto', tipo, linha.id + ':' + instante, instante, `${autor} ${acao}`, detalhe, destino);
+                const destino = linha.perfil_id === uid ? () => window.suiriCentral.abrirPonto() :
+                    permissao('inspecao') ? ir('painel') : permissao('ponto') ? ir('admin') : ir('relatorios');
+                const registrar = (tipo, instante, acao, detalhe, inicio) => {
+                    if (instante) adicionar('ponto', tipo, linha.id + ':' + instante, instante, `${autor} ${acao}`, detalhe, destino,
+                        false, linha.perfil_id, {referencia: inicio ? linha.id + ':' + inicio : String(linha.id)});
                 };
                 registrar('pontoEntrada', linha.horario_entrada, 'iniciou o expediente', 'Entrada registrada');
                 registrar('pontoSaida', linha.horario_saida, 'finalizou o expediente', 'Saída registrada');
                 const descansos = Array.isArray(linha.suiri_descansos) ? linha.suiri_descansos : [];
                 for (const [indice, descanso] of descansos.entries()) {
-                    registrar('pontoPausa', descanso.inicio, 'pausou o expediente', 'Pausa do expediente');
+                    registrar('pontoPausa', descanso.inicio, 'pausou o expediente', 'Pausa do expediente', descanso.inicio);
                     const encerradaAutomaticamente = linha.horario_saida
                         ? Date.parse(descanso.fim) >= Date.parse(linha.horario_saida)
                         : indice === descansos.length - 1 && linha.status_turno !== 'presente';
                     if (!encerradaAutomaticamente) {
-                        registrar('pontoRetorno', descanso.fim, 'retornou da pausa', 'Pausa do expediente');
+                        registrar('pontoRetorno', descanso.fim, 'retornou da pausa', 'Pausa do expediente', descanso.inicio);
                     }
                 }
             }
         });
         fonte('compras', () => recentes(tabela('itens_comprados', 'id,perfil_id,descricao_item,data_compra,valor_final'), 'data_compra', desde.slice(0, 10)), itens => {
             for (const item of itens || []) adicionar('compras', 'consumo', item.id, item.data_compra,
-                'Consumo registrado', detalhes(item.descricao_item, pessoa(item.perfil_id), moeda(item.valor_final)), ir('central', 'secao-meu-consumo'));
+                'Consumo registrado', detalhes(item.descricao_item, pessoa(item.perfil_id), moeda(item.valor_final)),
+                item.perfil_id === uid ? abrirConsumo : permissao('relatorios') ? ir('relatorios') : ir('admin'), false, item.perfil_id);
         });
         fonte('pedidos', () => recentes(tabela('pedidos_compra', 'id,mensagem,status,criado_em,criado_por,data_comprado'), 'criado_em'), pedidos => {
             for (const pedido of pedidos || []) {
                 if (pedido.criado_por !== uid && !permissao('compras')) continue;
                 adicionar('pedidos', 'pedido', pedido.id + ':' + (pedido.status || 'pendente'), pedido.data_comprado || pedido.criado_em,
                     pedido.status === 'comprado' ? 'Reposição comprada' : 'Pedido de reposição', pedido.mensagem,
-                    permissao('compras') ? ir('gestao','suiri-bloco-compras') : ir('central','secao-compras'));
+                    permissao('compras') ? ir('gestao','suiri-bloco-compras') : ir('central','secao-compras'), false, pedido.criado_por,
+                    {prioridade: permissao('compras') && (!pedido.status || pedido.status === 'pendente') ? 1 : 0});
             }
         });
         for (const gestao of gestaoConsumo ? [false, true] : [false]) {
             const grupo = gestao ? 'revisaoGestao' : 'revisaoPessoal';
             fonte(grupo, () => cliente.rpc('suiri_listar_consumos', { p_gestao: gestao, p_limite: 30, p_pular: 0 }), dados => {
                 for (const item of dados?.itens || []) {
-                    if (!gestao && item.status === 'pendente') continue;
+                    if (gestao !== (item.status === 'pendente')) continue;
                     const titulo = gestao ? 'Consumo para aprovação'
                         : item.status === 'aprovado' ? 'Consumo aprovado' : 'Consumo recusado';
+                    const quantidade = item.quantidade_aprovada ?? item.quantidade_informada;
+                    const valor = moeda(item.valor_aprovado ?? item.valor_informado);
+                    const resumo = detalhes(gestao && item.colaborador, item.nome_item,
+                        quantidade && valor ? quantidade + ' × ' + valor : valor);
                     adicionar(grupo, 'revisao', grupo + ':' + item.id + ':' + item.status, item.criado_em,
-                        titulo, item.nome_item, gestao ? () => el('btn-consumo-pendencias').click() : ir('central', 'secao-meu-consumo'));
+                        titulo, resumo, gestao ? () => el('btn-consumo-pendencias').click() : abrirConsumo, false, null,
+                        {prioridade: gestao ? 1 : 0, referencia: item.id + ':' + item.status, acao: gestao ? 'Revisar consumo' : 'Ver decisão'});
                 }
             });
         }
@@ -407,23 +657,28 @@
                     const venceHoje = data === hoje;
                     adicionar('vencimentos', 'vencimento', linha.id + ':' + data + (venceHoje ? ':hoje' : ''),
                         hoje, venceHoje ? 'Conta vence hoje' : 'Conta a vencer',
-                        dadosConta(linha), ir('gestao', 'suiri-bloco-pagar'));
+                        dadosConta(linha), venceHoje ? () => window.suiriCentral.abrirContas() : ir('gestao', 'suiri-bloco-pagar'),
+                        false, null, {prazo: data, prioridade: venceHoje ? 2 : 0});
                 }
             });
             const ontem = diaBrasil.format(agora - 86400000);
             fonte('atrasos', () => pendentes().lte('data_vencimento', ontem).order('data_vencimento', { ascending: false }).limit(100), linhas => {
                 for (const linha of linhas || []) adicionar('atrasos', 'atraso', linha.id + ':' + linha.data_vencimento,
-                    hoje, 'Conta atrasada', dadosConta(linha), ir('gestao', 'suiri-bloco-pagar'));
+                    hoje, 'Conta atrasada', dadosConta(linha), () => window.suiriCentral.abrirContas(), false, null,
+                    {prazo: linha.data_vencimento, prioridade: 2});
             });
             fonte('pagamentos', () => recentes(contas().eq('status', 'pago'), 'data_pagamento', desde.slice(0, 10)), linhas => {
-                for (const linha of linhas || []) adicionar('pagamentos', 'pagamento', linha.id + ':' + linha.data_pagamento,
+                for (const linha of linhas || []) adicionar('pagamentos', 'pagamento', linha.id + ':' + (linha.data_pagamento || 'pago'),
                     linha.data_pagamento, 'Conta paga', detalhes(linha.fornecedor_descricao, moeda(linha.valor)), ir('gestao', 'suiri-bloco-pagar'));
             });
         }
 
         const resultados = await Promise.allSettled(fontes.map(fonte => fonte.promessa));
-        if (versao !== geracao || document.hidden) return;
-        for (const id of avisosLidosNoMural) estado.lidos.add(id);
+        if (versao !== geracao || document.hidden || acesso !== escopo()) return;
+        for (const id of avisosLidosNoMural) {
+            if (!estado.muralLidos.has(id)) estado.lidos.add(id);
+            estado.muralLidos.add(id);
+        }
         const atualizados = new Set();
         resultados.forEach(({status}, indice) => {
             const {grupo} = fontes[indice];
@@ -438,15 +693,12 @@
         for (const item of registros) estado.vistos.add(item.id);
         for (const grupo of atualizados) estado.inicializadas.add(grupo);
         eventos = [...eventos.filter(item => !atualizados.has(item.grupo)), ...registros]
-            .sort((a, b) => String(b.data).localeCompare(String(a.data)));
+            .sort((a, b) => (Date.parse(b.data) || 0) - (Date.parse(a.data) || 0));
         salvarEstado();
         renderizar();
         if (!novas.length) return;
         if (window.suiriAndroid?.notificarDetalhes) {
-            const mensagens = novas.filter(item => !pushAtivo.has(item.tipo) && preferencia(item.tipo).bandeja)
-                .map(({id, titulo, detalhe, tipo, data}) => ({
-                    id, titulo, detalhe: detalhe || titulo, categoria: categorias[tipo], instante: instanteDeAviso(data)
-                }));
+            const mensagens = novas.filter(item => preferencia(item.tipo).bandeja).map(paraAndroid);
             if (mensagens.length) window.suiriAndroid.notificarDetalhes(mensagens)
                 .catch(erro => console.warn('Notificações do Android:', erro.message));
         }
@@ -500,6 +752,8 @@
         consulta = null;
         consultaCompletaPendente = false;
         gruposPendentes.clear();
+        dadosIntel.clear();
+        limparFiltros();
         fontesComErro.clear();
         estado = null;
         eventos = [];
@@ -519,6 +773,7 @@
         if (identidade === chave) return sincronizar();
         window.pararNotificacoesSuiri(false);
         identidade = chave;
+        window.suiriAndroid?.iniciarAvisos?.(chave);
         estado = lerEstado();
         preferencias();
         const ajustesAndroid = el('ativar-alertas-android');
@@ -527,9 +782,10 @@
         if (window.suiriAndroid?.abrirPermissoes) ajustesAndroid.textContent = 'Permissões do Android';
         atualizarPush();
         timer = setInterval(() => {
+            if (document.hidden || !navigator.onLine) return;
             atualizarPush();
             sincronizar();
-        }, 60000);
+        }, 300000);
         return sincronizar();
     };
 
@@ -616,19 +872,19 @@
     };
     el('ler-alertas').onclick = () => {
         if (!estado) return;
-        for (const item of alertasVisiveis()) {
-            if (!avisosDaJanela || avisosDaJanela.has(item.id)) estado.lidos.add(item.id);
-        }
+        for (const item of filtrar(alertasVisiveis())) estado.lidos.add(item.id);
         salvarEstado();
-        if (!avisosDaJanela) window.suiriAndroid?.limparNotificacoes?.().catch(() => {});
+        if (!avisosDaJanela && filtro === 'todas' && !normalizar(el('termo-alertas').value)) window.suiriAndroid?.limparNotificacoes?.().catch(() => {});
         renderizar();
     };
     dialogo.addEventListener('close', () => {
         if (dialogo.open) return;
         avisosDaJanela = null;
+        limparFiltros();
         renderizar();
-        if (identidade) foco?.focus();
+        if (identidade && !document.querySelector('dialog[open]')) foco?.focus();
     });
+    window.addEventListener('offline', renderizar);
     window.atualizarNotificacoesSuiri = sincronizar;
     window.suiriPushAtivo = tipo => pushAtivo.has(tipo);
     window.suiriAlertaAtivo = tipo => !!(estado && preferencia(tipo).ativa);

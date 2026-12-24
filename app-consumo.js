@@ -28,6 +28,7 @@
     let consultaGestao = 0;
     let operacao;
     let revisoesVisiveis = 0;
+    let ultimaContagem;
     let chavePreco = '';
     let veioDoCatalogo = false;
 
@@ -280,6 +281,10 @@
         if (proximaPagina === 0) {
             const atualizou = proprioCarregado && itens.some(item => item.status === 'aprovado' &&
                 itensPessoais.some(anterior => anterior.id === item.id && anterior.status === 'pendente'));
+            if (proprioCarregado && itens.some(item => itensPessoais.some(anterior =>
+                anterior.id === item.id && anterior.status !== item.status))) {
+                window.atualizarNotificacoesSuiri?.(['revisaoPessoal']);
+            }
             itensPessoais = itens;
             proprioCarregado = true;
             if (atualizou) {
@@ -323,6 +328,10 @@
             if (listar) suiriEl('consumo-revisao-status').textContent = erroConsumo(error);
             return;
         }
+        if (ultimaContagem?.identidade === identidade && ultimaContagem.total !== data?.pendentes) {
+            window.atualizarNotificacoesSuiri?.(['revisaoGestao']);
+        }
+        ultimaContagem = {identidade, total: data?.pendentes};
         mostrarContagem(data?.pendentes || 0);
         if (!listar) return;
         if (!mais) revisoes.replaceChildren();

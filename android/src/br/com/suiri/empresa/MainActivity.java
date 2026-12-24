@@ -575,12 +575,16 @@ public final class MainActivity extends Activity {
                     .setContentText(body)
                     .setStyle(new Notification.BigTextStyle().bigText(body))
                     .setContentIntent(pending)
-                    .setAutoCancel(true)
+                    .setAutoCancel(true).setOnlyAlertOnce(true)
                     .setShowWhen(when > 0L)
                     .setVisibility(Notification.VISIBILITY_PRIVATE)
                     .setPublicVersion(publicNotice)
                     .build();
-                notifications.notify(id, 1, notification);
+                if ("suiri_teste_notificacao".equals(id)) {
+                    notifications.notify(id, 1, notification);
+                } else {
+                    PushSession.local(this, item.optString("identidade"), item.optString("chave", id), notification);
+                }
             }
             return list.length() > 0;
         } catch (JSONException | SecurityException error) {
@@ -773,6 +777,15 @@ public final class MainActivity extends Activity {
                 }
                 reply(id, false);
             });
+        }
+
+        @JavascriptInterface public void bindAlerts(String identity) {
+            if (identity == null || identity.length() > 120 || !identity.startsWith("suiri-alertas:")) return;
+            try {
+                PushSession.bind(MainActivity.this, identity);
+            } catch (JSONException ignored) {
+                PushSession.clear(MainActivity.this);
+            }
         }
 
         @JavascriptInterface public void notifyDetails(String events) {

@@ -13,6 +13,7 @@
     const btn=(txt,fn)=>{const b=criar('button','btn-secundario',txt);b.type='button';b.addEventListener('click',fn);return b;};
     const visaoPermitida=m=>m==='empresa'&&(perfilAtual?.is_admin||['tarefas','inspecao','relatorios','ponto','contas','compras','financeiro'].some(p=>window.podeSuiri?.(p)))?'empresa':'pessoal';
     const cache=new Map(), notificados=new Set();
+    let destinoAviso=null;
     let sessao='',visao='pessoal',geracao=0,ultima=0,timer,dados=null,bloqueado=false,mostrarOcultos=false,filtro='todos';
     let limite=1,consultaHistorico=0,ultimaDecisao=null,proximaConsulta;
     const cacheKey=()=>sessao+'|'+visao;
@@ -27,6 +28,7 @@
     }
     function limpar(){
         clearTimeout(timer);clearTimeout(proximaConsulta);++geracao;sessao='';ultima=0;dados=null;
+        destinoAviso=null;
         cache.clear();notificados.clear();detalhe.open=false;limparVisor();
         estado.textContent='';host.hidden=true;bloqueado=false;filtro='todos';mostrarOcultos=false;limite=1;ultimaDecisao=null;
     }
@@ -304,7 +306,23 @@
                 if(abertos.has(card.dataset.alerta)&&card.querySelector('details'))card.querySelector('details').open=true;
             }
             if(manterHistorico&&dados.habilitado)void historico();
-            // Um único aviso em primeiro plano para novas recomendações críticas.
+            if(destinoAviso?.visao===v&&destinoAviso.sessao===ctx){
+                const {id}=destinoAviso;
+                destinoAviso=null;
+                const pos=(dados.alertas||[]).filter(a=>a.nivel==='critico'&&!oculto(a)).sort(ordenar).findIndex(a=>a.id===id);
+                if(pos>=0&&dados.habilitado&&!dados.desatualizado){
+                    filtro='critico';mostrarOcultos=false;limite=pos+1;ultimaDecisao=null;render();
+                    const item=[...lista.querySelectorAll('article')].find(c=>c.dataset.alerta===id);
+                    const contexto=item?.querySelector('details');
+                    if(contexto)contexto.open=true;
+                    item?.scrollIntoView?.({block:'center'});
+                }else window.mostrarToast?.('Esse alerta não está mais ativo. Confira a análise atual.');
+            }
+            if (window.registrarAlertasInteligentesSuiri) {
+                window.registrarAlertasInteligentesSuiri(v, dados);
+                return;
+            }
+            // Compatibilidade com versões anteriores da central.
             const novas=dados.habilitado&&!dados.desatualizado&&Array.isArray(dados.alertas)?dados.alertas.filter(a=>a?.nivel==='critico'&&!oculto(a)&&!notificados.has(a.id)):[];
             for(const a of novas)notificados.add(a.id);
             if(!primeira&&novas.length&&!dados.desatualizado&&!window.suiriPushAtivo?.('inteligente')&&window.suiriAlertaAtivo?.('inteligente')!==false)window.mostrarToast?.('Suíri Inteligente: '+novas.length+' nova(s) recomendação(ões) crítica(s).','erro');
@@ -326,5 +344,9 @@
         detalhe.open=false;
         render();
     }
-    window.suiriInteligente={carregar,limpar,priorizar};
+    function verAviso(modo,id){
+        carregar(modo,true);
+        destinoAviso={visao:visaoPermitida(modo),sessao:chave(),id};
+    }
+    window.suiriInteligente={carregar,limpar,priorizar,verAviso};
 })();

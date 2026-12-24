@@ -14,6 +14,22 @@ try {
         await banco.exec(readFileSync('banco/' + arquivo + '.sql', 'utf8'));
     }
 
+    // Simula o catálogo do pg_cron sem envio de mensagens nem acesso à rede.
+    await banco.exec(`create schema cron;
+        create table cron.job(jobid bigint, jobname text, schedule text, command text, active boolean);
+        insert into cron.job values (2,'suiri-push-enviar','* * * * *','select 1;',true),
+            (3,'suiri-push-lembretes','0 11 * * *','select 1;',true),
+            (4,'suiri-push-testes','5 seconds',$cmd$select 1 from suiri_private.push_eventos e where e.categoria = 'teste';$cmd$,false);
+        create function cron.alter_job(job_id bigint,schedule text default null,command text default null,active boolean default null)
+            returns void language sql as $$update cron.job j set schedule=coalesce($2,j.schedule),
+                command=coalesce($3,j.command),active=coalesce($4,j.active) where j.jobid=$1$$;`);
+    const migracao = readFileSync('supabase/migrations/20261224182000_notificacoes_empresa.sql', 'utf8');
+    await banco.exec(migracao);
+    await banco.exec(migracao);
+    const testeCron = async () => (await banco.query('select active,command from cron.job where jobid=4')).rows[0];
+    assert.equal((await testeCron()).active,false);
+    assert.deepEqual((await banco.query('select schedule from cron.job order by jobid')).rows.map(r=>r.schedule),
+        ['*/5 * * * *','0 11 * * *','5 seconds']);
     const categorias = ['mural','mensagem','vencimento','atraso','pagamento','tarefaInicio','tarefaFim',
         'pontoEntrada','pontoSaida','pontoPausa','pontoRetorno','consumo','revisao','pedido','aprovacao'];
     async function membro(nome, cnpj, setor) {
@@ -54,6 +70,9 @@ try {
         'select suiri_agendar_teste_push_v1($1,$2) as disparo',[aparelho.instalacao,aparelho.sessao]);
     await assert.rejects(() => testar(frente, frente), {code:'55000'});
     await banco.query('select * from suiri_push_reservar_v1()');
+    await banco.exec("update suiri_private.push_estado set consultado_em=now()-interval '9 minutes'");
+    assert.equal(await registrar(frente, []), false);
+    await banco.exec("update suiri_private.push_estado set consultado_em=now()-interval '6 minutes'");
     assert.equal(await registrar(frente, []), true);
     await assert.rejects(() => testar(colega, frente), {code:'42501'});
     await assert.rejects(() => testar(externa, frente), {code:'42501'});
@@ -66,9 +85,14 @@ try {
     await assert.rejects(() => testar(frente, frente), {code:'22023'});
     assert.equal((await banco.query('select * from suiri_push_reservar_v1()')).rows.length, 0);
     await banco.query('update suiri_private.push_entregas set depois_de=now()');
+    assert.equal((await testeCron()).active,true);
+    await banco.exec((await testeCron()).command);
+    assert.equal((await testeCron()).active,true);
     const testeEntregue = (await banco.query('select * from suiri_push_reservar_v1()')).rows;
     assert.deepEqual(testeEntregue.map(e => [e.categoria,e.token,e.sessao]), [['teste',frente.token,frente.sessao]]);
     await banco.query("delete from suiri_private.push_eventos where categoria='teste'");
+    await banco.exec((await testeCron()).command);
+    assert.equal((await testeCron()).active,false);
     await registrar(frente);
 
     await como(banco, admin.id, "insert into avisos(empresa_id,titulo,criado_por,destinado_a) values($1,'Privado',$2,$3)",
@@ -159,6 +183,7 @@ try {
     const reserva = (await banco.query('select * from suiri_push_reservar_v1()')).rows;
     assert.ok(reserva.length);
     assert.ok(reserva.every(e => e.sessao !== cozinha.sessao && e.categoria !== 'mensagem'));
+    assert.ok(reserva.every(e => e.conteudo?.referencia));
     assert.equal(reserva.find(e => e.categoria === 'tarefaFim' && e.conteudo.tarefa === 'Tarefa').conteudo.nome, 'admin');
     assert.equal(await registrar(admin), true);
     assert.equal((await banco.query('select * from suiri_push_reservar_v1()')).rows.length, 0);

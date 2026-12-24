@@ -69,8 +69,6 @@ final class PushSession {
             || (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED)) return;
 
-        LinkedHashSet<String> seen = new LinkedHashSet<>(Arrays.asList(prefs.getString("vistos", "").split("\\|")));
-        if (seen.contains(id)) return;
         Notification.Builder builder;
         if (Build.VERSION.SDK_INT >= 26) {
             String channelId = prefs.getString("canal", null);
@@ -90,19 +88,42 @@ final class PushSession {
             if (when > 0) builder.setWhen(when).setShowWhen(true);
         } catch (NumberFormatException ignored) { /* Usa o horário do Android. */ }
         String body = data.getOrDefault("detalhe", "Abra o Suíri Empresa para ver os detalhes.");
+        Notification.Builder redacted = Build.VERSION.SDK_INT >= 26
+            ? new Notification.Builder(context, prefs.getString("canal", "")) : new Notification.Builder(context);
+        Notification publicNotice = redacted.setSmallIcon(R.drawable.ic_alert)
+            .setContentTitle("Novo aviso do Suíri").setContentText("Abra o app para ver os detalhes.")
+            .setShowWhen(false).build();
         Notification notice = builder.setSmallIcon(R.drawable.ic_alert)
             .setLargeIcon(BitmapFactory.decodeResource(context.getResources(), R.mipmap.ic_launcher_foreground))
             .setColor(context.getColor(R.color.suiri_alert_accent))
             .setContentTitle(data.getOrDefault("titulo", "Novo aviso do Suíri")).setContentText(body)
             .setStyle(new Notification.BigTextStyle().bigText(body)).setContentIntent(pending)
-            .setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).build();
+            .setAutoCancel(true).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicNotice).build();
+        String key = data.get("chave");
+        if (key == null || !key.startsWith(category + ":")) key = id;
+        publish(prefs, manager, key, notice);
+    }
+
+    static synchronized void local(Context context, String identity, String key, Notification notice) {
+        SharedPreferences prefs = storage(context);
+        if (identity == null || !identity.equals(prefs.getString("conta", null))) return;
+        publish(prefs, context.getSystemService(NotificationManager.class), key, notice);
+    }
+
+    // As duas origens mantêm o mesmo bloqueio até a gravação. Uma entrega tardia
+    // não deve reabrir um aviso que o usuário já descartou.
+    private static void publish(SharedPreferences prefs, NotificationManager manager, String id, Notification notice) {
+        if (manager == null || TextUtils.isEmpty(id) || id.length() > 256 || id.indexOf('|') >= 0) return;
+        LinkedHashSet<String> seen = new LinkedHashSet<>(Arrays.asList(prefs.getString("vistos", "").split("\\|")));
+        if (seen.contains(id)) return;
         try {
             manager.notify(id, 1, notice);
         } catch (SecurityException revoked) {
             return;
         }
         seen.add(id);
-        if (seen.size() > 256) seen.remove(seen.iterator().next());
+        while (seen.size() > 1500) seen.remove(seen.iterator().next());
         prefs.edit().putString("vistos", TextUtils.join("|", seen)).apply();
     }
 }

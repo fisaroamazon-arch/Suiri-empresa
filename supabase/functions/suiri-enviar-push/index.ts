@@ -27,11 +27,22 @@ const acoes: Record<string, string> = {
   pontoRetorno: "retornou da pausa",
 };
 
-type Conteudo = { nome?: string; tarefa?: string; horario?: string; instante?: string };
+type Conteudo = { referencia?: string; nome?: string; tarefa?: string; horario?: string; instante?: string };
 type Entrega = {
   id: string; reserva: string; token: string; sessao: string;
   categoria: string; evento: string; instante: string; conteudo?: Conteudo | null;
 };
+
+// Mesma chave no APK, inclusive quando os fusos de dois instantes equivalentes diferem.
+function chaveDoAviso(tipo: string, ref: string) {
+    const partes = /^(tarefaInicio|pontoPausa|pontoRetorno)$/.test(tipo) && /^([^:]+):(.+)$/.exec(ref);
+    if (partes && Number.isFinite(Date.parse(partes[2]))) ref = partes[1] + ':' + Date.parse(partes[2]);
+    return tipo + ':' + ref;
+}
+
+const horarioBrasil = new Intl.DateTimeFormat("pt-BR", {
+  hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo"
+});
 
 function textoDoEvento(evento: Entrega) {
   if (evento.categoria === "teste") {
@@ -41,7 +52,35 @@ function textoDoEvento(evento: Entrega) {
   const acao = acoes[evento.categoria];
   if (!titulo) return null;
   if (!acao || !evento.conteudo) {
-    return { titulo, detalhe: "Abra o Suíri Empresa para ver os detalhes." };
+    const ref = evento.conteudo?.referencia || "";
+    const status = ref.split(":").pop();
+    const data = ref.match(/:(\d{4})-(\d\d)-(\d\d)(?::hoje)?$/);
+    const vencimento = data ? data[3] + "/" + data[2] + "/" + data[1] : "";
+    const revisao = status === "pendente" ? "Consumo aguardando aprovação"
+      : status === "aprovado" ? "Consumo aprovado" : status === "recusado" ? "Consumo recusado" : titulo;
+    const assuntos: Record<string, string> = {
+      revisao,
+      vencimento: status === "hoje" ? "Conta vence hoje" : titulo,
+      pedido: status === "comprado" ? "Reposição comprada" : status === "pendente" ? "Pedido de reposição pendente" : titulo,
+    };
+    // Mensagens privadas, nomes de fornecedores e valores ficam no app.
+    const orientacoes: Record<string, string> = {
+      mural: "Um novo comunicado está disponível. Toque para conferir o mural.",
+      mensagem: "Abra o Suíri para ler sua mensagem privada.",
+      inteligente: "Abra o Suíri para conferir o motivo e a ação recomendada na Central.",
+      vencimento: "Confira o pagamento em Contas.",
+      atraso: "Revise a pendência em Contas.",
+      pagamento: "Confira o registro em Contas pagas.",
+      consumo: "Um lançamento foi registrado. Confira o item e o valor em Consumo.",
+      revisao: status === "pendente" ? "Revise o item, a quantidade e o valor antes de decidir." : "Confira a decisão em Meu consumo.",
+      pedido: status === "comprado" ? "A compra foi confirmada. Confira os itens." : "Veja o pedido na área de compras.",
+      aprovacao: "Uma solicitação da equipe aguarda sua decisão. Toque para revisar.",
+    };
+    const instante = Date.parse(evento.instante);
+    const quando = vencimento && ["vencimento","atraso"].includes(evento.categoria)
+      ? "Vencimento em " + vencimento : Number.isFinite(instante) ? "Às " + horarioBrasil.format(instante) : "";
+    return { titulo: assuntos[evento.categoria] || titulo,
+      detalhe: [quando, orientacoes[evento.categoria] || "Confira o registro no Suíri."].filter(Boolean).join(" · ") };
   }
   const { nome, tarefa, horario } = evento.conteudo;
   return {
@@ -104,6 +143,8 @@ async function entregar(endereco: string, token: string, evento: Entrega) {
         token: evento.token,
         data: {
           id: evento.categoria + ":push:" + evento.evento,
+          chave: evento.conteudo?.referencia
+            ? chaveDoAviso(evento.categoria, evento.conteudo.referencia) : evento.categoria + ":push:" + evento.evento,
           categoria: evento.categoria,
           ...texto,
           sessao: evento.sessao,
