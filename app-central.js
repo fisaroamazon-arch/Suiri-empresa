@@ -41,6 +41,92 @@
     }
     const duracao = ms => { const min=Math.floor(ms/60000); return Math.floor(min/60)+'h '+String(min%60).padStart(2,'0')+'min'; };
     const dataCurta = iso => iso.slice(8,10)+'/'+iso.slice(5,7);
+    // A contagem usa as mesmas decisões do mural e da revisão de consumo.
+    // Um retorno indisponível fica sem número em vez de parecer uma fila vazia.
+    const fila = el('pendencias-equipe'), mural = el('secao-quadro-avisos');
+    const botoesFila = [...fila.querySelectorAll('[data-pendencia]')];
+    const todas = el('pendencias-todas');
+    const escopoFila = () => JSON.stringify([usuarioAtual?.id, empresaAtualId,
+        !!window.podeSuiri('tarefas'), !!window.podeSuiri('ponto'), !!window.podeRevisarConsumoSuiri?.(),
+        !!(perfilAtual?.is_admin || perfilAtual?.is_gerente || perfilAtual?.is_socio)]);
+    const podeVerFila = tipo => {
+        if (!usuarioAtual?.id || !empresaAtualId || !perfilAtual) return false;
+        if (tipo === 'missoes') return window.podeSuiri('tarefas');
+        if (tipo === 'diarias') return window.podeSuiri('ponto') &&
+            !!(perfilAtual.is_admin || perfilAtual.is_gerente || perfilAtual.is_socio);
+        return !!window.podeRevisarConsumoSuiri?.();
+    };
+    const categoriasFila = ['missoes','diarias','consumos'];
+    let chaveFila, filtroFila = '', quantidades = {};
+    function prepararFila() {
+        const atual = escopoFila();
+        if (atual === chaveFila) return;
+        chaveFila = atual;
+        filtroFila = '';
+        quantidades = {};
+        mural.hidden = true;
+        el('lista-avisos').replaceChildren();
+    }
+    function exibirFila() {
+        const permitidas = categoriasFila.filter(podeVerFila);
+        fila.hidden = !permitidas.length;
+        el('pendencias-titulo').textContent = fila.hidden ? 'Avisos' : 'Pendências';
+        for (const b of botoesFila) {
+            const tipo = b.dataset.pendencia;
+            b.hidden = !permitidas.includes(tipo);
+            b.setAttribute('aria-pressed',String(filtroFila === tipo));
+            b.querySelector('span').textContent = quantidades[tipo] ?? '—';
+        }
+        const consumo = el('central-aprovacoes-consumo');
+        consumo.classList.toggle('oculto', !permitidas.includes('consumos'));
+        el('central-aprovacoes-contador').textContent = quantidades.consumos ?? '—';
+        const cards = [...el('lista-avisos').children];
+        for (const card of cards) card.hidden = !!filtroFila && card.dataset.revisao !== filtroFila;
+        const visiveis = cards.filter(c=>!c.hidden).length;
+        mural.hidden = !visiveis;
+        el('mural-contador').textContent = visiveis || '';
+        todas.hidden = !filtroFila;
+        const indisponivel = permitidas.some(t=>quantidades[t] == null);
+        const total = permitidas.reduce((n,t)=>n+(quantidades[t] || 0),0);
+        el('pendencias-estado').textContent = !navigator.onLine ? 'Sem conexão. Confira os dados ao reconectar.'
+            : filtroFila ? (filtroFila === 'missoes' ? 'Missões para revisar' : 'Diárias para revisar')
+            : indisponivel ? 'Contagem incompleta. Atualize para conferir.'
+            : total === 0 ? 'Tudo revisado.' : total === 1 ? '1 decisão pendente' : total + ' decisões pendentes';
+        el('central-mural-vazio').textContent = filtroFila ? 'Nenhuma pendência deste tipo.'
+            : quantidades.missoes == null ? 'Mural indisponível. Tente atualizar.' : 'Nenhum aviso disponível.';
+    }
+    function filtrarFila(tipo) {
+        prepararFila();
+        filtroFila = tipo && podeVerFila(tipo) && tipo !== filtroFila ? tipo : '';
+        if (filtroFila) mural.open = true;
+        exibirFila();
+    }
+    botoesFila.forEach(b=>b.addEventListener('click',()=>filtrarFila(b.dataset.pendencia)));
+    todas.onclick = ()=>filtrarFila('');
+    window.pendenciasSuiri = {
+        permitido:()=>categoriasFila.some(podeVerFila),
+        mural:ok=>{
+            prepararFila();
+            for (const tipo of ['missoes','diarias']) {
+                quantidades[tipo] = ok ? [...el('lista-avisos').children].filter(c=>c.dataset.revisao === tipo).length : null;
+            }
+            exibirFila();
+        },
+        preparar:prepararFila,
+        consumos:n=>{
+            prepararFila();
+            quantidades.consumos = n;
+            exibirFila();
+        },
+        limpar:()=>{
+            chaveFila = null;
+            filtroFila = '';
+            quantidades = {};
+            el('lista-avisos').replaceChildren();
+            mural.hidden = fila.hidden = true;
+        }
+    };
+
     const status = el('suiri-central-status'), corpo=el('suiri-central-dados'), period=el('suiri-central-periodo');
     pagina.querySelectorAll('[data-central-secao]').forEach(b=>b.addEventListener('click',()=>abrirSecao(b.dataset.centralSecao)));
     el('central-abrir-notificacoes').addEventListener('click',()=>el('abrir-alertas')?.click());
@@ -53,7 +139,7 @@
             b.setAttribute('aria-pressed',String(ativa));el(b.getAttribute('aria-controls')).hidden=!ativa;
         }
         if(secao==='resumo') agendar(true);
-        else if(secao==='avisos'){window.carregarAvisos?.();window.atualizarConsumoSuiri?.();}
+        else if(secao==='avisos'){filtrarFila('');window.carregarAvisos?.();window.atualizarConsumoSuiri?.();}
         else {window.atualizarConsumoSuiri?.(true);window.carregarPedidosCompra?.();}
     }
     const contexto = () => typeof usuarioAtual !== 'undefined' && usuarioAtual?.id && empresaAtualId && perfilAtual ? JSON.stringify([usuarioAtual.id,empresaAtualId,!!perfilAtual.is_admin,[...(window.permissoesSuiri?.()||[])].sort(), perfilAtual.suiri_participa_missoes!==false]) : '';
@@ -464,6 +550,6 @@
     el('suiri-central-datas').addEventListener('submit',e=>{e.preventDefault();salvarPeriodo();void carregar(true);});
     window.addEventListener('offline',()=>void carregar(true));window.addEventListener('online',()=>agendar(true));
     document.addEventListener('visibilitychange',()=>{if(!document.hidden&&emFoco())agendar(true);});
-    window.suiriCentral={atualizar:()=>abrirSecao(secao),carregar:agendar,abrirSecao,limpar:()=>{offlineClear();window.suiriInteligente?.limpar();clearTimeout(timer);++sequencia;sessao='';ultima=0;ultimaVisao='';secao='resumo';for(const b of pagina.querySelectorAll('[data-central-secao]')){const ativa=b.dataset.centralSecao==='resumo';b.setAttribute('aria-pressed',String(ativa));el(b.getAttribute('aria-controls')).hidden=!ativa;}corpo.replaceChildren();status.textContent='';painel.hidden=true;},concluidas,intervalo,tempoFechado};
+    window.suiriCentral={atualizar:()=>abrirSecao(secao),carregar:agendar,abrirSecao,limpar:()=>{window.pendenciasSuiri.limpar();offlineClear();window.suiriInteligente?.limpar();clearTimeout(timer);++sequencia;sessao='';ultima=0;ultimaVisao='';secao='resumo';for(const b of pagina.querySelectorAll('[data-central-secao]')){const ativa=b.dataset.centralSecao==='resumo';b.setAttribute('aria-pressed',String(ativa));el(b.getAttribute('aria-controls')).hidden=!ativa;}corpo.replaceChildren();status.textContent='';painel.hidden=true;},concluidas,intervalo,tempoFechado};
 })();
 

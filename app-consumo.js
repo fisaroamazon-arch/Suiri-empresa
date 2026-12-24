@@ -5,6 +5,14 @@
     const preco = suiriEl('input-meu-consumo-valor');
     const quantidade = suiriEl('input-meu-consumo-qtd');
     const sugestoes = suiriEl('dropdown-autocomplete-consumo');
+    const passos = form.querySelectorAll('[data-consumo-passo]');
+    for (const botao of passos) {
+        botao.addEventListener('click', () => {
+            const atual = quantidade.valueAsNumber;
+            quantidade.value = quantidadeValida(atual) ? atual + Number(botao.dataset.consumoPasso) : 1;
+            quantidade.dispatchEvent(new Event('input', {bubbles:true}));
+        });
+    }
     const solicitacoes = suiriEl('meu-consumo-solicitacoes');
     const sino = suiriEl('btn-consumo-pendencias');
     const central = suiriEl('central-aprovacoes-consumo');
@@ -27,6 +35,7 @@
     const podeRevisar = () => Object.hasOwn(perfilAtual || {}, 'suiri_permissoes_individuais')
         ? ['financeiro','compras'].some(window.podeSuiri)
         : !!(perfilAtual?.is_admin || perfilAtual?.is_gerente || perfilAtual?.is_socio);
+    window.podeRevisarConsumoSuiri = podeRevisar;
     const sessao = () => usuarioAtual && empresaAtualId && !suiriEl('tela-app').classList.contains('oculto')
         ? usuarioAtual.id + ':' + empresaAtualId : null;
     const moeda = valor => suiriMoeda(Math.round(Number(valor) * 100));
@@ -45,9 +54,52 @@
     function atualizarTotal() {
         const valor = centavosOuZero(preco.value);
         const qtd = quantidade.valueAsNumber;
+        for (const botao of passos) {
+            botao.disabled = Number(botao.dataset.consumoPasso) < 0 ? !(qtd > 1) : qtd >= 9999;
+        }
         const total = valor * qtd;
         suiriEl('meu-consumo-total').textContent = total > 0 && quantidadeValida(qtd) && total <= 99999999999
             ? suiriMoeda(Math.round(total * 70 / 100)) : '—';
+    }
+
+    // Só sugerir compras aprovadas do próprio usuário e ainda presentes no cardápio.
+    // Reusar preenche os campos editáveis. O envio continua exclusivo do formulário.
+    const recentes = suiriEl('consumo-recentes');
+    const itensRecentes = suiriEl('consumo-itens-recentes');
+    function atualizarRecentes() {
+        const conta = sessao();
+        itensRecentes.replaceChildren();
+        recentes.hidden = true;
+        if (!conta || conta !== chaveSessao || nome.value.trim() || !itensPessoais.length) return;
+        const vistos = new Set();
+        for (const item of itensPessoais) {
+            if (item.status !== 'aprovado' || !item.nome_item) continue;
+            const produto = chave(item.nome_item);
+            if (vistos.has(produto)) continue;
+            const atual = cacheCardapioConsumo.find(i => chave(i.nome_item) === produto);
+            const qtd = Number(item.quantidade_aprovada);
+            if (!atual || !(Number(atual.valor_padrao) > 0) || !quantidadeValida(qtd)) continue;
+            vistos.add(produto);
+            const botao = document.createElement('button');
+            botao.type = 'button';
+            const titulo = document.createElement('strong');
+            const valor = document.createElement('span');
+            titulo.textContent = atual.nome_item;
+            valor.textContent = qtd + ' × ' + moeda(atual.valor_padrao);
+            botao.append(titulo, valor);
+            botao.addEventListener('click', () => {
+                if (conta !== sessao() || !itensRecentes.contains(botao)) return;
+                const encontrado = cacheCardapioConsumo.find(i => chave(i.nome_item) === produto);
+                if (!encontrado || !(Number(encontrado.valor_padrao) > 0)) return atualizarRecentes();
+                quantidade.value = String(qtd);
+                nome.value = encontrado.nome_item;
+                nome.dispatchEvent(new Event('input', {bubbles:true}));
+                form.querySelector('[data-consumo-passo="1"]:enabled, [data-consumo-passo="-1"]:enabled')?.focus({preventScroll:true});
+            });
+            itensRecentes.append(botao);
+            if (vistos.size === 3) break;
+        }
+        recentes.hidden = !vistos.size;
     }
 
     function atualizarPreco() {
@@ -66,6 +118,7 @@
             : provisoria ? 'Preço sugerido por você. Este lançamento também será revisado.'
             : digitado ? 'Item novo. A gestão vai conferir o preço e a quantidade.' : '';
         atualizarTotal();
+        atualizarRecentes();
     }
 
     window.atualizarPrecoConsumoSuiri = atualizarPreco;
@@ -85,7 +138,8 @@
                 nome.value = item.nome_item;
                 atualizarPreco();
                 fecharSugestoes();
-                quantidade.focus();
+                if (rapido.open) nome.blur();
+                else quantidade.focus();
             });
             sugestoes.append(botao);
         }
@@ -94,12 +148,56 @@
     document.addEventListener('click', e => {
         if (e.target instanceof Element && !e.target.closest('.autocomplete-container')) fecharSugestoes();
     });
-    form.addEventListener('keydown', e => { if (e.key === 'Escape') fecharSugestoes(); });
-    form.addEventListener('input', atualizarTotal);
+    form.addEventListener('keydown', e => {
+        if (e.key !== 'Escape' || !sugestoes.classList.contains('ativo')) return;
+        e.preventDefault();
+        fecharSugestoes();
+    });
+    form.addEventListener('input', () => {
+        erroRapido.textContent = '';
+        atualizarTotal();
+    });
+
+    // O atalho e a Central usam o mesmo formulário, histórico e envio.
+    const rapido = suiriEl('consumo-rapido');
+    const secao = suiriEl('secao-meu-consumo');
+    const erroRapido = suiriEl('consumo-erro');
+    const origem = document.createComment('Meu consumo');
+    secao.before(origem);
+    function restaurarConsumo() {
+        if (rapido.open || !rapido.contains(secao)) return;
+        fecharSugestoes();
+        solicitacoes.open = false;
+        origem.after(secao);
+        erroRapido.textContent = '';
+        suiriEl('consumo-para').textContent = '';
+    }
+    function fecharConsumo() {
+        if (rapido.open) rapido.close();
+        restaurarConsumo();
+    }
+    rapido.addEventListener('close', restaurarConsumo);
+    suiriEl('fechar-consumo').addEventListener('click', fecharConsumo);
+    window.abrirMeuConsumo = function() {
+        if (!prepararSessao() || rapido.open) return;
+        suiriEl('consumo-para').textContent = perfilAtual?.nome || 'Minha conta';
+        solicitacoes.open = false;
+        atualizarPreco();
+        rapido.append(secao);
+        rapido.showModal();
+        rapido.scrollTop = 0;
+        if (recentes.hidden) nome.focus({preventScroll:true});
+    };
+    document.querySelectorAll('[data-abrir-consumo]').forEach(btn =>
+        btn.addEventListener('click', window.abrirMeuConsumo));
+    new MutationObserver(() => {
+        if (!sessao()) prepararSessao();
+    }).observe(suiriEl('tela-app'), {attributes:true,attributeFilter:['class']});
 
     function prepararSessao() {
         const atual = sessao();
         if (atual === chaveSessao) return atual;
+        fecharConsumo();
         chaveSessao = atual;
         itensPessoais = [];
         proprioCarregado = false;
@@ -115,6 +213,7 @@
         suiriEl('meu-consumo-historico').replaceChildren();
         suiriEl('meu-consumo-pendentes').textContent = '';
         mostrarContagem(0);
+        window.pendenciasSuiri?.consumos(null);
         return atual;
     }
 
@@ -122,29 +221,42 @@
         e.preventDefault();
         const identidade = prepararSessao();
         if (!identidade) return;
+        erroRapido.textContent = '';
         suiriExecutar(e.submitter, async () => {
-            const valor = window.centavosSuiri(preco.value);
-            const qtd = quantidade.valueAsNumber;
-            if (!nome.value.trim() || !valor || !quantidadeValida(qtd) || valor * qtd > 99999999999) {
-                throw new Error('Confira o produto, o preço por unidade e a quantidade.');
+            try {
+                await registrarConsumo(identidade);
+            } catch (erro) {
+                if (sessao() !== identidade) return;
+                if (!rapido.open) throw erro;
+                erroRapido.textContent = erro.message || 'Confira os dados do consumo.';
+                rapido.scrollTop = 0;
             }
-            const dados = {p_nome:nome.value.trim(),p_valor:valor / 100,p_qtd:qtd,p_data:window.dataLocal()};
-            const assinatura = JSON.stringify(dados);
-            if (operacao?.assinatura !== assinatura) operacao = {assinatura,id:suiriUID()};
-            dados.p_operacao = operacao.id;
-            const r = await window.executarOuOffline('consumo_rpc', dados, () => cliente.rpc('suiri_lancar_consumo',dados));
-            if (identidade !== sessao()) return;
-            if (r.error) throw new Error(erroConsumo(r.error));
-            operacao = null;
-            form.reset();
-            fecharSugestoes();
-            atualizarPreco();
-            window.mostrarToast(r.offline ? 'Consumo salvo no aparelho. O envio ocorre ao reconectar.'
-                : r.data === 'lancado' ? 'Consumo registrado com 30% de desconto.' : 'Consumo enviado para aprovação.');
-            if (r.data === 'lancado' && suiriTelaAtual === 'perfil') window.renderizarPainelPerfilCompleto?.();
-            await window.atualizarConsumoSuiri();
         });
     });
+
+    async function registrarConsumo(identidade) {
+        const valor = window.centavosSuiri(preco.value);
+        const qtd = quantidade.valueAsNumber;
+        if (!nome.value.trim() || !valor || !quantidadeValida(qtd) || valor * qtd > 99999999999) {
+            throw new Error('Confira o produto, o preço por unidade e a quantidade.');
+        }
+        const dados = {p_nome:nome.value.trim(),p_valor:valor / 100,p_qtd:qtd,p_data:window.dataLocal()};
+        const assinatura = JSON.stringify(dados);
+        if (operacao?.assinatura !== assinatura) operacao = {assinatura,id:suiriUID()};
+        dados.p_operacao = operacao.id;
+        const r = await window.executarOuOffline('consumo_rpc', dados, () => cliente.rpc('suiri_lancar_consumo',dados));
+        if (identidade !== sessao()) return;
+        if (r.error) throw new Error(erroConsumo(r.error));
+        operacao = null;
+        form.reset();
+        fecharSugestoes();
+        atualizarPreco();
+        fecharConsumo();
+        window.mostrarToast(r.offline ? 'Consumo salvo no aparelho. O envio ocorre ao reconectar.'
+            : r.data === 'lancado' ? 'Consumo registrado com 30% de desconto.' : 'Consumo enviado para aprovação.');
+        if (r.data === 'lancado' && suiriTelaAtual === 'perfil') window.renderizarPainelPerfilCompleto?.();
+        await window.atualizarConsumoSuiri();
+    }
 
     function erroConsumo(erro) {
         return erro?.code === 'PGRST202' || erro?.code === '42883'
@@ -195,8 +307,7 @@
         badge.textContent = total > 99 ? '99+' : String(total);
         badge.classList.toggle('oculto', !total);
         sino.setAttribute('aria-label', total ? `Aprovações de consumo, ${total} pendentes` : 'Aprovações de consumo');
-        const centralBadge = suiriEl('central-aprovacoes-contador');
-        if (centralBadge) {centralBadge.textContent=badge.textContent;centralBadge.classList.toggle('oculto',!total);}
+        window.pendenciasSuiri?.consumos(total);
         central?.setAttribute('aria-label', sino.getAttribute('aria-label'));
     }
 
@@ -206,8 +317,9 @@
         const numero = ++consultaGestao;
         const pular = mais ? revisoesVisiveis : 0;
         const {data,error} = await cliente.rpc('suiri_listar_consumos',{p_gestao:true,p_limite:listar ? pagina : 0,p_pular:pular});
-        if (identidade !== sessao() || numero !== consultaGestao) return;
+        if (identidade !== sessao() || numero !== consultaGestao || !podeRevisar()) return;
         if (error) {
+            window.pendenciasSuiri?.consumos(null);
             if (listar) suiriEl('consumo-revisao-status').textContent = erroConsumo(error);
             return;
         }
@@ -266,6 +378,7 @@
         const atual = prepararSessao();
         sino.classList.toggle('oculto', !atual || !podeRevisar());
         central?.classList.toggle('oculto', !atual || !podeRevisar());
+        if (!atual || !podeRevisar() || !navigator.onLine) window.pendenciasSuiri?.consumos(null);
         if (!atual || !navigator.onLine) return;
         const tarefas = [carregarPessoal()];
         if (atualizarCatalogo) tarefas.push(window.inicializarCardapioConsumo());

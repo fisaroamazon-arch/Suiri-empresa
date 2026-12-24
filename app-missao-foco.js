@@ -10,7 +10,7 @@
     const status = dialogo.querySelector('.suiri-missao-foco-status');
     const painelProgresso = dialogo.querySelector('.suiri-missao-foco-progresso');
     const checklist = dialogo.querySelector('.suiri-missao-foco-checklist');
-    const corpo = dialogo.querySelector('.suiri-missao-foco-corpo');
+    const corpo = dialogo.querySelector('.suiri-missao-foco-pagina');
     const pausa = dialogo.querySelector('[data-missao-pausa]');
     const finalizar = dialogo.querySelector('[data-missao-finalizar]');
     const historico = dialogo.querySelector('[data-missao-historico]');
@@ -133,9 +133,11 @@
         const controla = tarefa.assumido_por === usuarioAtual.id;
         const {obrigatorias} = contarItens(tarefa);
         const podeFinalizar = !pausada && obrigatorias.feitos === obrigatorias.total;
+        const faltam = obrigatorias.total - obrigatorias.feitos;
+        const pendencia = faltam === 1 ? 'Falta 1 etapa obrigatória' : 'Faltam ' + faltam + ' etapas obrigatórias';
         const mensagem = pausada ? 'Pausada' : !controla
             ? 'Ajudante · ' + window.obterNomeColaborador(tarefa.assumido_por, 'Quem iniciou') + ' finaliza'
-            : podeFinalizar ? 'Pronta para finalizar' : 'Em andamento';
+            : podeFinalizar ? 'Pronta para finalizar' : pendencia;
         titulo.textContent = tarefa.titulo;
         titulo.title = tarefa.titulo;
         aplicarPrioridadeMissao(dialogo, tarefa);
@@ -143,7 +145,7 @@
         atualizarAvatar(dialogo.querySelector('.suiri-missao-avatar'));
         atualizarBarra(painelProgresso, tarefa);
         pausa.hidden = finalizar.hidden = !controla;
-        pausa.textContent = pausada ? 'Retomar' : 'Pausar';
+        pausa.textContent = pausada ? 'Retomar tarefa' : 'Pausar tarefa';
         finalizar.disabled = !controla || !podeFinalizar || !!finalizando;
         finalizar.title = !pausada && !podeFinalizar ? 'Conclua as subtarefas obrigatórias primeiro.' : '';
 
@@ -160,9 +162,11 @@
             tarefa.suiri_inicio_previsto && 'Início previsto às ' + tarefa.suiri_inicio_previsto.slice(0, 5),
             tarefa.horario_limite_alerta && 'Limite às ' + tarefa.horario_limite_alerta.slice(0, 5)
         ].filter(Boolean).join(' · ');
+        const informacoes = window.filtroTurno?.ficha(tarefa.id)?.querySelector('.missao-informacoes');
         const html = (horarios ? `<p class="suiri-missao-foco-meta">${esc(horarios)}</p>` : '') +
             (instrucao ? '<h3>Instruções e observações</h3>' + instrucao : '') +
-            '<h3>Subtarefas</h3>' + (itens ? `<ul class="missao-itens">${itens}</ul>` : '<p>Esta missão não tem subtarefas.</p>');
+            '<h3>Subtarefas</h3>' + (itens ? `<ul class="missao-itens">${itens}</ul>` : '<p>Esta missão não tem subtarefas.</p>') +
+            (informacoes?.outerHTML || '');
         if (tarefaDoChecklist === tarefa.id && html === checklistAnterior) return;
         const estados = new Map();
         if (tarefaDoChecklist === tarefa.id && permiteAnimar()) {
@@ -233,6 +237,7 @@
     }
 
     function limpar() {
+        if (!sessaoAtual()) window.filtroTurno?.limparSessao();
         if (dialogo.open) {
             for (const id of ['confirmar-operacao-suiri', 'missao-historico']) {
                 const sobreposto = document.getElementById(id);
@@ -279,9 +284,11 @@
     dialogo.addEventListener('close', () => {
         if (dialogo.open) return;
         document.body.append(toast);
-        const destino = origem?.isConnected && !origem.closest('[hidden]') ? origem
-            : !atalho.hidden ? atalho : document.getElementById('suiri-menu-abrir');
-        destino?.focus({preventScroll: true});
+        const destino = origem?.isConnected && origem.getClientRects().length ? origem
+            : document.getElementById('card-tarefa-' + idSelecionado)?.querySelector('.suiri-missao-titulo-abrir');
+        const retorno = destino?.getClientRects().length ? destino
+            : atalho.getClientRects().length ? atalho : document.querySelector('#estado-tarefas [aria-pressed=true]') || document.getElementById('suiri-menu-abrir');
+        retorno?.focus({preventScroll: true});
         origem = undefined;
     });
     pausa.addEventListener('click', () => {

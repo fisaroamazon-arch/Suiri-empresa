@@ -14,6 +14,27 @@
     const textoResumoWhatsApp = el('relatorios-resumo-texto');
     const statusResumoWhatsApp = el('relatorios-resumo-status');
     const atalhoPeriodo=el('relatorios-periodo-atalho');
+    const atalhos=filtro.querySelectorAll('[data-periodo-rel]');
+    const ajustar=el('relatorios-ajustar');
+    const exportarBotao=el('relatorios-compartilhar');
+    const intervalo=el('relatorios-intervalo');
+    const voltar=el('relatorios-voltar');
+    function exibir(botao,aberto){
+        el(botao.getAttribute('aria-controls')).hidden=!aberto;
+        botao.setAttribute('aria-expanded',String(aberto));
+    }
+    function mostrarConsulta(aberta){
+        exibir(ajustar,aberta);
+        exibir(exportarBotao,false);
+        voltar.hidden=!relatorio;
+        ajustar.textContent=aberta?'Ocultar filtros':'Ajustar filtros';
+    }
+    function focar(id){
+        if(el('conteudo-relatorios').classList.contains('oculto')) return;
+        const alvo=el(id);
+        alvo.focus({preventScroll:true});
+        alvo.scrollIntoView?.({block:'start'});
+    }
     const porPagina = 25;
     let versao = 0;
     let relatorio;
@@ -33,7 +54,17 @@
 
     function periodo(atalho) {return visao.periodo(atalho,window.dataLocal());}
 
-    function destacarPeriodo(){if(atalhoPeriodo)atalhoPeriodo.value=periodoAtivo;}
+    function destacarPeriodo(){
+        atalhoPeriodo.value=periodoAtivo;
+        for (const botao of atalhos) botao.setAttribute('aria-pressed',String(botao.dataset.periodoRel===periodoAtivo));
+        const outro=![...atalhos].some(b=>b.dataset.periodoRel===periodoAtivo);
+        atalhoPeriodo.parentElement.classList.toggle('periodo-extra',outro);
+        const inicio=el('data-inicio').value, fim=el('data-fim').value;
+        const datas=inicio===fim?dados.data(inicio):dados.data(inicio)+' a '+dados.data(fim);
+        intervalo.textContent=(outro?atalhoPeriodo.selectedOptions[0].label+' · ':'')+datas;
+        const aberto=periodoAtivo==='personalizado' || !inicio || !fim;
+        exibir(intervalo,aberto);
+    }
 
     function preencherPeriodo(atalho) {
         periodoAtivo=atalho;
@@ -64,6 +95,7 @@
         corpo.replaceChildren();
         if (resumoWhatsApp.open) resumoWhatsApp.close();
         resultado.classList.add('oculto');
+        mostrarConsulta(true);
         status.textContent = '';
         el('relatorios-gerar').disabled = false;
     }
@@ -125,7 +157,7 @@
     const tabelaData=(t,linha,i)=>{if(t.datas?.[i])return t.datas[i];const ix=t.colunas.findIndex(c=>c[1]==='data');return ix>=0?String(linha[ix]||'').slice(0,10):'';};
     function desenharTabela(tabela,secao,indice,acoes) {
         if(!tabela.linhas.length)return `<section class="relatorios-detalhe"><h5>${esc(tabela.titulo)}</h5><p class="relatorios-vazio">Nenhum registro neste recorte.</p></section>`;
-        return `<details class="relatorios-detalhe suiri-relatorio-preguicoso" data-relatorio-tabela="${secao}-${indice}"><summary>${esc(tabela.titulo)} · ${tabela.linhas.length.toLocaleString('pt-BR')} registro(s)</summary><div class="suiri-relatorio-grupos"></div></details>`;
+        return `<details class="relatorios-detalhe suiri-relatorio-preguicoso" data-relatorio-tabela="${secao}-${indice}"><summary>${esc(tabela.titulo)} · ${tabela.linhas.length.toLocaleString('pt-BR')} ${tabela.linhas.length===1?'registro':'registros'}</summary><div class="suiri-relatorio-grupos"></div></details>`;
     }
     function carregarTabela(painel){
         if(painel.dataset.carregado||!atual())return;
@@ -150,7 +182,7 @@
         resultado.dataset.formato = formato.value;
         corpo.innerHTML = relatorio.secoes.map((s,i)=>`
             <section class="relatorios-secao">
-                <h4>${esc(s.titulo)}</h4>
+                ${s.titulo===relatorio.titulo?'':'<h4>'+esc(s.titulo)+'</h4>'}
                 ${desenharIndicadores(s.metricas)}
                 ${s.nota ? '<p class="relatorios-nota">' + esc(s.nota) + '</p>' : ''}
                 <div class="relatorios-graficos">${s.graficos.map(desenharGrafico).join('')}</div>
@@ -213,12 +245,19 @@
                 caixas:atualDados.caixas.map(c=>c.id)
             };
             el('relatorios-resultado-titulo').textContent = relatorio.titulo;
-            el('relatorios-resultado-contexto').textContent = relatorio.contexto +
-                (anterior ? ' · Comparação: ' + dados.data(anterior.inicio) + ' a ' + dados.data(anterior.fim) : '');
+            const periodoResultado=el('relatorios-resultado-contexto');
+            periodoResultado.textContent=relatorio.contexto;
+            if (anterior) {
+                const referencia=document.createElement('small');
+                referencia.textContent='Comparado com '+dados.data(anterior.inicio)+' a '+dados.data(anterior.fim);
+                periodoResultado.append(referencia);
+            }
             desenhar();
             resultado.classList.remove('oculto');
             const registros = relatorio.secoes.reduce((total,s)=>total + s.tabelas.reduce((n,t)=>n+t.linhas.length,0),0);
-            status.textContent = registros ? 'Relatório atualizado.' : 'Nenhum registro encontrado no período. Confira os filtros ou altere as datas.';
+            status.textContent = registros ? '' : 'Nenhum registro encontrado no período. Confira os filtros ou altere as datas.';
+            mostrarConsulta(false);
+            focar(registros?'relatorios-resultado-titulo':'relatorios-status');
         } catch (erro) {
             if (vigente()) {
                 status.textContent = 'Não foi possível consultar o relatório. Tente novamente.';
@@ -322,7 +361,30 @@
     const filtroAlterado = e=>{if(e?.target?.id==='relatorios-periodo-atalho')return;if(['data-inicio','data-fim'].includes(e?.target?.id))periodoAtivo='personalizado';limpar();destacarPeriodo();atualizarFiltros();filtrosAvancados?.atualizar();salvarPeriodo();};
     filtro.addEventListener('input',filtroAlterado);
     filtro.addEventListener('change',filtroAlterado);
-    atalhoPeriodo?.addEventListener('change',()=>{limpar();if(atalhoPeriodo.value==='personalizado')periodoAtivo='personalizado';else preencherPeriodo(atalhoPeriodo.value);salvarPeriodo();});
+    atalhoPeriodo.addEventListener('change',()=>{
+        limpar();
+        if(atalhoPeriodo.value==='personalizado'){
+            periodoAtivo='personalizado';
+            destacarPeriodo();
+        } else preencherPeriodo(atalhoPeriodo.value);
+        salvarPeriodo();
+    });
+    for(const botao of atalhos) botao.addEventListener('click',()=>{
+        atalhoPeriodo.value=botao.dataset.periodoRel;
+        atalhoPeriodo.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    intervalo.addEventListener('click',()=>exibir(intervalo,el('relatorios-datas').hidden));
+    ajustar.addEventListener('click',()=>{
+        const abrir=el('relatorios-opcoes').hidden;
+        mostrarConsulta(abrir);
+        focar(abrir?'relatorios-titulo':'relatorios-resultado-titulo');
+    });
+    voltar.addEventListener('click',()=>{mostrarConsulta(false);focar('relatorios-resultado-titulo');});
+    exportarBotao.addEventListener('click',()=>{
+        const aberto=el('relatorios-saida').hidden;
+        exibir(exportarBotao,aberto);
+        if(aberto) el('relatorios-saida').scrollIntoView?.({block:'nearest'});
+    });
     formato.addEventListener('change',()=>{resultado.dataset.formato=formato.value;});
     el('relatorios-excel').addEventListener('click',()=>exportar('excel'));
     el('btn-imprimir-pdf').addEventListener('click',window.imprimirPDF);

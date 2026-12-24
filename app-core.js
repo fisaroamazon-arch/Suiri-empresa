@@ -279,7 +279,14 @@ window.lancarVale = async function() {
 };
 
 window.lancarItemComprado = async function() {
-    const funcId = document.getElementById('select-func-compra')?.value || usuarioAtual.id;
+    const form=document.getElementById('form-consumo-equipe');
+    if (!usuarioAtual || !empresaAtualId || !window.podeSuiri?.('financeiro') || form.hasAttribute('aria-busy')) return;
+    const funcId = document.getElementById('select-func-compra').value;
+    if (!funcId || !mapaPerfis[funcId] || (mapaPerfis[funcId].empresa_id && mapaPerfis[funcId].empresa_id!==empresaAtualId)) {
+        return window.mostrarToast('Selecione quem consumiu o item.', 'erro');
+    }
+    if (!form.reportValidity()) return;
+    window.calcularValorFinalItem();
     const descItem = document.getElementById('input-desc-item')?.value.trim();
     const unit = parseFloat(document.getElementById('input-val-unit')?.value);
     const desc = parseFloat(document.getElementById('input-desc-pct')?.value) || 0;
@@ -292,21 +299,24 @@ window.lancarItemComprado = async function() {
         perfil_id: funcId, empresa_id: empresaAtualId, descricao_item: descItem, valor_unitario: unit, porcentagem_desconto: desc, valor_final: final, data_compra: dataCompra, registrado_por: usuarioAtual.id
     };
 
-    const res = await window.executarOuOffline('consumo_insert', payload, () => cliente.from('itens_comprados').insert([payload]));
-
-    if (res && res.error) {
-        window.mostrarToast("Erro ao registrar: " + res.error.message, "erro");
-    } else {
-        window.mostrarToast(res.offline ? "Item salvo offline!" : "Item registrado!");
-        document.getElementById('input-desc-item').value = '';
-        document.getElementById('input-val-unit').value = '';
-        document.getElementById('input-val-final').value = '';
-        document.getElementById('select-func-compra').value = '';
-        if (typeof window.renderizarPainelPerfilCompleto === 'function') window.renderizarPainelPerfilCompleto();
-        const selInspecao = document.getElementById('select-inspecionar-colab');
-        if (selInspecao && selInspecao.value === funcId) {
-            window.inspecionarColaborador(funcId);
-        }
+    const botao=form.querySelector('button[type=submit]');
+    botao.disabled=true;
+    form.setAttribute('aria-busy','true');
+    const vigente=()=>usuarioAtual?.id===payload.registrado_por && empresaAtualId===payload.empresa_id && window.podeSuiri('financeiro');
+    try {
+        const res=await window.executarOuOffline('consumo_insert',payload,()=>cliente.from('itens_comprados').insert([payload]));
+        if (!vigente()) return;
+        if (res?.error) return window.mostrarToast('Erro ao registrar: '+res.error.message,'erro');
+        window.mostrarToast(res?.offline?'Item salvo offline!':'Item registrado!');
+        form.reset();
+        document.getElementById('input-data-compra').value=window.dataLocal();
+        window.renderizarPainelPerfilCompleto?.();
+        if (document.getElementById('select-inspecionar-colab').value===funcId) window.inspecionarColaborador(funcId);
+    } catch (e) {
+        if (vigente()) window.mostrarToast('Não foi possível confirmar o lançamento. Confira o extrato.', 'erro');
+    } finally {
+        botao.disabled=false;
+        form.removeAttribute('aria-busy');
     }
 };
 
@@ -961,11 +971,21 @@ window.removerFotoColaboradorModal = async function() {
 window.emitirRelatorioPagamento = colabId => window.irParaRelatorioFuncionario(colabId, 'financeiro');
 
 window.irParaRelatorioFuncionario = function(colabId, tipo) {
-    window.alternarTelas('relatorios');
+    if (!window.podeSuiri('relatorios')) return;
     const seletor = document.getElementById('filtro-func-relatorio');
-    if (seletor) seletor.value = colabId;
+    const pessoa = Array.from(seletor.options).find(o=>o.value===String(colabId) && !o.disabled && !o.hidden);
+    if (!pessoa || pessoa.value==='todos' || !pessoa.value) {
+        window.mostrarToast('Funcionário indisponível no relatório.', 'erro');
+        return;
+    }
+    window.alternarTelas('relatorios');
+    // A ficha deve consultar somente esta pessoa, mesmo após filtrar outro setor.
+    const visao = window.suiriVisao;
+    visao.gravarSelecao(document.getElementById('filtro-setor-relatorio'),'todos');
+    visao.gravarSelecao(document.getElementById('filtro-categoria-relatorio'),'todos');
+    visao.gravarSelecao(seletor,pessoa.value);
     if (tipo) document.getElementById('tipo-relatorio').value = tipo;
-    window.gerarRelatorio?.();
+    return window.gerarRelatorio?.();
 };
 
 // ------------------ ATUALIZAR PRÓPRIA SENHA & FOTO CROP ------------------
@@ -1809,6 +1829,8 @@ window.iniciarAppSeguro = async function() {
         const mesmaSessao = formVale.dataset.sessao === sessaoVale;
         if (!mesmaSessao || !podeVerFin) {
             formVale.reset();
+            document.getElementById('form-consumo-equipe').reset();
+            document.getElementById('input-data-compra').value=window.dataLocal();
             formVale.dataset.sessao = sessaoVale;
             document.getElementById('vale-status').textContent = '';
             document.getElementById('input-data-vale').value = window.dataLocal();
@@ -1817,7 +1839,7 @@ window.iniciarAppSeguro = async function() {
         const selCompra = document.getElementById('select-func-compra');
         const selecionados = [selVale, selCompra].map(el => mesmaSessao ? el.value : '');
         selVale.replaceChildren(new Option('Selecione um funcionário', ''));
-        selCompra.replaceChildren(new Option('Quem comprou?', ''));
+        selCompra.replaceChildren(new Option('Quem consumiu?', ''));
         if (podeVerFin) {
             for (const f of funcs || []) {
                 selVale.add(new Option(f.nome, f.id));

@@ -49,15 +49,15 @@
                     </div>
                 </div>
                 <div class="suiri-missao-foco-progresso"></div>
-                <div class="suiri-missao-foco-acoes">
-                    <button type="button" class="btn-secundario" data-missao-pausa></button>
-                    <button type="button" class="btn-principal" data-missao-finalizar>Finalizar tarefa</button>
-                </div>
             </header>
             <div class="suiri-missao-foco-corpo">
                 <div class="suiri-missao-foco-checklist"></div>
                 <button type="button" class="btn-secundario" data-missao-historico>Ver histórico</button>
             </div>
+            <footer class="suiri-missao-foco-acoes">
+                <button type="button" class="btn-secundario" data-missao-pausa></button>
+                <button type="button" class="btn-principal" data-missao-finalizar>Finalizar tarefa</button>
+            </footer>
         </div>
     </dialog>
     <dialog id="confirmar-operacao-suiri" aria-labelledby="confirmar-operacao-titulo" aria-describedby="confirmar-operacao-detalhe">
@@ -171,6 +171,20 @@
                     Temas
                 </span>
             </button>
+            <details id="cartao-registro-ponto">
+                <summary>
+                    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l3.5 2"/></svg>
+                    <span id="ponto-titulo">Livro ponto</span>
+                    <span id="status-ponto" role="status">Verificando turno…</span>
+                </summary>
+                <div class="turno-controles">
+                    <p id="ponto-localizacao-indicacao" class="oculto"></p>
+                    <button type="button" id="btn-ponto-entrada" class="btn-sucesso oculto">Iniciar expediente</button>
+                    <button type="button" id="btn-ponto-descanso" class="btn-secundario oculto">Pausar turno</button>
+                    <button type="button" id="btn-ponto-saida" class="btn-erro oculto">Encerrar turno</button>
+                    <p class="turno-sem-acao">Nenhuma ação de ponto disponível no momento.</p>
+                </div>
+            </details>
         </header>
 
         <span id="suiri-menu-origem" aria-hidden="true"></span>
@@ -200,11 +214,24 @@
                 </button>
                 <div>
                     <h2>Olá, <span id="nome-usuario">Equipe</span></h2>
-                    <p style="font-size:12px; color:var(--texto-suave);"><span id="tag-meu-setor" class="tag-setor"></span></p>
+                    <p class="turno-identidade"><span id="tag-meu-setor" class="tag-setor"></span><time id="data-turno"></time></p>
                 </div>
             </div>
-            <time id="data-turno"></time>
+            <button type="button" data-abrir-consumo aria-haspopup="dialog" aria-controls="consumo-rapido" aria-label="Lançar meu consumo">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h14v5a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 9h2.5a3 3 0 0 1 0 6h-2.8M2 22h16M6 2v2m4-2v2m4-2v2"/></svg>
+                Meu consumo
+            </button>
         </header>
+
+        <dialog id="consumo-rapido" aria-labelledby="meu-consumo-titulo" aria-describedby="consumo-para">
+            <div class="consumo-topo">
+                <p id="consumo-para"></p>
+                <button type="button" id="fechar-consumo" aria-label="Fechar meu consumo">
+                    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+                </button>
+            </div>
+            <p id="consumo-erro" role="alert"></p>
+        </dialog>
 
         <!-- PÁGINA UNIFICADA: GESTÃO (COMPRAS A FAZER, CONTAS A PAGAR & FECHAMENTO DE CAIXA) -->
         <main id="conteudo-gestao-compras-contas" class="oculto">
@@ -213,7 +240,7 @@
             <section class="painel-unificado-bloco">
                 <div class="painel-unificado-cabecalho">
                     <div>
-                        <h3 style="margin-bottom: 2px; color: var(--cor-pedido);">🛒 Compras a Fazer</h3>
+                        <h3 style="margin-bottom: 2px; color: var(--cor-pedido);">🛒 Compras a fazer</h3>
                         <p style="font-size: 11px; color: var(--texto-suave);">Itens pendentes solicitados pela equipe</p>
                     </div>
                 </div>
@@ -228,11 +255,11 @@
                         <option value="Produtos de limpeza e similares">Produtos de limpeza e similares</option>
                         <option value="Bebidas">Bebidas</option>
                     </select>
-                    <button class="btn-pedido" onclick="window.emitirRelatorioComprasGestao()" style="flex: 1.3; margin-top: 0; padding: 7px 8px; font-size: 11px;">📄 Relatório</button>
+                    <button class="btn-secundario" onclick="window.emitirRelatorioComprasGestao()">Ver relatório</button>
                 </div>
 
                 <!-- LISTA COMPLETA DE COMPRAS PENDENTES -->
-                <div id="container-itens-gestao-compras" class="modal-compras-corpo" style="max-height: 320px;">
+                <div id="container-itens-gestao-compras" class="modal-compras-corpo">
                     <p class="status-texto" style="text-align: center;">Carregando compras...</p>
                 </div>
             </section>
@@ -241,16 +268,14 @@
             <section class="painel-unificado-bloco">
                 <div class="painel-unificado-cabecalho">
                     <div>
-                        <h3 style="margin-bottom: 2px; color: #0284c7;">💳 Contas a Pagar</h3>
-                        <p style="font-size: 11px; color: var(--texto-suave);">Cadastre e acompanhe suas contas</p>
+                        <h3 style="margin-bottom: 2px; color: #0284c7;">💳 Contas a pagar</h3>
                     </div>
-                    <button class="btn-principal" onclick="window.toggleFormNovaContaGestao()" style="width: auto; margin-top: 0; padding: 6px 12px; font-size: 11px;">+ Nova Conta</button>
+                    <button class="btn-principal" onclick="window.toggleFormNovaContaGestao()" style="width: auto; margin-top: 0; padding: 6px 12px; font-size: 11px;">+ Nova conta</button>
                 </div>
 
                 <!-- ALERTA DE CONTAS VENCENDO HOJE OU ATRASADAS -->
                 <div id="alerta-box-gestao-contas" class="alerta-contas-dia oculto">
                     <div class="alerta-contas-texto">
-                        <span>⚠️</span>
                         <span id="texto-alerta-gestao-contas">Você tem contas a pagar vencendo hoje ou atrasadas!</span>
                     </div>
                     <button class="btn-secundario" onclick="window.filtrarContasHojeGestao()" style="font-size: 10px; padding: 4px 8px;">Ver</button>
@@ -321,15 +346,16 @@
                 <!-- CONTROLE DE FILTRO: 7 DIAS VS TODAS AS PENDENTES -->
                 <div class="flex-linha-mobile" style="margin-bottom: 6px; align-items: center;">
                     <select id="filtro-visualizacao-contas-gestao" onchange="window.renderizarListaContasGestao()" style="flex: 2; font-size: 12px; padding: 6px;">
-                        <option value="7dias" selected>Apenas Próximos 7 Dias</option>
-                        <option value="pendentes_todas">Todas as Pendentes</option>
-                        <option value="pagas">Já Pagas</option>
-                        <option value="todas">Histórico Geral</option>
+                        <option value="7dias" selected>Até 7 dias</option>
+                        <option value="ate_hoje">Vencidas e de hoje</option>
+                        <option value="pendentes_todas">Todas as pendentes</option>
+                        <option value="pagas">Pagas</option>
+                        <option value="todas">Histórico geral</option>
                     </select>
                 </div>
 
                 <!-- LISTAGEM DE CONTAS -->
-                <div id="container-itens-gestao-contas" class="modal-compras-corpo" style="max-height: 320px;">
+                <div id="container-itens-gestao-contas" class="modal-compras-corpo">
                     <p class="status-texto" style="text-align: center;">Carregando contas...</p>
                 </div>
             </section>
@@ -338,25 +364,25 @@
             <section class="painel-unificado-bloco painel-fechamento-caixa" id="suiri-bloco-caixa">
                 <div class="painel-unificado-cabecalho">
                     <div>
-                        <h3 style="margin-bottom: 2px; color: var(--cor-primaria);">💵 Fechamento de Caixa</h3>
-                        <p style="font-size: 11px; color: var(--texto-suave);">Apuração financeira diária das entradas e gaveta</p>
+                        <h3 style="margin-bottom: 2px; color: var(--cor-primaria);">💵 Fechamento de caixa</h3>
+                        <p style="font-size: 11px; color: var(--texto-suave);">Conferência das entradas e saídas do dia</p>
                     </div>
-                    <button id="btn-toggle-form-caixa" class="btn-principal oculto" onclick="window.toggleFormFechamentoCaixa()" style="width: auto; margin-top: 0; padding: 6px 12px; font-size: 11px;">+ Novo Fechamento</button>
+                    <button id="btn-toggle-form-caixa" class="btn-principal oculto" onclick="window.toggleFormFechamentoCaixa()" style="width: auto; margin-top: 0; padding: 6px 12px; font-size: 11px;">+ Novo fechamento</button>
                 </div>
 
                 <!-- BANNER PERSISTENTE: RESUMO DO ÚLTIMO FECHAMENTO REALIZADO COM BOTÃO DE EXCLUIR -->
                 <div id="box-ultimo-fechamento-caixa" class="banner-ultimo-fechamento oculto">
                     <div class="banner-ultimo-fechamento-topo">
                         <div>
-                            <span style="font-size: 10px; font-weight: 800; color: var(--cor-socio); text-transform: uppercase; letter-spacing: 0.5px;">Último Fechamento Homologado</span>
+                            <span style="font-size: 10px; font-weight: 800; color: var(--cor-socio); text-transform: uppercase; letter-spacing: 0.5px;">Último fechamento</span>
                             <div id="ultimo-caixa-data-responsavel" style="font-size: 12px; font-weight: 700; color: var(--cor-texto);">Carregando...</div>
                         </div>
                         <div style="display:flex; align-items:center; gap:6px;">
                             <button class="btn-whats" onclick="window.abrirModalDisparoWhatsCaixa()" style="padding: 5px 10px; font-size: 11px;" title="Compartilhar Fechamento">
-                                📲 WhatsApp
+                                WhatsApp
                             </button>
                             <button id="btn-excluir-ultimo-caixa" class="btn-caixa-excluir" onclick="window.excluirUltimoFechamentoCaixa()" title="Excluir este fechamento de caixa">
-                                🗑️ Excluir
+                                Excluir
                             </button>
                         </div>
                     </div>
@@ -388,7 +414,7 @@
                             <strong class="valor-metrica" id="card-caixa-sangrias">R$ 0,00</strong>
                         </div>
                         <div class="card-metrica-caixa card-metrica-caixa-destaque">
-                            <span class="label-metrica">Total Declarado do Caixa</span>
+                            <span class="label-metrica">Total declarado</span>
                             <strong class="valor-metrica" id="card-caixa-total">R$ 0,00</strong>
                         </div>
                     </div>
@@ -463,7 +489,7 @@
             </section>
             <section class="cartao-geral" id="cartao-financeiro-gerencial" aria-labelledby="titulo-vales-equipe" hidden>
                 <h3 id="titulo-vales-equipe">Vales da equipe</h3>
-                <p class="suiri-intro">Registre o adiantamento na conta do funcionário. Ele poderá consultá-lo em Perfil → Vales e consumos.</p>
+                <p class="suiri-intro">O adiantamento aparece no extrato da pessoa escolhida.</p>
 
                 <form id="form-lancar-vale" class="suiri-form">
                     <label for="select-func-vale" id="label-lancar-vale">Funcionário</label>
@@ -480,18 +506,22 @@
                     <p id="vale-status" role="status"></p>
                 </form>
 
-                <details class="suiri-detalhes">
-                    <summary>Registrar consumo da equipe</summary>
-                    <select id="select-func-compra"><option value="">Quem comprou?</option></select>
-                    <input type="text" id="input-desc-item" placeholder="Item...">
-                    <div style="display: flex; gap: 6px;">
-                        <input type="number" step="0.01" id="input-val-unit" placeholder="Unit. (R$)" oninput="calcularValorFinalItem()" style="flex:1;">
-                        <input type="number" step="0.01" id="input-desc-pct" placeholder="Desc. (%)" value="0" oninput="calcularValorFinalItem()" style="flex:1;">
+                <form id="form-consumo-equipe" class="suiri-form" data-suiri-permissao="financeiro">
+                    <h3>Consumo da equipe</h3>
+                    <label>Funcionário
+                        <select id="select-func-compra" required><option value="">Quem consumiu?</option></select>
+                    </label>
+                    <label>Item<input type="text" id="input-desc-item" placeholder="Ex. Suco natural" required></label>
+                    <div class="equipe-valores">
+                        <label>Preço (R$)<input type="number" inputmode="decimal" min="0.01" step="0.01" id="input-val-unit" placeholder="0,00" required oninput="calcularValorFinalItem()"></label>
+                        <label>Desconto (%)<input type="number" inputmode="decimal" min="0" max="100" step="0.01" id="input-desc-pct" value="0" oninput="calcularValorFinalItem()"></label>
                     </div>
-                    <input type="number" step="0.01" id="input-val-final" placeholder="Final (R$)" readonly style="background:#e2e8f0;">
-                    <input type="date" id="input-data-compra">
-                    <button class="btn-admin-roxo" onclick="lancarItemComprado()">Registrar Item</button>
-                </details>
+                    <div class="equipe-valores">
+                        <label>Total (R$)<input type="number" step="0.01" id="input-val-final" placeholder="0,00" readonly></label>
+                        <label>Data<input type="date" id="input-data-compra" required></label>
+                    </div>
+                    <button type="submit" class="btn-principal">Registrar consumo</button>
+                </form>
             </section>
         </main>
 
@@ -544,14 +574,22 @@
         <main id="conteudo-painel-ao-vivo" class="oculto">
             <section class="cartao-geral">
                 <div class="suiri-cabecalho-ao-vivo">
-                    <div>
-                        <h3 style="margin-bottom: 2px;">Ao vivo</h3>
-                        <p style="font-size: 12px; color: var(--texto-suave);">Status em tempo real de cada colaborador</p>
-                    </div>
+                    <h3>Ao vivo</h3>
                     <div class="suiri-acoes-ao-vivo">
+                        <button type="button" data-abrir-consumo aria-haspopup="dialog" aria-controls="consumo-rapido" aria-label="Lançar meu consumo">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h14v5a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 9h2.5a3 3 0 0 1 0 6h-2.8M2 22h16M6 2v2m4-2v2m4-2v2"/></svg>
+                            Meu consumo
+                        </button>
                     </div>
                 </div>
 
+                <div id="painel-filtros" role="group" aria-label="Filtrar equipe" hidden>
+                    <button type="button" data-painel="todos" aria-pressed="true">Todos <span></span></button>
+                    <button type="button" data-painel="atencao" aria-pressed="false">Atenção <span></span></button>
+                    <button type="button" data-painel="pausa" aria-pressed="false">Em pausa <span></span></button>
+                    <button type="button" data-painel="ativos" aria-pressed="false">Em serviço <span></span></button>
+                </div>
+                <p id="painel-situacao" role="status"></p>
                 <!-- QUADRO DE CADA FUNCIONÁRIO (COM AVATAR, STATUS E EM SERVIÇO NO TOPO) -->
                 <div id="grade-colaboradores-painel" style="display: flex; flex-direction: column; gap: 8px;">
                     <p class="status-texto" style="text-align: center;">Carregando colaboradores...</p>
@@ -588,10 +626,11 @@
         <!-- PÁGINA: CONFIGURAÇÕES ADMINISTRATIVAS (ADMIN, SÓCIOS E GERENTES) -->
         <main id="conteudo-admin" class="oculto">
             <section id="suiri-equipe-cartao" class="cartao-geral cartao-admin">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
-                    <h2 style="margin-bottom: 0;">Equipe</h2>
-                </div>
-
+                <header class="equipe-topo">
+                    <h2>Equipe</h2>
+                    <span id="equipe-contagem" role="status"></span>
+                </header>
+                <nav id="equipe-secoes" aria-label="Seções da equipe"></nav>
             </section>
             <!-- BLOCO EM DESTAQUE: INSPEÇÃO DE EQUIPE & DESEMPENHO -->
             <section class="cartao-geral cartao-admin funcionarios-admin" id="bloco-funcionarios-admin">
@@ -612,21 +651,20 @@
                     <button type="button" class="btn-secundario suiri-atalho-lancar-vale oculto" id="atalho-vale-inspecao" onclick="window.abrirLancamentoValeColaborador(document.getElementById('select-inspecionar-colab').value)">
                         Lançar vale
                     </button>
-                    <details id="suiri-cargos-editor" class="funcionario-secao" data-suiri-admin>
-                        <summary>Cargos, permissões e setor</summary>
+                    <div id="suiri-cargos-editor" data-suiri-admin>
                 <!-- GESTÃO DE CARGOS: ADMIN, SÓCIO E GERENTE -->
                 <div class="funcionario-secao">
                     <div id="admin-box-permissoes" class="oculto">
                         <label for="suiri-cargo-personalizado">Cargo personalizado</label>
                         <select id="suiri-cargo-personalizado"><option value="">Usar o nome do cargo padrão</option></select>
-                        <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer;">
+                        <div class="equipe-papeis">
+                            <label>
                                 <input type="checkbox" id="check-is-admin" onchange="window.toggleBoxPermissoes()"> <strong data-nome-cargo="administrador">Administrador</strong>
                             </label>
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer;">
+                            <label>
                                 <input type="checkbox" id="check-is-socio"> <strong data-nome-cargo="socio">Sócio</strong>
                             </label>
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer;">
+                            <label>
                                 <input type="checkbox" id="check-is-gerente"> <strong data-nome-cargo="gerente">Gerente</strong>
                             </label>
                         </div>
@@ -637,92 +675,81 @@
                             <p id="suiri-acesso-cargo" class="status-texto"></p>
 
                             <!-- GRUPO 1: OPERAÇÃO & EQUIPA -->
-                            <div class="grupo-permissoes-titulo">📋 Operação & Chão de Loja</div>
+                            <div class="grupo-permissoes-titulo">Operação e equipe</div>
                             <div class="grade-cards-permissoes">
                                 <label class="card-permissao-item">
                                     <div class="card-permissao-info">
-                                        <span class="icone-perm">⚡</span>
                                         <span>Criar, editar e gerenciar tarefas</span>
                                     </div>
                                     <input type="checkbox" class="perm-socio-check" value="tarefas">
                                 </label>
                                 <label class="card-permissao-item">
                                     <div class="card-permissao-info">
-                                        <span class="icone-perm">📢</span>
                                         <span>Publicar e gerenciar avisos no mural</span>
                                     </div>
                                     <input type="checkbox" class="perm-socio-check" value="avisos">
                                 </label>
                                 <label class="card-permissao-item">
                                     <div class="card-permissao-info">
-                                        <span class="icone-perm">⏱️</span>
-                                        <span>Ajuste Manual de Ponto & Folgas</span>
+                                        <span>Ajustar ponto e folgas</span>
                                     </div>
                                     <input type="checkbox" class="perm-socio-check" value="ponto">
                                 </label>
                                 <label class="card-permissao-item">
                                     <div class="card-permissao-info">
-                                        <span class="icone-perm">🔍</span>
-                                        <span>Consultar Painel ao vivo</span>
+                                        <span>Consultar o painel ao vivo</span>
                                     </div>
                                     <input type="checkbox" class="perm-socio-check" value="inspecao">
                                 </label>
                                 <label class="card-permissao-item">
                                     <div class="card-permissao-info">
-                                        <span class="icone-perm">🔄</span>
-                                        <span>Transferir Colaboradores de Setor</span>
+                                        <span>Transferir pessoas de setor</span>
                                     </div>
                                     <input type="checkbox" class="perm-socio-check" value="setores">
                                 </label>
                             </div>
 
                             <!-- GRUPO 2: QUADRO GESTÃO & FINANÇAS -->
-                            <div class="grupo-permissoes-titulo" style="margin-top: 14px;">🛍️ Quadro Gestão & Finanças</div>
+                            <div class="grupo-permissoes-titulo" style="margin-top: 14px;">Gestão e finanças</div>
                             <div class="grade-cards-permissoes">
                                 <label class="card-permissao-item">
                                     <div class="card-permissao-info">
-                                        <span class="icone-perm">🛍️</span>
-                                        <span>Gestão de vendas e recebimentos</span>
+                                        <span>Gerenciar vendas e recebimentos</span>
                                     </div>
                                     <input type="checkbox" class="perm-socio-check" value="gestao" id="check-perm-gestao">
                                 </label>
                                 <label class="card-permissao-item">
                                     <div class="card-permissao-info">
-                                        <span class="icone-perm">🛒</span>
-                                        <span>Estoque & Reposição de Compras</span>
+                                        <span>Gerenciar compras e reposição</span>
                                     </div>
                                     <input type="checkbox" class="perm-socio-check" value="compras">
                                 </label>
                                 <label class="card-permissao-item">
                                     <div class="card-permissao-info">
-                                        <span class="icone-perm">💳</span>
-                                        <span>Gestão de Contas a Pagar</span>
+                                        <span>Gerenciar contas a pagar</span>
                                     </div>
                                     <input type="checkbox" class="perm-socio-check" value="contas">
                                 </label>
                                 <label class="card-permissao-item">
                                     <div class="card-permissao-info">
-                                        <span class="icone-perm">💵</span>
-                                        <span>Fechar Caixa Diário</span>
+                                        <span>Fechar o caixa</span>
                                     </div>
                                     <input type="checkbox" class="perm-socio-check" value="fechar_caixa" id="check-perm-fechar-caixa">
                                 </label>
                                 <label class="card-permissao-item">
                                     <div class="card-permissao-info">
-                                        <span class="icone-perm">💰</span>
-                                        <span>Gestão Financeira (Vales & Folha)</span>
+                                        <span>Gerenciar vales, consumo e folha</span>
                                     </div>
                                     <input type="checkbox" class="perm-socio-check" value="financeiro">
                                 </label>
                             </div>
 
                             <!-- GRUPO 3: RELATÓRIOS & AUDITORIA -->
-                            <div class="grupo-permissoes-titulo" style="margin-top: 14px;">📊 Relatórios & Auditoria</div>
+                            <div class="grupo-permissoes-titulo" style="margin-top: 14px;">Relatórios</div>
                             <div class="grade-cards-permissoes">
                                 <label class="card-permissao-item">
                                     <div class="card-permissao-info">
-                                        <span class="icone-perm">📄</span>
-                                        <span>Acessar Relatórios em PDF (Menu)</span>
+                                        <span>Consultar e exportar relatórios</span>
                                     </div>
                                     <input type="checkbox" class="perm-socio-check" value="relatorios" id="check-perm-relatorios">
                                 </label>
@@ -751,7 +778,7 @@
                     </div>
                 </div>
 
-                    </details>
+                    </div>
                     <div id="inspecao-dados-financeiros" data-suiri-permissao="financeiro" style="font-size: 12px; margin-bottom: 12px;"></div>
 
                     <!-- CONSUMO & VALES DESDE O ÚLTIMO FECHAMENTO -->
@@ -763,23 +790,20 @@
                     </div>
 
                     <div style="margin-bottom: 10px;">
-                        <span style="font-size: 11px; font-weight: 700; color: var(--cor-primaria);">3 Últimas Ações Realizadas:</span>
+                        <span style="font-size: 11px; font-weight: 700; color: var(--cor-primaria);">Últimas ações</span>
                         <ul id="inspecao-ultimas-acoes" class="inspecao-acoes-lista"></ul>
                     </div>
 
                     <!-- MODIFICAR NOME / APELIDO & WHATSAPP -->
-                    <div id="bloco-modificar-nome-inspecao" class="oculto" style="background: var(--input-bg); padding: 10px; border-radius: 8px; border: var(--vidro-borda); margin-bottom: 10px;">
-                        <label style="font-size: 11px; font-weight: 700; color: var(--cor-admin); display: block; margin-bottom: 6px;">✏️ Alterar Nome / Apelido & WhatsApp</label>
-                        <div class="flex-linha-mobile" style="margin-bottom: 6px;">
-                            <input type="text" id="input-novo-nome-inspecao" placeholder="Novo nome..." style="font-size: 11px; padding: 6px; flex: 1.5;">
-                            <input type="tel" id="input-novo-whatsapp-inspecao" placeholder="WhatsApp (DDD)..." style="font-size: 11px; padding: 6px; flex: 1.5;">
-                            <button class="btn-admin-roxo" onclick="window.salvarNovoNomeEWhatsappInspecao()" style="font-size: 11px; padding: 6px 10px; margin-top: 0; flex: 1;">Salvar</button>
-                        </div>
+                    <div id="bloco-modificar-nome-inspecao" class="oculto suiri-form">
+                        <label>Nome ou apelido<input type="text" id="input-novo-nome-inspecao" autocomplete="off"></label>
+                        <label>WhatsApp com DDD<input type="tel" id="input-novo-whatsapp-inspecao" autocomplete="off"></label>
+                        <button type="button" class="btn-principal" onclick="window.salvarNovoNomeEWhatsappInspecao()">Salvar cadastro</button>
                     </div>
 
                     <!-- CONTRATO, ADMISSÃO, FOLGAS & REMUNERAÇÃO -->
                     <div id="bloco-contrato-salario-inspecao" style="background: var(--input-bg); padding: 10px; border-radius: 8px; border: var(--vidro-borda); margin-bottom: 10px;">
-                        <span style="font-size: 11px; font-weight: 700; color: var(--cor-admin); display: block; margin-bottom: 6px;">📋 Contrato & Remuneração</span>
+                        <span style="font-size: 11px; font-weight: 700; color: var(--cor-admin); display: block; margin-bottom: 6px;">Contrato e remuneração</span>
 
                         <div class="flex-linha-mobile" style="margin-bottom: 6px;">
                             <div style="flex: 1;">
@@ -922,10 +946,22 @@
             </section>
             </div>
             <div id="central-secao-avisos" hidden>
-                <section class="cartao-geral central-acoes">
-                    <h3>Avisos e aprovações</h3>
-                    <button type="button" class="btn-secundario" id="central-abrir-notificacoes">Ver notificações</button>
-                    <button type="button" class="btn-secundario oculto" id="central-aprovacoes-consumo">Aprovações de consumo <span id="central-aprovacoes-contador" class="oculto"></span></button>
+                <section class="central-acoes">
+                    <header>
+                        <h3 id="pendencias-titulo">Avisos</h3>
+                        <button type="button" id="central-abrir-notificacoes">Notificações</button>
+                    </header>
+                    <div id="pendencias-equipe" hidden>
+                        <div class="pendencias-opcoes" role="group" aria-labelledby="pendencias-titulo">
+                            <button type="button" data-pendencia="missoes" aria-pressed="false" hidden>Missões <span>—</span></button>
+                            <button type="button" data-pendencia="diarias" aria-pressed="false" hidden>Diárias <span>—</span></button>
+                            <button type="button" id="central-aprovacoes-consumo" class="oculto">Consumos <span id="central-aprovacoes-contador">—</span></button>
+                        </div>
+                        <div class="pendencias-info">
+                            <p role="status" id="pendencias-estado"></p>
+                            <button type="button" id="pendencias-todas" hidden>Ver tudo</button>
+                        </div>
+                    </div>
                 </section>
             <details class="suiri-mural" id="secao-quadro-avisos" hidden>
                 <summary>Mural de avisos <span id="mural-contador" class="suiri-mural-contador"></span></summary>
@@ -940,7 +976,11 @@
             </button>
 
             <section class="cartao-geral suiri-consumo" id="secao-meu-consumo">
-                <div class="consumo-cabecalho"><h3>Meu consumo</h3><span>30% de desconto</span></div>
+                <div class="consumo-cabecalho"><h3 id="meu-consumo-titulo">Meu consumo</h3><span>30% de desconto</span></div>
+                <div id="consumo-recentes" hidden>
+                    <h4>Usar de novo</h4>
+                    <div id="consumo-itens-recentes"></div>
+                </div>
                 <form id="form-meu-consumo" class="suiri-form">
                     <div class="autocomplete-container">
                         <label for="input-meu-consumo-desc">Produto</label>
@@ -949,11 +989,18 @@
                     </div>
                     <div class="suiri-grid">
                         <label>Preço por unidade (R$)<input id="input-meu-consumo-valor" inputmode="decimal" placeholder="0,00" required></label>
-                        <label>Quantidade<input id="input-meu-consumo-qtd" type="number" min="1" max="9999" step="1" value="1" required></label>
+                        <div class="consumo-unidades">
+                            <label for="input-meu-consumo-qtd">Quantidade</label>
+                            <div>
+                                <button type="button" data-consumo-passo="-1" aria-label="Diminuir quantidade" disabled>−</button>
+                                <input id="input-meu-consumo-qtd" type="number" inputmode="numeric" min="1" max="9999" step="1" value="1" required>
+                                <button type="button" data-consumo-passo="1" aria-label="Aumentar quantidade">+</button>
+                            </div>
+                        </div>
                     </div>
                     <p id="meu-consumo-origem" class="consumo-nota"></p>
                     <div class="consumo-total"><span>Total com desconto</span><output id="meu-consumo-total" aria-live="polite">—</output></div>
-                    <button type="submit" class="btn-principal">Registrar consumo</button>
+                    <button type="submit" class="btn-principal">Registrar meu consumo</button>
                 </form>
                 <details id="meu-consumo-solicitacoes">
                     <summary>Minhas solicitações <span id="meu-consumo-pendentes"></span></summary>
@@ -988,21 +1035,13 @@
 
         <main id="conteudo-operacional">
             <button type="button" id="btn-ponto-encerrar-anterior" class="btn-secundario oculto">Encerrar turno anterior</button>
-            <section id="cartao-registro-ponto" class="cartao-geral cartao-ponto" aria-labelledby="ponto-titulo">
-                <h3 id="ponto-titulo">Registro de ponto</h3>
-                <p id="status-ponto" class="status-texto" role="status">Verificando turno...</p>
-                <p id="ponto-localizacao-indicacao" class="oculto"></p>
-                <button id="btn-ponto-entrada" class="btn-sucesso oculto">Iniciar expediente</button>
-                <button type="button" id="btn-ponto-descanso" class="btn-secundario oculto">Iniciar momento de descanso</button>
-                <button id="btn-ponto-saida" class="btn-erro oculto">Encerrar expediente</button>
-            </section>
 
             <!-- TAREFAS OPERACIONAIS -->
             <section class="cartao-geral" id="secao-tarefas">
                 <header class="missao-cabecalho">
                     <h3>Tarefas do turno</h3>
                     <button type="button" id="btn-tarefa-autonoma" class="btn-secundario" onclick="window.abrirModalTarefaAutonoma()">Criar tarefa</button>
-                    <button id="btn-toggle-form-tarefa" class="btn-secundario oculto" onclick="window.toggleFormDelegar()">Delegar tarefa</button>
+                    <button id="btn-toggle-form-tarefa" aria-controls="form-nova-tarefa" aria-expanded="false" class="btn-secundario oculto" onclick="window.toggleFormDelegar()">Delegar tarefa</button>
                 </header>
 
                 <!-- FORMULÁRIO DE NOVA TAREFA COM HORÁRIO LIMITE, RECORRÊNCIA E SUBITENS -->
@@ -1109,14 +1148,20 @@
                     <button class="btn-principal" id="salvar-form-tarefa" type="submit">Criar tarefa</button>
                 </form>
                 
+                <div id="estado-tarefas" role="group" aria-label="Situação das tarefas">
+                    <button type="button" aria-pressed="true" aria-controls="lista-tarefas" id="ver-abertas">Abertas <span>0</span></button>
+                    <button type="button" aria-pressed="false" aria-controls="lista-tarefas" id="ver-concluidas">Concluídas <span>0</span></button>
+                </div>
                 <div id="filtros-turno" hidden>
-                    <input type="search" id="buscar-tarefa" autocomplete="off" aria-label="Buscar tarefa ou subtarefa" placeholder="Tarefa ou subtarefa">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+                    <input type="search" id="buscar-tarefa" autocomplete="off" aria-label="Buscar tarefa ou subtarefa" placeholder="Buscar tarefa ou etapa">
                     <button type="button" id="so-urgentes" aria-pressed="false">Urgentes</button>
                 </div>
                 <div id="resultado-turno" hidden>
                     <span role="status"></span>
                     <button type="button" id="limpar-turno">Limpar filtros</button>
                 </div>
+                <p id="turno-vazio" role="status" hidden></p>
                 <div id="lista-tarefas">
                     <section class="bloco-categoria-tarefas" id="bloco-tarefas-em-servico">
                         <div class="missao-categoria-cabecalho">
@@ -1181,17 +1226,16 @@
                 </dialog>
             </section>
 
+            <aside id="painel-tarefa" tabindex="-1" aria-label="Detalhes da tarefa" hidden></aside>
         </main>
 
         <!-- PÁGINA: CENTRAL DE RELATÓRIOS REFINADA -->
         <main id="conteudo-relatorios" class="oculto">
             
-            <section class="cartao-geral cartao-admin relatorios-painel" aria-labelledby="relatorios-titulo">
+            <section class="cartao-geral cartao-admin relatorios-painel" id="relatorios-opcoes" aria-labelledby="relatorios-titulo">
                 <header class="relatorios-cabecalho">
-                    <div>
-                        <h3 id="relatorios-titulo">Relatórios</h3>
-                        <p>Acompanhe os resultados da empresa por período.</p>
-                    </div>
+                    <h3 id="relatorios-titulo" tabindex="-1">Relatórios</h3>
+                    <button type="button" id="relatorios-voltar" hidden>Ver resultado</button>
                 </header>
 
                 <form id="relatorios-filtros">
@@ -1209,19 +1253,25 @@
                         </select>
                     </label>
 
-                    <label class="relatorios-campo" for="relatorios-periodo-atalho">Período
-                        <select id="relatorios-periodo-atalho">
+                    <fieldset class="relatorios-atalhos">
+                        <legend>Período</legend>
+                        <button type="button" data-periodo-rel="hoje">Hoje</button>
+                        <button type="button" data-periodo-rel="semana">Semana</button>
+                        <button type="button" data-periodo-rel="mes">Mês</button>
+                        <select id="relatorios-periodo-atalho" aria-label="Mais períodos">
                             <option value="hoje">Hoje</option><option value="semana">Semana atual</option><option value="mes" selected>Mês atual</option><option value="anterior">Mês anterior</option><option value="ano">Ano atual</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="personalizado">Personalizado</option>
                         </select>
-                    </label>
-
-                    <div class="relatorios-grade-filtros">
+                    </fieldset>
+                    <button id="relatorios-intervalo" type="button" aria-controls="relatorios-datas" aria-expanded="false"></button>
+                    <div class="relatorios-grade-filtros" id="relatorios-datas" hidden>
                         <label class="relatorios-campo" for="data-inicio">De
                             <input type="date" id="data-inicio" required>
                         </label>
                         <label class="relatorios-campo" for="data-fim">Até
                             <input type="date" id="data-fim" required>
                         </label>
+                    </div>
+                    <div class="relatorios-grade-filtros relatorios-originais">
                         <label class="relatorios-campo" id="campo-func-relatorio" for="filtro-func-relatorio">Colaborador
                             <select id="filtro-func-relatorio"><option value="todos">Toda a equipe</option></select>
                         </label>
@@ -1244,14 +1294,17 @@
                 </form>
             </section>
 
-            <p id="relatorios-status" role="status" aria-live="polite"></p>
+            <p id="relatorios-status" tabindex="-1" role="status" aria-live="polite"></p>
             <section id="relatorio-pdf-container" class="oculto" aria-label="Resultado do relatório">
                 <header class="relatorios-resultado-topo">
-                    <h3 id="relatorios-resultado-titulo"></h3>
+                    <h3 id="relatorios-resultado-titulo" tabindex="-1"></h3>
                     <p id="relatorios-resultado-contexto"></p>
+                    <div class="relatorios-comandos">
+                        <button type="button" class="btn-secundario" id="relatorios-ajustar" aria-controls="relatorios-opcoes" aria-expanded="false">Ajustar filtros</button>
+                        <button type="button" class="btn-principal" id="relatorios-compartilhar" aria-controls="relatorios-saida" aria-expanded="false">Exportar</button>
+                    </div>
                 </header>
-                <div id="area-resultados-relatorio"></div>
-                <div class="relatorios-exportar">
+                <div class="relatorios-exportar" id="relatorios-saida" hidden>
                     <label class="relatorios-campo" for="relatorios-formato">Formato do relatório
                         <select id="relatorios-formato">
                             <option value="resumido">Resumido · indicadores e gráficos</option>
@@ -1266,6 +1319,7 @@
                     </div>
                     <button type="button" class="btn-whats oculto" id="btn-whatsapp-fechamento">Enviar acerto ao colaborador</button>
                 </div>
+                <div id="area-resultados-relatorio"></div>
             </section>
         </main>
     </div>
@@ -1674,8 +1728,20 @@
                 <button type="button" id="suiri-menu-fechar" class="btn-secundario" aria-label="Fechar menu" autofocus>×</button>
             </header>
             <label for="buscar-funcao" class="sr-only">Buscar função no menu</label>
-            <input type="search" id="buscar-funcao" placeholder="Buscar função…" autocomplete="off" enterkeyhint="search">
+            <input type="search" id="buscar-funcao" placeholder="Buscar função ou ação…" autocomplete="off" enterkeyhint="search">
             <div id="resultados-funcao" hidden></div>
+            <details id="atalhos-pessoais">
+                <summary>Atalhos da tela Missão</summary>
+                <form id="form-atalhos">
+                    <p id="atalhos-dica">Escolha dois atalhos para este aparelho.</p>
+                    <div id="atalhos-opcoes" role="group" aria-labelledby="atalhos-dica"></div>
+                    <p id="atalhos-estado" role="status"></p>
+                    <div class="atalhos-acoes">
+                        <button type="button" id="atalhos-padrao" class="btn-secundario">Padrão</button>
+                        <button type="submit" class="btn-principal">Salvar</button>
+                    </div>
+                </form>
+            </details>
             <nav id="suiri-nav" aria-label="Navegação principal"></nav>
             <button type="button" id="suiri-menu-ranking" data-suiri-menu-acao="ranking" aria-haspopup="dialog" aria-controls="suiri-desempenho"><span aria-hidden="true">♜</span><span>Ranking</span></button>
             <button type="button" id="suiri-menu-empresa" data-tela-suiri="empresa" aria-controls="conteudo-minha-empresa" hidden><span aria-hidden="true">▥</span><span>Minha empresa</span></button>

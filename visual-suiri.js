@@ -37,9 +37,8 @@
     const drawNav=window.suiriDesenharNav;
     if(typeof drawNav==='function')window.suiriDesenharNav=function(...args){const out=drawNav.apply(this,args);decorateNavigation();return out;};
     function decorateCommercial() {
-        const tipos=['receber','operacao','painel'];
-        document.querySelectorAll('.suiri-kpis > div').forEach((card,i)=>{
-            if(!card.querySelector('.suiri-kpi-icone'))card.insertAdjacentHTML('afterbegin','<span class="suiri-kpi-icone" aria-hidden="true">'+icon(tipos[i])+'</span>');
+        document.querySelectorAll('[data-resumo-venda]').forEach(card=>{
+            if(!card.querySelector('.suiri-kpi-icone'))card.insertAdjacentHTML('afterbegin','<span class="suiri-kpi-icone" aria-hidden="true">'+icon(card.dataset.resumoVenda==='aberto'?'receber':'operacao')+'</span>');
         });
         document.querySelectorAll('.suiri-vazio > span:first-child').forEach(el=>el.innerHTML=icon(el.closest('#suiri-contatos-lista')?'painel':'receber'));
     }
@@ -134,6 +133,7 @@
         dialog.classList.remove('suiri-dialog-fallback');previousFocus?.focus();
     });
     document.getElementById('abrir-ajustes-marca')?.addEventListener('click',()=>window.alternarTelas('configuracoes'));
+    window.desenharIconeAtalho = (btn, nome) => btn.insertAdjacentHTML("afterbegin", icon(nome));
     for (const btn of document.querySelectorAll("[data-turno]")) {
         btn.insertAdjacentHTML("afterbegin", icon(btn.dataset.turno === "avisos" ? "aviso" : "compras"));
     }

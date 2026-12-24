@@ -351,6 +351,7 @@ function suiriTelasPermitidas() {
 }
 function suiriAtualizarAcoes() {
     const turno = suiriTelaAtual === 'operacao';
+    if (!turno) suiriEl('cartao-registro-ponto').open = false;
     const simples = !perfilAtual?.is_admin && !perfilAtual?.is_socio && !perfilAtual?.is_gerente
         && !['gestao','compras','contas','financeiro','fechar_caixa','relatorios'].some(window.podeSuiri);
     suiriEl('btn-tarefa-autonoma').classList.toggle('oculto',
@@ -484,6 +485,7 @@ function suiriTelasNoMenu() {
     return ordem.map(id => permitidas.find(tela => tela[0] === id)).filter(Boolean);
 }
 function suiriDesenharNav() {
+    window.atualizarAtalhosSuiri?.();
     const nav = suiriEl('suiri-nav'); if (!nav) return;
     const ranking = suiriEl('suiri-menu-ranking');
     nav.innerHTML = suiriTelasNoMenu().map(([id,,icone,nome]) => `<button type="button" data-tela-suiri="${id}" ${id === suiriTelaAtual ? 'aria-current="page"' : ''}><span aria-hidden="true">${icone}</span><span>${nome}</span></button>`).join('');
@@ -724,6 +726,35 @@ function suiriAtualizarAjustes() {
     window.suiriConfiguracoes?.atualizar();
 }
 let contextoComercial='',pedidoComercial=0;
+let consultaAnterior;
+function encerrarResumoVenda(){
+    consultaAnterior=undefined;
+    suiriEl('comercial-temporario').hidden=true;
+    suiriEl('comercial-consulta').hidden=false;
+    document.querySelectorAll('[data-resumo-venda]').forEach(b=>b.setAttribute('aria-pressed','false'));
+}
+function exibirResumoVenda(filtro){
+    if (!suiriComercial() || contextoComercial!==JSON.stringify([usuarioAtual?.id,empresaAtualId])) return;
+    if (!consultaAnterior) {
+        const {pessoa,filtro,busca,inicio,fim}=suiriEstado;
+        consultaAnterior={pessoa,filtro,busca,inicio,fim,modo:suiriEl('comercial-periodo').value};
+    }
+    // Os totais incluem vendas antigas. A consulta temporária não altera o período salvo.
+    const consulta=filtro ? {filtro,pessoa:'',busca:'',modo:'todos'} : consultaAnterior;
+    suiriEstado.filtro=suiriEl('comercial-situacao').value=consulta.filtro;
+    suiriEstado.busca=suiriEl('comercial-busca').value=consulta.busca;
+    suiriEstado.pessoa=consulta.pessoa;
+    aplicarPeriodoComercial(consulta.modo,consulta);
+    suiriEl('comercial-opcoes').open=consulta.modo==='personalizado';
+    suiriEl('comercial-temporario').hidden=!filtro;
+    suiriEl('comercial-consulta').hidden=!!filtro;
+    suiriEl('comercial-exportar').setAttribute('aria-expanded','false');
+    document.querySelectorAll('[data-resumo-venda]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.resumoVenda===filtro)));
+    if (!filtro) consultaAnterior=undefined;
+    suiriTab('receber');
+    suiriRenderComercial();
+}
+
 function aplicarPeriodoComercial(modo,preferencia){
     const campo=suiriEl('comercial-periodo');
     if(!campo||!window.suiriVisao)return;
@@ -736,6 +767,11 @@ window.carregarComercialSuiri = async function() {
     if (!suiriComercial()) return;
     const ctx=JSON.stringify([usuarioAtual?.id,empresaAtualId]), pedido=++pedidoComercial;
     if(ctx!==contextoComercial){
+        encerrarResumoVenda();
+        suiriEl('comercial-opcoes').open=false;
+        suiriEl('contato-busca').value='';
+        suiriEl('contato-filtro').value='cliente';
+        suiriTab('receber');
         contextoComercial=ctx;Object.assign(suiriEstado,{contatos:[],vendas:[],recebimentos:[],filtro:'aberto',pessoa:'',busca:''});
         suiriEl('comercial-situacao').value='aberto';suiriEl('comercial-busca').value='';suiriEl('filtro-comercial-pessoa').replaceChildren(new Option('Todos os clientes',''));
         const salvo=window.suiriVisao?.ler('comercial');
@@ -784,11 +820,13 @@ function suiriRenderComercial() {
     suiriEl('suiri-total-atrasado').textContent=suiriMoeda(abertas.filter(v=>suiriStatusVenda(v)==='atrasada').reduce((s,v)=>s+suiriSaldo(v),0));
     suiriEl('suiri-total-clientes').textContent=clientes.length;
     const vendas=suiriVendasFiltradas();
+    suiriEl('comercial-quantidade').textContent=consultaAnterior
+        ? vendas.length+(vendas.length===1?' venda':' vendas') : '';
     suiriEl('suiri-vendas-lista').innerHTML = vendas.length ? vendas.map(v=> {
         const cliente=suiriEstado.contatos.find(c=>String(c.id)===String(v.contato_id)); const status=suiriStatusVenda(v), saldo=suiriSaldo(v);
         const recs=suiriEstado.recebimentos.filter(r=>String(r.venda_id)===String(v.id));
         return `<article class="comercial-card"><div class="comercial-card-top"><div><strong>${esc(cliente?.nome || 'Cliente arquivado')}</strong><p>Venda em ${suiriData(v.data_venda)} · vence ${suiriData(v.vencimento)}</p></div><span class="situacao situacao-${status}">${{paga:'Recebida',aberta:'Em aberto',atrasada:'Em atraso',cancelada:'Cancelada'}[status]}</span></div><div class="comercial-valores"><span>Total <b>${suiriMoeda(v.total_centavos)}</b></span><span>Saldo <b>${suiriMoeda(v.cancelada_em?0:saldo)}</b></span></div><p>${esc(v.observacao || '')}</p><details><summary>Itens e histórico de pagamentos</summary><ul>${(v.itens || []).map(i=>`<li>${esc(i.quantidade)} × ${esc(i.descricao)} — ${suiriMoeda(i.valor_centavos)} por unidade</li>`).join('')}</ul>${recs.length?recs.map(r=>`<div class="historico-recebimento">${suiriData(r.data_recebimento)} · ${suiriMoeda(r.valor_centavos)} · ${esc(r.forma)} ${r.estornado_em?'<b>Estornado</b>':perfilAtual?.is_admin?`<button type="button" class="btn-texto" data-suiri-acao="estornar" data-id="${esc(r.id)}">Estornar</button>`:''}<p>${esc(r.observacao || '')}</p></div>`).join(''):'<p>Nenhum recebimento registrado.</p>'}${!v.cancelada_em && !recs.some(r=>!r.estornado_em) && perfilAtual?.is_admin?`<button type="button" class="btn-texto perigo" data-suiri-acao="cancelar-venda" data-id="${esc(v.id)}">Cancelar venda</button>`:''}</details>${!v.cancelada_em && saldo>0?`<button type="button" class="btn-principal" data-suiri-acao="receber" data-id="${esc(v.id)}">Registrar recebimento</button>`:''}</article>`;
-    }).join('') : '<div class="suiri-vazio"><span>↗</span><strong>Nenhuma venda neste filtro</strong><p>Cadastre um cliente e registre sua primeira venda.</p></div>';
+    }).join('') : '<div class="suiri-vazio"><span>↗</span><strong>Nenhuma venda neste filtro</strong><p>Confira o período, o cliente e a situação da venda.</p></div>';
     suiriRenderContatos();
 }
 function suiriRenderContatos() {
@@ -907,7 +945,72 @@ function suiriMontarUI() {
             <div data-suiri-cena aria-hidden="true"></div>
         </div>
         <label class="suiri-ajuste"><div><strong>Abrir menu com um gesto</strong><p>Deslize para a direita para abrir o menu e para a esquerda para fechar.</p></div><input type="checkbox" id="suiri-gestos"></label><div class="suiri-ajuste"><div><strong id="ajustes-empresa-nome">Sua empresa</strong><p id="ajustes-empresa-cnpj"></p></div><button type="button" class="btn-secundario" data-suiri-admin onclick="window.abrirModalPerfilEmpresa()">Editar empresa</button></div><section id="suiri-ranking-ajustes" data-suiri-admin hidden><label class="suiri-ajuste"><strong>Progresso e ranking da equipe</strong><input id="suiri-ranking-habilitado" type="checkbox" aria-describedby="suiri-ranking-config-status" disabled></label><p id="suiri-ranking-config-status" class="status-texto" role="status"></p></section><button type="button" class="btn-secundario" onclick="fazerLogoff()">Sair da conta</button><div class="suiri-zona-exclusao"><h3>Exclusões definitivas</h3><p>Leia a confirmação com atenção. O último administrador precisa transferir a administração antes de excluir somente sua conta.</p><button type="button" class="btn-erro" data-suiri-acao="excluir-conta">Excluir minha conta</button><div data-suiri-admin><p>Excluir a empresa remove os dados do aplicativo e as contas de todos os membros vinculados.</p><button type="button" class="btn-erro" data-suiri-acao="excluir-empresa">Excluir empresa e todos os acessos</button></div></div><p id="fila-antiga-aviso" class="oculto">Há dados de uma fila offline antiga neste aparelho. Eles foram preservados e não serão enviados automaticamente, pois não registravam o dono da conta.</p></section></main>`);
-    suiriEl('conteudo-gestao-compras-contas').insertAdjacentHTML('afterbegin',`<section id="comercial-suiri" class="painel-unificado-bloco"><div class="comercial-cabecalho"><div><h2>Vendas e recebimentos</h2></div><button type="button" class="btn-principal" data-suiri-acao="nova-venda">+ Nova venda</button></div><div class="suiri-kpis"><div><span>A receber · total</span><strong id="suiri-total-receber">—</strong></div><div><span>Em atraso · total</span><strong id="suiri-total-atrasado">—</strong></div><div><span>Clientes ativos</span><strong id="suiri-total-clientes">—</strong></div></div><div class="suiri-tabs" role="tablist" aria-label="Gestão comercial"><button type="button" role="tab" data-comercial-tab="receber" aria-selected="true">↗ Contas a receber</button><button type="button" role="tab" data-comercial-tab="contatos" aria-selected="false">♧ Clientes e fornecedores</button></div><p id="comercial-status" role="status"></p><div data-comercial-painel="receber"><div class="suiri-filtros"><label class="sr-only" for="comercial-busca">Buscar vendas</label><input id="comercial-busca" placeholder="Buscar cliente ou produto…"><select id="comercial-situacao" aria-label="Situação"><option value="aberto">Em aberto</option><option value="atrasada">Em atraso</option><option value="paga">Recebidas</option><option value="cancelada">Canceladas</option><option value="todas">Todas</option></select><select id="filtro-comercial-pessoa" aria-label="Cliente"></select><select id="comercial-periodo" aria-label="Período das vendas"><option value="mes">Mês atual</option><option value="hoje">Hoje</option><option value="semana">Semana atual</option><option value="ano">Ano atual</option><option value="todos">Todo o período</option><option value="personalizado">Personalizado</option></select></div><div id="comercial-filtro-avancado"></div><details class="suiri-detalhes"><summary>Período e exportação</summary><div class="suiri-filtros"><label>Vendas de<input type="date" id="comercial-inicio"></label><label>Até<input type="date" id="comercial-fim"></label><button type="button" class="btn-secundario" data-suiri-acao="csv">↓ Planilha CSV</button><button type="button" class="btn-secundario" data-suiri-acao="pdf-comercial">▥ Relatório PDF</button></div></details><div id="suiri-vendas-lista"></div></div><div data-comercial-painel="contatos" class="oculto"><div class="suiri-filtros"><select id="contato-filtro" aria-label="Tipo de cadastro"><option value="cliente">Clientes</option><option value="fornecedor">Fornecedores</option></select><input id="contato-busca" placeholder="Buscar nome, documento ou telefone…" aria-label="Buscar contato"><button type="button" class="btn-principal" data-suiri-acao="novo-contato">+ Cadastrar</button></div><div id="suiri-contatos-lista"></div></div></section><div class="suiri-atalhos" aria-label="Seções de Gestão"><button type="button" data-atalho-suiri="comercial">Vendas e recebimentos</button><button type="button" data-atalho-suiri="pagar">Contas a pagar</button><button type="button" data-atalho-suiri="compras">Compras</button><button type="button" data-atalho-suiri="caixa">Caixa</button></div>`);
+    suiriEl('conteudo-gestao-compras-contas').insertAdjacentHTML('afterbegin',`
+        <section id="comercial-suiri" class="painel-unificado-bloco">
+            <div class="comercial-cabecalho">
+                <div><h2>Recebimentos</h2><small>Todo o período</small></div>
+                <button type="button" class="btn-principal" data-suiri-acao="nova-venda">+ Nova venda</button>
+            </div>
+            <div class="suiri-kpis" role="group" aria-label="Ver vendas de todo o período">
+                <button type="button" data-resumo-venda="aberto" aria-controls="suiri-vendas-lista">
+                    <span>A receber</span><strong id="suiri-total-receber">—</strong>
+                </button>
+                <button type="button" data-resumo-venda="atrasada" aria-controls="suiri-vendas-lista">
+                    <span>Em atraso</span><strong id="suiri-total-atrasado">—</strong>
+                </button>
+            </div>
+            <div class="suiri-tabs" role="tablist" aria-label="Gestão comercial">
+                <button type="button" role="tab" data-comercial-tab="receber" aria-selected="true">↗ Vendas</button>
+                <button type="button" role="tab" data-comercial-tab="contatos" aria-selected="false">♧ Clientes e fornecedores</button>
+            </div>
+            <p id="comercial-status" role="status"></p>
+            <div data-comercial-painel="receber">
+                <div class="vendas-temporarias" id="comercial-temporario" hidden>
+                    <button type="button" id="comercial-restaurar">Voltar</button>
+                    <span role="status" id="comercial-quantidade"></span>
+                    <button type="button" id="comercial-exportar" aria-controls="comercial-consulta" aria-expanded="false">Exportar</button>
+                </div>
+                <div class="vendas-consulta" id="comercial-consulta">
+                    <input type="search" id="comercial-busca" placeholder="Buscar cliente ou produto" aria-label="Buscar vendas por cliente ou produto">
+                    <select id="comercial-situacao" aria-label="Situação">
+                        <option value="aberto">Em aberto</option><option value="atrasada">Em atraso</option>
+                        <option value="paga">Recebidas</option><option value="cancelada">Canceladas</option>
+                        <option value="todas">Todas</option>
+                    </select>
+                    <select id="comercial-periodo" aria-label="Período das vendas">
+                        <option value="mes">Mês atual</option><option value="hoje">Hoje</option>
+                        <option value="semana">Semana atual</option><option value="ano">Ano atual</option>
+                        <option value="todos">Todo o período</option><option value="personalizado">Personalizado</option>
+                    </select>
+                    <select id="filtro-comercial-pessoa" aria-label="Cliente"></select>
+                    <details class="suiri-detalhes" id="comercial-opcoes">
+                        <summary>Datas e exportação</summary>
+                        <div class="suiri-filtros">
+                            <label>Vendas de<input type="date" id="comercial-inicio"></label>
+                            <label>Até<input type="date" id="comercial-fim"></label>
+                            <button type="button" class="btn-secundario" data-suiri-acao="csv">Baixar CSV</button>
+                            <button type="button" class="btn-secundario" data-suiri-acao="pdf-comercial">Baixar PDF</button>
+                        </div>
+                    </details>
+                </div>
+                <div id="suiri-vendas-lista"></div>
+            </div>
+            <div data-comercial-painel="contatos" class="oculto">
+                <p class="comercial-ativos">Clientes ativos <strong id="suiri-total-clientes">—</strong></p>
+                <div class="suiri-filtros">
+                    <select id="contato-filtro" aria-label="Tipo de cadastro"><option value="cliente">Clientes</option><option value="fornecedor">Fornecedores</option></select>
+                    <input id="contato-busca" placeholder="Nome, documento ou telefone" aria-label="Buscar contato">
+                    <button type="button" class="btn-principal" data-suiri-acao="novo-contato">+ Cadastrar</button>
+                </div>
+                <div id="suiri-contatos-lista"></div>
+            </div>
+        </section>
+        <nav class="suiri-atalhos" aria-label="Seções de Gestão">
+            <button type="button" data-atalho-suiri="comercial" aria-label="Vendas e recebimentos">Vendas</button>
+            <button type="button" data-atalho-suiri="pagar" aria-label="Contas a pagar">A pagar</button>
+            <button type="button" data-atalho-suiri="compras">Compras</button>
+            <button type="button" data-atalho-suiri="caixa">Caixa</button>
+        </nav>`);
     suiriEl('form-lancar-vale')?.addEventListener('submit', event => {
         event.preventDefault();
         window.lancarVale();
@@ -953,13 +1056,27 @@ function suiriMontarUI() {
     });
     suiriEl('cardapio-texto').addEventListener('input',()=>{suiriImportacao=[];suiriEl('btn-importar-cardapio').disabled=true;suiriEl('cardapio-preview').textContent='Texto alterado. Revise novamente antes de importar.';});
     for(const id of ['contato-busca','contato-filtro'])suiriEl(id).addEventListener('input',suiriRenderContatos);
+    for (const b of document.querySelectorAll('[data-resumo-venda]')) {
+        b.addEventListener('click',()=>exibirResumoVenda(b.getAttribute('aria-pressed')==='true'?'':b.dataset.resumoVenda));
+    }
+    suiriEl('comercial-restaurar').addEventListener('click',()=>{
+        if (consultaAnterior) exibirResumoVenda('');
+    });
+    suiriEl('comercial-exportar').addEventListener('click',e=>{
+        if (!consultaAnterior || !suiriComercial()) return;
+        const abrir=suiriEl('comercial-consulta').hidden;
+        suiriEl('comercial-consulta').hidden=!abrir;
+        suiriEl('comercial-opcoes').open=abrir;
+        e.currentTarget.setAttribute('aria-expanded',String(abrir));
+    });
     const filtros={'comercial-busca':'busca','comercial-situacao':'filtro','filtro-comercial-pessoa':'pessoa','comercial-inicio':'inicio','comercial-fim':'fim'};
     for(const [id,chave]of Object.entries(filtros))suiriEl(id).addEventListener('input',e=>{
+        encerrarResumoVenda();
         suiriEstado[chave]=e.target.value;
         if(id==='comercial-inicio'||id==='comercial-fim'){suiriEl('comercial-periodo').value='personalizado';window.suiriVisao?.salvar('comercial',{modo:'personalizado',inicio:suiriEstado.inicio,fim:suiriEstado.fim});}
         suiriRenderComercial();
     });
-    suiriEl('comercial-periodo').addEventListener('change',e=>{const modo=e.target.value;if(modo!=='personalizado')aplicarPeriodoComercial(modo);else suiriEl('comercial-inicio').closest('details').open=true;window.suiriVisao?.salvar('comercial',{modo,inicio:suiriEstado.inicio,fim:suiriEstado.fim});suiriRenderComercial();});
+    suiriEl('comercial-periodo').addEventListener('change',e=>{encerrarResumoVenda();const modo=e.target.value;if(modo!=='personalizado')aplicarPeriodoComercial(modo);else suiriEl('comercial-inicio').closest('details').open=true;window.suiriVisao?.salvar('comercial',{modo,inicio:suiriEstado.inicio,fim:suiriEstado.fim});suiriRenderComercial();});
     suiriEl('venda-itens').addEventListener('input',suiriRecalcularVenda);
     suiriEl('venda-itens').addEventListener('change',e=>{
         if(e.target.name!=='descricao')return;const item=cacheCardapioConsumo.find(i=>i.nome_item.toLowerCase()===e.target.value.trim().toLowerCase());
@@ -1114,7 +1231,7 @@ document.addEventListener('click',e=>{
             const c=suiriEstado.contatos.find(c=>String(c.id)===String(id));if(!confirm(`${c.ativo?'Arquivar':'Reativar'} ${c.nome}? Seu histórico será preservado.`))return;
             await suiriDB(cliente.from('suiri_contatos').update({ativo:!c.ativo}).eq('id',id));await window.carregarComercialSuiri();
         }else if(acao==='historico'){
-            suiriEstado.pessoa=id;suiriEstado.filtro='todas';suiriEstado.busca='';suiriEstado.inicio='';suiriEstado.fim='';
+            encerrarResumoVenda();suiriEstado.pessoa=id;suiriEstado.filtro='todas';suiriEstado.busca='';suiriEstado.inicio='';suiriEstado.fim='';
             suiriEl('comercial-situacao').value='todas';suiriEl('comercial-periodo').value='todos';for(const campo of ['comercial-inicio','comercial-fim','comercial-busca'])suiriEl(campo).value='';suiriTab('receber');suiriRenderComercial();
         }else if(acao==='adicionar-linha')window.adicionarLinhaVendaSuiri();
         else if(acao==='remover-linha'){btn.closest('.venda-item-linha').remove();suiriRecalcularVenda();}

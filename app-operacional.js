@@ -114,7 +114,9 @@ window.atualizarVisibilidadePonto = function(saidaPendente = false) {
     const aberto = registroPontoAtual?.id && registroPontoAtual.perfil_id === usuarioAtual?.id
         && String(registroPontoAtual.empresa_id) === String(empresaAtualId) && registroPontoAtual.horario_entrada
         && !registroPontoAtual.horario_saida;
-    document.getElementById('cartao-registro-ponto')?.classList.toggle('oculto', dispensado);
+    const cartao = document.getElementById('cartao-registro-ponto');
+    cartao.classList.toggle('oculto', dispensado);
+    if (dispensado) cartao.open = false;
     document.getElementById('btn-ponto-encerrar-anterior')?.classList.toggle('oculto', !(dispensado && aberto && !saidaPendente));
 };
 
@@ -153,7 +155,7 @@ window.carregarStatusPonto = async function() {
     const dataTurno = document.getElementById("data-turno");
     if (dataTurno) {
         dataTurno.dateTime = hoje;
-        dataTurno.textContent = new Date(hoje + "T12:00:00").toLocaleDateString("pt-BR", {weekday:"short", day:"numeric", month:"short"});
+        dataTurno.textContent = new Date(hoje + "T12:00:00").toLocaleDateString("pt-BR", {weekday:"short", day:"2-digit", month:"2-digit"});
     }
     const btnPontoEntrada = document.getElementById('btn-ponto-entrada');
     const btnPontoSaida = document.getElementById('btn-ponto-saida');
@@ -164,6 +166,7 @@ window.carregarStatusPonto = async function() {
     btnPontoEntrada.classList.add('oculto');
     btnPontoSaida.classList.add('oculto');
     btnDescanso.classList.add('oculto');
+    delete statusPonto.dataset.pausa;
 
     if (perfilAtual?.suiri_livre_ponto === false && !(data?.[0]?.id && data[0].horario_entrada && !data[0].horario_saida)) {
         registroPontoAtual = null;
@@ -198,16 +201,17 @@ window.carregarStatusPonto = async function() {
         } else {
             if (!registroPontoAtual.horario_saida) {
                 const horaEntrada = new Date(registroPontoAtual.horario_entrada).toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
-                statusPonto.innerHTML = `Em operação desde as <strong style="color:var(--cor-primaria);">${horaEntrada}</strong>`;
+                statusPonto.textContent = entradaPendente ? `Entrada ${horaEntrada} · A sincronizar` : `Entrada às ${horaEntrada}`;
                 btnPontoSaida.classList.remove('oculto');
                 if (registroPontoAtual.id && registroPontoAtual.horario_entrada && registroPontoAtual.status_turno === 'presente'
                     && Array.isArray(registroPontoAtual.suiri_descansos)) {
                     const descanso = descansoAberto(registroPontoAtual);
-                    btnDescanso.textContent = descanso ? 'Retomar turno' : 'Iniciar pausa';
+                    btnDescanso.textContent = descanso ? 'Retomar turno' : 'Pausar turno';
                     btnDescanso.classList.remove('oculto');
                     if (descanso) {
                         const hora = new Date(descanso.inicio).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'});
-                        statusPonto.textContent = `Em descanso desde as ${hora}.`;
+                        statusPonto.dataset.pausa = 'sim';
+                        statusPonto.textContent = `Em descanso · ${hora}`;
                     }
                 }
             } else {
@@ -225,7 +229,7 @@ window.carregarStatusPonto = async function() {
         registroPontoAtual = { status_turno: 'folga' };
     } else {
         registroPontoAtual = null;
-        statusPonto.textContent = 'Sem entrada registrada hoje.';
+        statusPonto.textContent = 'Registrar entrada';
         btnPontoEntrada.classList.remove('oculto');
     }
 };
@@ -317,6 +321,7 @@ async function registrarPonto(evento, saida) {
             window.mostrarToast(res.offline ? 'Saída salva no aparelho. Aguardando sincronização.'
                 : ehFreelance ? 'Turno encerrado. Diária submetida à aprovação.' : 'Saída registrada.');
         }
+        document.getElementById('cartao-registro-ponto').open = false;
         await window.carregarStatusPonto();
         if (saida && typeof window.carregarAvisos === 'function') window.carregarAvisos();
         if (typeof window.carregarPainelAoVivo === 'function') window.carregarPainelAoVivo();
@@ -336,7 +341,7 @@ document.getElementById('btn-ponto-descanso')?.addEventListener('click', async e
         || turno.horario_saida || !Array.isArray(turno.suiri_descansos)) return;
 
     const iniciar = !descansoAberto(turno);
-    const acao = iniciar ? 'Iniciar descanso' : 'Finalizar descanso';
+    const acao = iniciar ? 'Pausar turno' : 'Retomar turno';
     if (!await confirmarOperacaoSuiri(iniciar
         ? 'Tem certeza que quer iniciar o momento de descanso?'
         : 'Tem certeza que quer finalizar o momento de descanso?', acao)) return;
@@ -350,6 +355,7 @@ document.getElementById('btn-ponto-descanso')?.addEventListener('click', async e
         if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
         if (error?.code === '40001') await window.carregarStatusPonto();
         if (error) throw error;
+        document.getElementById('cartao-registro-ponto').open = false;
         await window.carregarStatusPonto();
         window.mostrarToast(iniciar ? 'Momento de descanso iniciado.' : 'Momento de descanso finalizado.');
         if (typeof window.carregarPainelAoVivo === 'function') window.carregarPainelAoVivo();
@@ -570,6 +576,7 @@ function mostrarFormularioTarefa(tarefa, aberto) {
     if (!form || !btn) return;
     form.classList.toggle('oculto', !aberto);
     btn.textContent = aberto ? 'Fechar formulário' : 'Delegar tarefa';
+    btn.setAttribute('aria-expanded', String(aberto));
     btn.classList.toggle('oculto', !window.podeSuiri('tarefas'));
     if (!aberto) return;
 
@@ -807,7 +814,8 @@ function participaDaMissao(tarefa) {
 }
 
 function checklistDaTarefa(id) {
-    return document.getElementById(`card-tarefa-${id}`)?.querySelector('.missao-detalhes');
+    return window.filtroTurno?.ficha(id)?.querySelector('.missao-detalhes')
+        || document.getElementById(`card-tarefa-${id}`)?.querySelector('.missao-detalhes');
 }
 
 function confirmarTarefa(tarefa, finalizar) {
@@ -1177,6 +1185,7 @@ window.toggleCategoriaTarefas = function(idLista, btn) {
     container.classList.toggle('oculto', !abrir);
     btn.setAttribute('aria-expanded', String(abrir));
 
+    window.filtroTurno?.selecionarVisivel();
     if (usuarioAtual?.id && !window.filtroTurno?.ativo()) {
         try {
             window.localStorage.setItem(chaveCategoriaMissao(idLista), abrir ? 'aberto' : 'fechado');
@@ -1417,7 +1426,7 @@ window.carregarTarefas = async function({atualizarPainel = true, atualizarHistor
     }
     window.verificarReinicioTarefasRecorrentes?.();
     window.desenharTarefas(cacheTarefas);
-    if (!window.filtroTurno?.ativo()) window.aplicarEstadoSanfonasTarefas();
+    if (!window.filtroTurno) window.aplicarEstadoSanfonasTarefas();
     window.suiriCentral?.carregar();
 
     const painel = document.getElementById('conteudo-painel-ao-vivo');
@@ -1425,6 +1434,7 @@ window.carregarTarefas = async function({atualizarPainel = true, atualizarHistor
 };
 
 window.abrirChecklistMissao = function(id) {
+    if (window.filtroTurno?.destacar(id)) return;
     if (window.suiriMissaoFoco?.abrir(id)) return;
     const detalhes = checklistDaTarefa(id);
     if (!detalhes) return;
@@ -1509,29 +1519,25 @@ function renderizarChecklistMissao(tarefa, podeRegistrar) {
     const subitens = Array.isArray(tarefa.subitens) ? tarefa.subitens : [];
     const tarefaJS = window.atributoJS(tarefa.id);
     const contagemPorPessoa = new Map();
-    let totalFeitos = 0;
     const itens = subitens.map(subitem => {
         const {concluido, feito_por: autor} = subitem;
-        if (concluido) {
-            totalFeitos++;
-            if (autor) contagemPorPessoa.set(autor, (contagemPorPessoa.get(autor) || 0) + 1);
-        }
+        if (concluido && autor) contagemPorPessoa.set(autor, (contagemPorPessoa.get(autor) || 0) + 1);
         const textoItem = esc(subitem.texto) + (itemObrigatorio(tarefa, subitem) ? '' : '<small class="missao-item-opcional">Opcional</small>');
-        const andamento = concluido || subitem.iniciado_em ? esc(dadosHistoricosSubitem(subitem)) : '';
+        const andamento = concluido || subitem.iniciado_em ? esc(dadosHistoricosSubitem(subitem)).replace(/(\d) (s|min|h)\b/g, '$1 $2') : '';
         const rotulo = `<span><span class="missao-item-marca" aria-hidden="true"></span>${textoItem}${andamento ? `<small>${andamento}</small>` : ''}</span>`;
         const podeReabrir = autor === usuarioAtual.id;
         if (!podeRegistrar || (concluido && !podeReabrir)) {
             return `<li><span aria-label="${concluido ? 'Feito' : 'Pendente'}">${concluido ? '✓' : '○'}</span>${rotulo}</li>`;
         }
         const acao = concluido ? 'reabrir_item' : subitem.iniciado_em ? 'concluir_item' : 'iniciar_item';
-        const nomeAcao = concluido ? 'Fazer novamente' : subitem.iniciado_em ? 'Finalizar' : 'Iniciar';
+        const nomeAcao = concluido ? 'Refazer' : subitem.iniciado_em ? 'Finalizar' : 'Iniciar';
         return `<li class="missao-item-interativo">${rotulo}
             <button type="button" class="btn-acao missao-acao-item" data-acao="${acao}" data-subitem="${esc(subitem.id)}"
                 aria-label="${nomeAcao} subtarefa: ${esc(subitem.texto)}"
                 onclick="window.acaoTarefaSuiri(${tarefaJS}, '${acao}', ${window.atributoJS(subitem.id)}, this)">${nomeAcao}</button>
         </li>`;
     }).join('');
-    return {itens, totalFeitos, contagemPorPessoa};
+    return {itens, contagemPorPessoa};
 }
 
 function instrucaoDaMissao(tarefa) {
@@ -1551,33 +1557,38 @@ function somarDiasDeRotina(data, dias) {
     return dia.toISOString().slice(0, 10);
 }
 
-function configurarPrazoMissao(card, tarefa, pausada) {
+function configurarPrazoMissao(dados, tarefa, pausada) {
     const inicio = Date.parse(tarefa.suiri_pontos_inicio || tarefa.hora_inicio);
     if (tarefa.status !== 'em_andamento' || !Number.isFinite(inicio)) return false;
-    card.dataset.inicioPrazoMissao = String(inicio);
+    dados.inicioPrazoMissao = String(inicio);
     const limite = tarefa.horario_limite_alerta?.slice(0, 5);
     if (limite) {
         const [data, hora] = relogioOperacao.format(inicio).split(' ');
         const previsto = tarefa.suiri_inicio_previsto?.slice(0, 5);
         const diaLimite = previsto && limite < previsto && hora.slice(0, 5) >= previsto
             ? somarDiasDeRotina(data, 1) : data;
-        card.dataset.limiteMissao = diaLimite + ' ' + limite + ':00';
+        dados.limiteMissao = diaLimite + ' ' + limite + ':00';
     }
     const estimativa = Date.parse(tarefa.suiri_prazo_execucao);
     if (!pausada && Number.isFinite(estimativa)) {
-        card.dataset.prazoExecucao = String(estimativa + (Number(tarefa.suiri_pausa_total_ms) || 0));
+        dados.prazoExecucao = String(estimativa + (Number(tarefa.suiri_pausa_total_ms) || 0));
     }
-    return !!(card.dataset.limiteMissao || card.dataset.prazoExecucao);
+    return !!(dados.limiteMissao || dados.prazoExecucao);
+}
+
+function situacaoPrazoMissao(dados, agora, horarioOperacao) {
+    const iniciou = agora >= Number(dados.inicioPrazoMissao);
+    const limite = dados.limiteMissao;
+    const passouLimite = iniciou && !!limite && horarioOperacao >= limite;
+    const minutos = Math.floor((agora - Number(dados.prazoExecucao)) / 60000);
+    const atrasada = passouLimite || iniciou && minutos >= 0;
+    return {passouLimite, limite, minutos, atrasada};
 }
 
 function atualizarAlertaMissao(card, agora, horarioOperacao) {
     const aviso = card.querySelector('.suiri-prazo-aviso');
     if (!aviso) return;
-    const iniciou = agora >= Number(card.dataset.inicioPrazoMissao);
-    const limite = card.dataset.limiteMissao;
-    const passouLimite = iniciou && !!limite && horarioOperacao >= limite;
-    const minutos = Math.floor((agora - Number(card.dataset.prazoExecucao)) / 60000);
-    const atrasada = passouLimite || iniciou && minutos >= 0;
+    const {passouLimite, limite, minutos, atrasada} = situacaoPrazoMissao(card.dataset, agora, horarioOperacao);
     card.classList.toggle('tarefa-atrasada-alerta', atrasada);
     aviso.hidden = !atrasada;
     card.querySelector('.btn-whats')?.classList.toggle('oculto', !passouLimite);
@@ -1598,6 +1609,7 @@ window.desenharTarefas = function(tarefas) {
     const horarioOperacao = relogioOperacao.format(agora);
 
     const tarefasFiltradas = tarefas.filter(missaoVisivel);
+    window.filtroTurno?.antesDeDesenhar();
 
     const detalhesAbertos = new Set([...document.querySelectorAll('#lista-tarefas .missao-detalhes[open]')]
         .map(detalhe => detalhe.closest('.cartao-lista').id));
@@ -1628,14 +1640,12 @@ window.desenharTarefas = function(tarefas) {
     tarefasFiltradas.forEach(tarefa => {
         const card = document.createElement('div');
         card.id = `card-tarefa-${tarefa.id}`;
-        window.filtroTurno?.indexar(card, tarefa);
-        
         const responsavelNome = window.obterNomeColaborador(tarefa.assumido_por, '');
         const ajudantesLista = Array.isArray(tarefa.ajudantes) ? tarefa.ajudantes : [];
         
         const limite = tarefa.horario_limite_alerta?.slice(0, 5);
         const pausada = tarefa.status === 'em_andamento' && !!tarefa.suiri_pausa_inicio;
-        const temPrazo = configurarPrazoMissao(card, tarefa, pausada);
+        const temPrazo = configurarPrazoMissao(card.dataset, tarefa, pausada);
 
         const concluida = tarefa.status === 'concluida';
         const aguardaAprovacao = tarefa.status === 'aguardando_aprovacao';
@@ -1650,19 +1660,18 @@ window.desenharTarefas = function(tarefas) {
         const podeRegistrar = emAndamento && !pausada && participa;
         const mostrarProgresso = emAndamento && subitens.length && (participa || podeGerirTarefas);
         if (mostrarProgresso) card.dataset.progressoTarefa = tarefa.id;
-        const temObrigatoriosPendentes = subitens.some(item => itemObrigatorio(tarefa, item) && !item.concluido);
+        const pendentes = subitens.filter(item => itemObrigatorio(tarefa, item) && !item.concluido).length;
+        const temObrigatoriosPendentes = pendentes > 0;
         let textoStatus = '';
         let acoes = '';
         if (emAndamento) {
             const nomesAjudantes = ajudantesLista.map(id => window.obterNomeColaborador(id, 'Colega')).join(', ');
             textoStatus = `${pausada ? 'Pausada · com' : 'Com'} ${esc([responsavelNome || 'a equipe', nomesAjudantes].filter(Boolean).join(' · '))}`;
             if (tarefa.assumido_por === usuarioAtual.id) {
-                if (!pausada) {
-                    acoes = temObrigatoriosPendentes
-                        ? `<button type="button" class="btn-acao btn-iniciar" onclick="window.abrirChecklistMissao(${tarefaJS})">Continuar</button>`
-                        : `<button type="button" class="btn-acao btn-concluir" onclick="window.concluirTarefa(${tarefaJS})">Finalizar tarefa</button>`;
+                if (!pausada && !temObrigatoriosPendentes) {
+                    acoes = `<button type="button" class="btn-acao btn-concluir" onclick="window.concluirTarefa(${tarefaJS})">Finalizar tarefa</button>`;
                 }
-                acoes += `<button type="button" class="btn-secundario" onclick="window.acaoTarefaSuiri(${tarefaJS}, '${pausada ? 'retomar' : 'pausar'}', null, this)">${pausada ? 'Retomar' : 'Pausar'}</button>`;
+                acoes += `<button type="button" class="btn-secundario" onclick="window.acaoTarefaSuiri(${tarefaJS}, '${pausada ? 'retomar' : 'pausar'}', null, this)">${pausada ? 'Retomar tarefa' : 'Pausar tarefa'}</button>`;
             }
             if (podeUnirMissao(tarefa)) {
                 acoes += `<button type="button" class="btn-secundario" onclick="window.entrarComoAjudante(${tarefaJS}, this)">Unir-se</button>`;
@@ -1699,13 +1708,15 @@ window.desenharTarefas = function(tarefas) {
             }
         }
 
-        const {itens, totalFeitos, contagemPorPessoa} = renderizarChecklistMissao(tarefa, podeRegistrar);
+        const {itens, contagemPorPessoa} = renderizarChecklistMissao(tarefa, podeRegistrar);
         const relatoColaborativo = contagemPorPessoa.size > 1
             ? [...contagemPorPessoa].map(([id, total]) => `${esc(window.obterNomeColaborador(id))} · ${total} de ${subitens.length}`).join(' / ')
             : '';
-        const detalhesRotulo = subitens.length
-            ? `Detalhes · ${emAberto ? totalFeitos + ' de ' : ''}${subitens.length} ${subitens.length === 1 ? 'item' : 'itens'}`
-            : 'Detalhes';
+        const faltam = pendentes === 1 ? 'Falta 1 etapa obrigatória' : `Faltam ${pendentes} etapas obrigatórias`;
+        const etapas = subitens.length === 1 ? '1 etapa' : `${subitens.length} etapas`;
+        const descricaoEtapas = !emAndamento ? (subitens.length ? etapas : '')
+            : temObrigatoriosPendentes ? faltam
+            : pausada ? '' : tarefa.assumido_por === usuarioAtual.id ? 'Pronta para finalizar' : subitens.some(i => itemObrigatorio(tarefa,i)) ? 'Obrigatórias concluídas' : '';
         const setor = tarefa.setor_destinado && tarefa.setor_destinado !== 'todos'
             ? window.suiriSegmentos?.rotulo(tarefa.setor_destinado) ?? tarefa.setor_destinado : '';
         const destinatario = tarefa.destinado_a ? window.obterNomeColaborador(tarefa.destinado_a, '') : '';
@@ -1725,8 +1736,8 @@ window.desenharTarefas = function(tarefas) {
             const colabAlvo = idAlvo ? mapaPerfis[idAlvo] : null;
             if (colabAlvo && colabAlvo.telefone_whatsapp) {
                 btnCobrarWhatsHTML = `
-                    <button class="btn-whats oculto" style="padding:4px 8px; font-size:10px; margin-top:4px;" onclick="window.cobrarTarefaWhatsApp(${window.atributoJS(colabAlvo.telefone_whatsapp)}, ${window.atributoJS(colabAlvo.nome)}, ${window.atributoJS(tarefa.titulo)}, ${window.atributoJS(limite)})">
-                        📲 Cobrar no Whats
+                    <button class="btn-whats oculto" onclick="window.cobrarTarefaWhatsApp(${window.atributoJS(colabAlvo.telefone_whatsapp)}, ${window.atributoJS(colabAlvo.nome)}, ${window.atributoJS(tarefa.titulo)}, ${window.atributoJS(limite)})">
+                        Cobrar pelo WhatsApp
                     </button>
                 `;
             }
@@ -1752,35 +1763,65 @@ window.desenharTarefas = function(tarefas) {
 
         card.className = `cartao-lista missao-tarefa${concluida ? ' missao-tarefa-concluida' : ''}`;
         card.toggleAttribute('data-em-aberto', emAberto);
+        const executando = emAndamento && participa;
+        const aberta = detalhesAbertos.has(card.id);
+        const titulo = esc(tarefa.titulo);
+        const prazo = limite && emAberto ? `<span class="turno-limite">Até ${esc(limite)}</span>` : '';
+        const ultimaExata = ultima ? `<p class="missao-metadados">${esc(formatarRealizacaoExata(ultima))}</p>` : '';
+        const estado = textoStatus || (concluida ? 'Concluída' : 'Pendente');
+        const progresso = mostrarProgresso ? window.suiriMissaoFoco?.progresso(tarefa) || '' : '';
+        const nota = (emAndamento && tarefa.assumido_por === usuarioAtual.id && !ajudantesLista.length)
+            ? (pausada ? 'Em pausa' : 'Com você') : textoStatus;
+        card.toggleAttribute('data-executando', executando);
         card.innerHTML = `
             <div class="missao-tarefa-cabecalho">
                 <div class="missao-tarefa-resumo">
-                    <strong class="missao-prioridade"></strong>
-                    <h5>${emAndamento && participa
-                        ? `<button type="button" class="suiri-missao-titulo-abrir" onclick="window.abrirChecklistMissao(${tarefaJS})">${esc(tarefa.titulo)}</button>`
-                : `${concluida ? '<span class="missao-concluida-marca" aria-hidden="true">✓</span>' : ''}${esc(tarefa.titulo)}`}</h5>
-                    ${realizacaoHTML}
-                    ${proximaReabertura ? `<p class="missao-metadados">${proximaReabertura}</p>` : ''}
-                    ${metaHTML ? `<p class="missao-metadados">${metaHTML}</p>` : ''}
-                    ${textoStatus ? `<p class="missao-status">${textoStatus}</p>` : ''}
-                    ${emAndamento ? `<span class="missao-tempo-ativo" data-tarefa="${esc(tarefa.id)}">Tempo ativo · ${duracaoTarefaSuiri(window.tempoAtivoTarefa(tarefa)) || 'sem registro'}</span>` : ''}
+                    <div class="turno-situacao">
+                        <strong class="missao-prioridade"></strong>
+                        ${prazo}
+                        ${nota ? `<span class="missao-status">${nota}</span>` : ''}
+                        ${emAndamento ? `<span class="turno-relogio"><span class="sr-only">Tempo ativo </span>
+                            <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="6.6"/><path d="M8 4v4l2.5 1.5"/></svg>
+                            <span class="missao-tempo-ativo" data-tarefa="${esc(tarefa.id)}">${duracaoTarefaSuiri(window.tempoAtivoTarefa(tarefa)) || 'sem registro'}</span>
+                        </span>` : ''}
+                    </div>
+                    <h5><button type="button" class="suiri-missao-titulo-abrir">
+                        ${concluida ? '<span class="missao-concluida-marca" aria-hidden="true">✓</span>' : ''}${titulo}
+                    </button></h5>
+                    ${concluida && metaHTML ? `<p class="missao-metadados">${metaHTML}</p>` : ''}
+                    ${!concluida && descricaoEtapas ? `<span class="turno-restantes">${descricaoEtapas}</span>` : ''}
                     ${temPrazo ? '<span class="suiri-prazo-aviso" hidden></span>' : ''}
+                    ${progresso ? `<div class="turno-barras">${progresso}</div>` : ''}
                 </div>
                 ${controlesAdminHTML}
             </div>
-            ${acoes || btnCobrarWhatsHTML ? `<div class="missao-acoes">${acoes}${btnCobrarWhatsHTML}</div>` : ''}
-            <details class="missao-detalhes" ${detalhesAbertos.has(card.id) ? 'open' : ''}>
-                <summary>${detalhesRotulo}</summary>
-                ${ultima ? `<p class="missao-metadados">Última realização · ${esc(formatarRealizacaoExata(ultima))}</p>` : ''}
-                ${detalhesExecucao.length ? `<p class="missao-metadados">${detalhesExecucao.join(' · ')}</p>` : ''}
-                ${instrucaoDaMissao(tarefa)}
-                ${mostrarProgresso ? window.suiriMissaoFoco?.progresso(tarefa) || '' : ''}
-                ${itens ? `<ul class="missao-itens">${itens}</ul>` : ''}
-                ${relatoColaborativo ? `<p class="missao-metadados">${relatoColaborativo}</p>` : ''}
-                <button type="button" class="missao-historico-link" onclick="window.abrirHistoricoMissao(${tarefaJS})">Ver histórico</button>
-            </details>
+            ${btnCobrarWhatsHTML}
+            <div class="missao-ficha">
+                <div class="turno-ficha-topo">
+                    <div class="turno-situacao"><strong class="missao-prioridade"></strong><span>${estado}</span></div>
+                    <h3>${titulo}</h3>
+                    ${emAndamento && descricaoEtapas ? `<p>${descricaoEtapas}</p>` : ''}
+                    ${progresso}
+                </div>
+                <details class="missao-detalhes" ${aberta ? 'open' : ''}>
+                    <summary>Detalhes da tarefa</summary>
+                    ${metaHTML ? `<p class="missao-metadados${concluida ? ' turno-ja-exibido' : ''}">${metaHTML}</p>` : ''}
+                    ${proximaReabertura ? `<p class="missao-metadados">${proximaReabertura}</p>` : ''}
+                    ${instrucaoDaMissao(tarefa)}
+                    ${itens ? `<ul class="missao-itens">${itens}</ul>` : '<p class="missao-metadados">Sem subtarefas.</p>'}
+                    ${relatoColaborativo ? `<p class="missao-metadados">${relatoColaborativo}</p>` : ''}
+                    <div class="missao-informacoes">
+                        ${realizacaoHTML}${ultimaExata}
+                        ${detalhesExecucao.length ? `<p class="missao-metadados">${detalhesExecucao.join(' · ')}</p>` : ''}
+                    </div>
+                    <button type="button" class="missao-historico-link" onclick="window.abrirHistoricoMissao(${tarefaJS})">Ver histórico</button>
+                </details>
+                ${acoes ? `<div class="missao-acoes">${acoes}</div>` : ''}
+            </div>
         `;
-        aplicarPrioridadeMissao(card, tarefa);
+        const prioridade = aplicarPrioridadeMissao(card, tarefa);
+        card.querySelector('.turno-ficha-topo .missao-prioridade').textContent = prioridade;
+        window.filtroTurno?.indexar(card, tarefa);
         if (temPrazo) atualizarAlertaMissao(card, agora, horarioOperacao);
 
         if (concluida) {
@@ -1873,7 +1914,7 @@ window.setInterval(() => {
     for (const relogio of relogios) {
         const tarefa = tarefasPorId.get(relogio.dataset.tarefa);
         if (!tarefa) continue;
-        const texto = `Tempo ativo · ${duracaoTarefaSuiri(window.tempoAtivoTarefa(tarefa, agora)) || 'sem registro'}`;
+        const texto = duracaoTarefaSuiri(window.tempoAtivoTarefa(tarefa, agora)) || 'sem registro';
         if (relogio.textContent !== texto) relogio.textContent = texto;
     }
 }, 1000);
@@ -1982,6 +2023,241 @@ function detalhesMissoesPainel(tarefas, visiveis) {
     }).join('');
 }
 
+// A filtragem atua só nos cartões. O histórico mantém o funcionário e o período escolhidos.
+const filtrosPainel = document.getElementById('painel-filtros');
+let filtroEquipeAgora = 'todos';
+function aplicarFiltroAgora() {
+    const container = document.getElementById('grade-colaboradores-painel');
+    const cards = [...container.querySelectorAll(':scope > .colab-card-painel')];
+    const combina = (c, tipo) => tipo === 'todos' || tipo === c.dataset.agora ||
+        (tipo === 'atencao' && c.hasAttribute('data-atencao'));
+    for (const botao of filtrosPainel.querySelectorAll('button')) {
+        botao.querySelector('span').textContent = cards.filter(c=>combina(c,botao.dataset.painel)).length;
+        botao.querySelector('span').toggleAttribute('data-alerta',botao.dataset.painel === 'atencao' && cards.some(c=>c.hasAttribute('data-atencao')));
+        botao.setAttribute('aria-pressed',String(botao.dataset.painel === filtroEquipeAgora));
+    }
+    for (const c of cards) c.hidden = !combina(c,filtroEquipeAgora);
+    filtrosPainel.hidden = !cards.length;
+    const situacao = document.getElementById('painel-situacao');
+    const vazio = {atencao:'Nenhuma entrada ou missão em atraso.',pausa:'Ninguém em pausa agora.',
+        ativos:'Ninguém em serviço neste momento.'};
+    situacao.textContent = cards.length && !cards.some(c=>!c.hidden) ? vazio[filtroEquipeAgora]
+        : filtroEquipeAgora === 'atencao' && cards.length ? 'Entrada sem registro após o horário ou missão fora do prazo.' : '';
+}
+filtrosPainel.addEventListener('click', evento=>{
+    const filtro = evento.target.closest('[data-painel]');
+    if (!filtro || !window.podeSuiri('inspecao')) return;
+    filtroEquipeAgora = filtro.dataset.painel;
+    aplicarFiltroAgora();
+});
+
+function desenharEquipeAgora({funcionariosParaCards, visiveis, pontosHoje, agora, entrada, falta}) {
+    const containerGrade = document.getElementById('grade-colaboradores-painel');
+    const diaSemanaHoje = String(agora.getDay());
+    const horaAgoraStr = agora.toTimeString().slice(0, 5);
+    const identidadeProgresso = JSON.stringify([usuarioAtual.id, empresaAtualId]);
+    const mesmaSessao = containerGrade.dataset.progressoSessao === identidadeProgresso;
+    if (!mesmaSessao) filtroEquipeAgora = 'todos';
+    const horarioOperacao = relogioOperacao.format(agora);
+    const atrasadas = new Set(cacheTarefas.filter(t => {
+        const dados = {};
+        return configurarPrazoMissao(dados,t,!!t.suiri_pausa_inicio)
+            && situacaoPrazoMissao(dados,agora.getTime(),horarioOperacao).atrasada;
+    }));
+    const progressoAnterior = mesmaSessao ? window.suiriMissaoFoco?.capturarProgresso?.(containerGrade) : null;
+    const abertos = new Set(mesmaSessao
+        ? [...containerGrade.querySelectorAll('details[open]')].map(card => card.dataset.colaborador) : []);
+    containerGrade.dataset.progressoSessao = identidadeProgresso;
+    containerGrade.innerHTML = '';
+    const mapaPontoHoje = {};
+    (pontosHoje || []).forEach(p => { mapaPontoHoje[p.perfil_id] = p; });
+
+    const cardsEmServico = [];
+    const cardsAusentes = [];
+
+    for (const f of funcionariosParaCards) {
+        const regPonto = mapaPontoHoje[f.id];
+        const statusPontoHoje = regPonto?.status_turno;
+        const ehFixo = (f.tipo_contrato || 'fixo') === 'fixo';
+        const folgasSemanais = Array.isArray(f.dias_folga_semana) ? f.dias_folga_semana : [];
+        const ehDiaDeFolgaSemanal = ehFixo && folgasSemanais.includes(diaSemanaHoje);
+
+        const avatarUrl = window.obterAvatarColaborador(f.id);
+        const nomeExibicao = window.obterNomeColaborador(f.id, f.nome || 'Equipe');
+        const botaoMensagem = window.podeSuiri('avisos')
+            ? `<button class="btn-secundario mensagem-colaborador" type="button" aria-label="Mensagem para ${esc(nomeExibicao)}" title="Mensagem" onclick="window.abrirModalMensagemDireta('${f.id}', ${window.atributoJS(nomeExibicao)})"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z"/><path d="M8 9h8M8 13h5"/></svg></button>` : '';
+        
+        const avatarHTML = avatarUrl
+            ? `<img src="${esc(avatarUrl)}" class="avatar-painel-colab" loading="lazy" alt="${esc(nomeExibicao)}">`
+            : `<div class="avatar-painel-colab">${esc(nomeExibicao.charAt(0).toUpperCase())}</div>`;
+
+        const bateuEntrada = !!(regPonto && regPonto.horario_entrada);
+        const bateuSaida = !!(regPonto && regPonto.horario_saida);
+
+        const tarefasDoColaborador = cacheTarefas.filter(t =>
+            (t.status === 'em_andamento' || t.status === 'aguardando_aprovacao') &&
+            (t.assumido_por === f.id || (Array.isArray(t.ajudantes) && t.ajudantes.includes(f.id)))
+        ).sort((a, b) => Number(!!a.suiri_pausa_inicio) - Number(!!b.suiri_pausa_inicio));
+        const emExecucao = tarefasDoColaborador.filter(t => t.status === 'em_andamento');
+        const tarefaEmAndamento = emExecucao[0] || tarefasDoColaborador[0];
+
+        if ((bateuEntrada && !bateuSaida) || (f.suiri_livre_ponto === false && emExecucao.length) || ((f.is_admin || f.is_socio) && emExecucao.length)) {
+            let classeCard = 'colab-card-painel';
+            const setorFuncionario = String(f.setor || '').toLowerCase().trim();
+            const ehSetorFrente = (setorFuncionario === 'frente');
+            
+            let textoPadraoSemTarefa = ehSetorFrente
+                ? `<span style="color:var(--cor-sucesso); font-weight:700;">Atendendo</span>`
+                : `<span style="color:var(--cor-sucesso); font-weight:700;">Afazeres gerais</span>`;
+
+            let textoAcao = f.suiri_participa_missoes === false ? '<span>Em expediente · não participa de missões</span>' : textoPadraoSemTarefa;
+
+            const pausa = descansoAberto(regPonto);
+            if (pausa) {
+                const inicio = Date.parse(pausa.inicio);
+                textoAcao = '<strong>Em descanso</strong>' + (Number.isFinite(inicio) ? ' desde ' + horaRegistroMissao.format(inicio).slice(0,5) : '');
+            } else if (tarefaEmAndamento) {
+                classeCard += ' colab-card-realizando';
+                const horaIni = tarefaEmAndamento.hora_inicio ? new Date(tarefaEmAndamento.hora_inicio).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}) : '';
+                const souIniciador = tarefaEmAndamento.assumido_por === f.id;
+
+                if (tarefaEmAndamento.suiri_pausa_inicio) {
+                    textoAcao = `<strong>Pausada</strong> · ${esc(tarefaEmAndamento.titulo)}`;
+                } else if (tarefaEmAndamento.status === 'aguardando_aprovacao') {
+                    textoAcao = `<strong style="color:var(--cor-alerta);">Em aprovação ·</strong> ${esc(tarefaEmAndamento.titulo)}`;
+                } else if (souIniciador) {
+                    textoAcao = `<strong style="color:var(--accent-text);">Em tarefa ·</strong> ${esc(tarefaEmAndamento.titulo)} ${horaIni ? '(iniciou às ' + horaIni + ')' : ''}`;
+                } else {
+                    const nomeDono = visiveis.has(tarefaEmAndamento.assumido_por) ? window.obterNomeColaborador(tarefaEmAndamento.assumido_por, '') : '';
+                    textoAcao = `<strong style="color:var(--accent-text);">Ajudando ·</strong> ${esc(tarefaEmAndamento.titulo)}${nomeDono ? ` <span>(de ${esc(nomeDono)})</span>` : ''}`;
+                }
+            }
+
+            const vencida = emExecucao.find(t=>atrasadas.has(t));
+            if (vencida) textoAcao += '<span class="vivo-aviso">Fora do prazo' +
+                (vencida !== tarefaEmAndamento || pausa ? ' · ' + esc(vencida.titulo) : '') + '</span>';
+            const progresso = emExecucao.map(t =>
+                `<div class="suiri-missao-ao-vivo-item" data-progresso-tarefa="${esc(f.id)}:${esc(t.id)}" aria-label="${esc(t.titulo)}">
+                    ${t !== tarefaEmAndamento || descansoAberto(regPonto)
+                        ? `<strong>${esc(t.titulo)}</strong>${t.suiri_pausa_inicio ? '<span> · Pausada</span>' : ''}` : ''}
+                    ${window.suiriMissaoFoco?.progresso(t) || ''}
+                </div>`).join('');
+            const resumo = `
+                <div class="colab-card-cabecalho">
+                    <div class="colab-card-perfil-box">
+                        ${avatarHTML}
+                        <div>
+                            <h4 style="margin:0 0 2px 0; font-size:14px; font-weight:800; color:var(--cor-texto);">${esc(nomeExibicao)} <span class="tag-setor" style="font-size:9px;">${esc(window.suiriSegmentos?.rotulo(f.setor, 'Equipe') ?? (f.setor || 'Equipe'))}</span></h4>
+                            <div style="font-size:12px; line-height:1.3;">${textoAcao}</div>
+                        </div>
+                    </div>
+                    ${botaoMensagem}
+                </div>
+                ${progresso ? `<div class="suiri-missao-ao-vivo">${progresso}</div>` : ''}
+            `;
+            const card = document.createElement(emExecucao.length ? 'details' : 'div');
+            card.className = classeCard;
+            card.dataset.agora = pausa ? 'pausa' : 'ativos';
+            if (vencida) card.dataset.atencao = 'missao';
+            if (emExecucao.length) {
+                card.classList.add('linha-tempo-expansivel');
+                card.dataset.colaborador = f.id;
+                card.innerHTML = `<summary>${resumo}</summary>`;
+                // Só monta listas longas quando a pessoa abre o quadro ou já estava acompanhando a tarefa.
+                const mostrar = () => card.insertAdjacentHTML('beforeend', detalhesMissoesPainel(emExecucao, visiveis));
+                if (abertos.has(f.id)) {
+                    mostrar();
+                    card.open = true;
+                } else {
+                    card.addEventListener('toggle', mostrar, {once: true});
+                }
+            } else {
+                card.innerHTML = resumo;
+            }
+            cardsEmServico.push(card);
+            continue;
+        }
+
+        if (bateuSaida) {
+            const card = document.createElement('div');
+            card.className = 'colab-card-painel colab-card-concluido';
+            card.dataset.agora = 'encerrado';
+            card.innerHTML = `
+                <div class="colab-card-cabecalho">
+                    <div class="colab-card-perfil-box">
+                        ${avatarHTML}
+                        <div>
+                            <h4 style="margin:0 0 2px 0; font-size:14px; font-weight:800; color:var(--cor-texto);">${esc(nomeExibicao)} <span class="tag-setor" style="font-size:9px;">${esc(window.suiriSegmentos?.rotulo(f.setor, 'Equipe') ?? (f.setor || 'Equipe'))}</span></h4>
+                            <div style="font-size:12px; color:var(--cor-sucesso); font-weight:700;">Expediente Concluído hoje.</div>
+                        </div>
+                    </div>
+                    ${botaoMensagem}
+                </div>
+            `;
+            cardsEmServico.push(card);
+            continue;
+        }
+
+        let tagStatusHTML = '';
+        let textoDetalhe = '';
+        let classeBorda = 'colab-card-ausente';
+
+        let semEntrada = false;
+        if (f.suiri_livre_ponto === false) {
+            tagStatusHTML = '<span class="tag-status-colab">Dispensado de ponto</span>';
+            textoDetalhe = 'Este perfil tem horário livre.';
+        } else if (statusPontoHoje === 'atestado') {
+            tagStatusHTML = `<span class="tag-status-colab tag-status-atestado">Atestado Médico</span>`;
+            textoDetalhe = `Licença médica registada no livro ponto.`;
+            classeBorda += ' colab-card-atestado';
+        } else if (statusPontoHoje === 'folga' || ehDiaDeFolgaSemanal) {
+            tagStatusHTML = `<span class="tag-status-colab tag-status-folga">Folga</span>`;
+            textoDetalhe = `Dia de descanso semanal / agendado.`;
+            classeBorda += ' colab-card-folga';
+        } else if (statusPontoHoje === 'falta') {
+            tagStatusHTML = `<span class="tag-status-colab tag-status-falta">Falta</span>`;
+            textoDetalhe = 'Falta registrada.';
+            classeBorda += ' colab-card-falta';
+        } else if (horaAgoraStr >= entrada || horaAgoraStr >= falta) {
+            semEntrada = true;
+            tagStatusHTML = `<span class="tag-status-colab tag-status-atrasado">Sem entrada</span>`;
+            textoDetalhe = 'Entrada prevista às ' + esc(entrada) + '. Confira o ponto.';
+            classeBorda += ' colab-card-atrasado';
+        } else {
+            tagStatusHTML = `<span class="tag-status-colab" style="background:#e2e8f0; color:#475569;">Aguardando Turno</span>`;
+            textoDetalhe = `Turno previsto para iniciar em breve.`;
+        }
+
+        const card = document.createElement('div');
+        card.className = `colab-card-painel ${classeBorda}`;
+        card.dataset.agora = 'fora';
+        if (semEntrada) card.dataset.atencao = 'entrada';
+        card.innerHTML = `
+            <div class="colab-card-cabecalho">
+                <div class="colab-card-perfil-box">
+                    ${avatarHTML}
+                    <div>
+                        <div style="display:flex; align-items:center; gap:6px; margin-bottom:2px;">
+                            <h4 style="margin:0; font-size:14px; font-weight:800; color:var(--cor-texto);">${esc(nomeExibicao)}</h4>
+                            ${tagStatusHTML}
+                        </div>
+                        <div style="font-size:11px; color:var(--texto-suave);">${textoDetalhe}</div>
+                    </div>
+                </div>
+                ${botaoMensagem}
+            </div>
+        `;
+        cardsAusentes.push(card);
+    }
+
+    const cards = [...cardsEmServico,...cardsAusentes];
+    cards.sort((a,b)=>Number(b.hasAttribute('data-atencao')) - Number(a.hasAttribute('data-atencao')));
+    containerGrade.append(...cards);
+    aplicarFiltroAgora();
+    window.suiriMissaoFoco?.animarProgresso?.(containerGrade, progressoAnterior);
+    if (!funcionariosParaCards.length) containerGrade.textContent = 'Nenhum funcionário para exibir no Ao Vivo.';
+}
+
 let consultaPainelAoVivo = 0;
 window.carregarPainelAoVivo = async function() {
     if (!usuarioAtual || !empresaAtualId || !window.podeSuiri('inspecao')) return;
@@ -1993,10 +2269,15 @@ window.carregarPainelAoVivo = async function() {
     const selFiltroColab = document.getElementById('filtro-historico-colab');
     if (!containerGrade || !containerHistorico) return;
 
+    const sessaoPainel = JSON.stringify([uid, empresa]);
+    if (containerGrade.dataset.progressoSessao !== sessaoPainel) {
+        containerGrade.replaceChildren();
+        containerHistorico.replaceChildren();
+        filtrosPainel.hidden = true;
+        document.getElementById('painel-situacao').textContent = 'Carregando equipe…';
+    }
     const agora = new Date();
     const hojeStr = window.dataLocal(agora);
-    const diaSemanaHoje = String(agora.getDay());
-    const horaAgoraStr = agora.toTimeString().slice(0, 5);
 
     let queryPontos = cliente.from('livro_ponto').select('*').eq('data_registro', hojeStr);
     if (empresaAtualId) {
@@ -2023,7 +2304,11 @@ window.carregarPainelAoVivo = async function() {
         queryPontos, window.todosRegistrosSuiri(consultarExecucoes), cliente.rpc('suiri_equipe_basica')
     ]);
     if (consulta !== consultaPainelAoVivo || uid !== usuarioAtual?.id || empresa !== empresaAtualId
-        || error || !window.podeSuiri('inspecao')) return;
+        || !window.podeSuiri('inspecao')) return;
+    if (error) {
+        document.getElementById('painel-situacao').textContent = 'Não foi possível atualizar o ponto. Confira a conexão.';
+        return;
+    }
     const integrantes = (diretorio.data || Object.values(mapaPerfis)).map(f => ({...mapaPerfis[f.id], ...f}));
     const participaExecucao = f => cacheTarefas.some(t => ['em_andamento','aguardando_aprovacao'].includes(t.status)
         && (t.assumido_por === f.id || t.ajudantes?.includes(f.id)));
@@ -2045,187 +2330,7 @@ window.carregarPainelAoVivo = async function() {
         selFiltroColab.value = [...selFiltroColab.options].some(o=>o.value===selecionado) ? selecionado : 'todos';
     }
     if (arquivo.error) console.warn('Histórico do Ao vivo indisponível:', arquivo.error.message);
-    const identidadeProgresso = JSON.stringify([uid, empresa]);
-    const mesmaSessao = containerGrade.dataset.progressoSessao === identidadeProgresso;
-    const progressoAnterior = mesmaSessao ? window.suiriMissaoFoco?.capturarProgresso?.(containerGrade) : null;
-    const abertos = new Set(mesmaSessao
-        ? [...containerGrade.querySelectorAll('details[open]')].map(card => card.dataset.colaborador) : []);
-    containerGrade.dataset.progressoSessao = identidadeProgresso;
-    containerGrade.innerHTML = '';
-    const mapaPontoHoje = {};
-    (pontosHoje || []).forEach(p => { mapaPontoHoje[p.perfil_id] = p; });
-
-    const cardsEmServico = [];
-    const cardsAusentes = [];
-
-    for (const f of funcionariosParaCards) {
-        const regPonto = mapaPontoHoje[f.id];
-        const statusPontoHoje = regPonto?.status_turno;
-        const ehFixo = (f.tipo_contrato || 'fixo') === 'fixo';
-        const folgasSemanais = Array.isArray(f.dias_folga_semana) ? f.dias_folga_semana : [];
-        const ehDiaDeFolgaSemanal = ehFixo && folgasSemanais.includes(diaSemanaHoje);
-
-        const avatarUrl = window.obterAvatarColaborador(f.id);
-        const nomeExibicao = window.obterNomeColaborador(f.id, f.nome || 'Equipe');
-        const botaoMensagem = window.podeSuiri('avisos')
-            ? `<button class="btn-secundario mensagem-colaborador" type="button" onclick="window.abrirModalMensagemDireta('${f.id}', ${window.atributoJS(nomeExibicao)})">Mensagem</button>` : '';
-        
-        const avatarHTML = avatarUrl
-            ? `<img src="${esc(avatarUrl)}" class="avatar-painel-colab" loading="lazy" alt="${esc(nomeExibicao)}">`
-            : `<div class="avatar-painel-colab">${esc(nomeExibicao.charAt(0).toUpperCase())}</div>`;
-
-        const bateuEntrada = !!(regPonto && regPonto.horario_entrada);
-        const bateuSaida = !!(regPonto && regPonto.horario_saida);
-
-        const tarefasDoColaborador = cacheTarefas.filter(t =>
-            (t.status === 'em_andamento' || t.status === 'aguardando_aprovacao') &&
-            (t.assumido_por === f.id || (Array.isArray(t.ajudantes) && t.ajudantes.includes(f.id)))
-        ).sort((a, b) => Number(!!a.suiri_pausa_inicio) - Number(!!b.suiri_pausa_inicio));
-        const emExecucao = tarefasDoColaborador.filter(t => t.status === 'em_andamento');
-        const tarefaEmAndamento = emExecucao[0] || tarefasDoColaborador[0];
-
-        if ((bateuEntrada && !bateuSaida) || (f.suiri_livre_ponto === false && emExecucao.length) || ((f.is_admin || f.is_socio) && emExecucao.length)) {
-            let classeCard = 'colab-card-painel';
-            const setorFuncionario = String(f.setor || '').toLowerCase().trim();
-            const ehSetorFrente = (setorFuncionario === 'frente');
-            
-            let textoPadraoSemTarefa = ehSetorFrente
-                ? `<span style="color:var(--cor-sucesso); font-weight:700;">🟢 Atendendo</span>`
-                : `<span style="color:var(--cor-sucesso); font-weight:700;">🟢 Afazeres gerais</span>`;
-
-            let textoAcao = f.suiri_participa_missoes === false ? '<span>Em expediente · não participa de missões</span>' : textoPadraoSemTarefa;
-
-            if (descansoAberto(regPonto)) {
-                textoAcao = '<strong>Em descanso</strong>';
-            } else if (tarefaEmAndamento) {
-                classeCard += ' colab-card-realizando';
-                const horaIni = tarefaEmAndamento.hora_inicio ? new Date(tarefaEmAndamento.hora_inicio).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}) : '';
-                const souIniciador = tarefaEmAndamento.assumido_por === f.id;
-
-                if (tarefaEmAndamento.suiri_pausa_inicio) {
-                    textoAcao = `<strong>Pausada</strong> · ${esc(tarefaEmAndamento.titulo)}`;
-                } else if (tarefaEmAndamento.status === 'aguardando_aprovacao') {
-                    textoAcao = `<strong style="color:var(--cor-alerta);">⏳ Aguardando Aprovação:</strong> ${esc(tarefaEmAndamento.titulo)}`;
-                } else if (souIniciador) {
-                    textoAcao = `<strong style="color:var(--cor-alerta);">⚡ Executando:</strong> ${esc(tarefaEmAndamento.titulo)} ${horaIni ? '(iniciou às ' + horaIni + ')' : ''}`;
-                } else {
-                    const nomeDono = visiveis.has(tarefaEmAndamento.assumido_por) ? window.obterNomeColaborador(tarefaEmAndamento.assumido_por, '') : '';
-                    textoAcao = `<strong style="color:var(--accent-text);">🤝 Ajudando:</strong> ${esc(tarefaEmAndamento.titulo)}${nomeDono ? ` <span>(de ${esc(nomeDono)})</span>` : ''}`;
-                }
-            }
-
-            const progresso = emExecucao.map(t =>
-                `<div class="suiri-missao-ao-vivo-item" data-progresso-tarefa="${esc(f.id)}:${esc(t.id)}" aria-label="${esc(t.titulo)}">
-                    ${t !== tarefaEmAndamento || descansoAberto(regPonto)
-                        ? `<strong>${esc(t.titulo)}</strong>${t.suiri_pausa_inicio ? '<span> · Pausada</span>' : ''}` : ''}
-                    ${window.suiriMissaoFoco?.progresso(t) || ''}
-                </div>`).join('');
-            const resumo = `
-                <div class="colab-card-cabecalho">
-                    <div class="colab-card-perfil-box">
-                        ${avatarHTML}
-                        <div>
-                            <h4 style="margin:0 0 2px 0; font-size:14px; font-weight:800; color:var(--cor-texto);">${esc(nomeExibicao)} <span class="tag-setor" style="font-size:9px;">${esc(window.suiriSegmentos?.rotulo(f.setor, 'Equipe') ?? (f.setor || 'Equipe'))}</span></h4>
-                            <div style="font-size:12px; line-height:1.3;">${textoAcao}</div>
-                        </div>
-                    </div>
-                    ${botaoMensagem}
-                </div>
-                ${progresso ? `<div class="suiri-missao-ao-vivo">${progresso}</div>` : ''}
-            `;
-            const card = document.createElement(emExecucao.length ? 'details' : 'div');
-            card.className = classeCard;
-            if (emExecucao.length) {
-                card.classList.add('linha-tempo-expansivel');
-                card.dataset.colaborador = f.id;
-                card.innerHTML = `<summary>${resumo}</summary>`;
-                // Só monta listas longas quando a pessoa abre o quadro ou já estava acompanhando a tarefa.
-                const mostrar = () => card.insertAdjacentHTML('beforeend', detalhesMissoesPainel(emExecucao, visiveis));
-                if (abertos.has(f.id)) {
-                    mostrar();
-                    card.open = true;
-                } else {
-                    card.addEventListener('toggle', mostrar, {once: true});
-                }
-            } else {
-                card.innerHTML = resumo;
-            }
-            cardsEmServico.push(card);
-            continue;
-        }
-
-        if (bateuSaida) {
-            const card = document.createElement('div');
-            card.className = 'colab-card-painel colab-card-concluido';
-            card.innerHTML = `
-                <div class="colab-card-cabecalho">
-                    <div class="colab-card-perfil-box">
-                        ${avatarHTML}
-                        <div>
-                            <h4 style="margin:0 0 2px 0; font-size:14px; font-weight:800; color:var(--cor-texto);">${esc(nomeExibicao)} <span class="tag-setor" style="font-size:9px;">${esc(window.suiriSegmentos?.rotulo(f.setor, 'Equipe') ?? (f.setor || 'Equipe'))}</span></h4>
-                            <div style="font-size:12px; color:var(--cor-sucesso); font-weight:700;">Expediente Concluído hoje.</div>
-                        </div>
-                    </div>
-                    ${botaoMensagem}
-                </div>
-            `;
-            cardsEmServico.push(card);
-            continue;
-        }
-
-        let tagStatusHTML = '';
-        let textoDetalhe = '';
-        let classeBorda = 'colab-card-ausente';
-
-        if (f.suiri_livre_ponto === false) {
-            tagStatusHTML = '<span class="tag-status-colab">Dispensado de ponto</span>';
-            textoDetalhe = 'Este perfil tem horário livre.';
-        } else if (statusPontoHoje === 'atestado') {
-            tagStatusHTML = `<span class="tag-status-colab tag-status-atestado">Atestado Médico</span>`;
-            textoDetalhe = `Licença médica registada no livro ponto.`;
-            classeBorda += ' colab-card-atestado';
-        } else if (statusPontoHoje === 'folga' || ehDiaDeFolgaSemanal) {
-            tagStatusHTML = `<span class="tag-status-colab tag-status-folga">Folga</span>`;
-            textoDetalhe = `Dia de descanso semanal / agendado.`;
-            classeBorda += ' colab-card-folga';
-        } else if (statusPontoHoje === 'falta' || horaAgoraStr >= falta) {
-            tagStatusHTML = `<span class="tag-status-colab tag-status-falta">Falta</span>`;
-            textoDetalhe = statusPontoHoje === 'falta' ? 'Falta registrada.' : `Entrada não registrada até ${falta}.`;
-            classeBorda += ' colab-card-falta';
-        } else if (horaAgoraStr >= entrada) {
-            tagStatusHTML = `<span class="tag-status-colab tag-status-atrasado">Atrasado</span>`;
-            textoDetalhe = `Turno iniciado e entrada não registrada até ao momento.`;
-            classeBorda += ' colab-card-atrasado';
-        } else {
-            tagStatusHTML = `<span class="tag-status-colab" style="background:#e2e8f0; color:#475569;">Aguardando Turno</span>`;
-            textoDetalhe = `Turno previsto para iniciar em breve.`;
-        }
-
-        const card = document.createElement('div');
-        card.className = `colab-card-painel ${classeBorda}`;
-        card.innerHTML = `
-            <div class="colab-card-cabecalho">
-                <div class="colab-card-perfil-box">
-                    ${avatarHTML}
-                    <div>
-                        <div style="display:flex; align-items:center; gap:6px; margin-bottom:2px;">
-                            <h4 style="margin:0; font-size:14px; font-weight:800; color:var(--cor-texto);">${esc(nomeExibicao)}</h4>
-                            ${tagStatusHTML}
-                        </div>
-                        <div style="font-size:11px; color:var(--texto-suave);">${textoDetalhe}</div>
-                    </div>
-                </div>
-                ${botaoMensagem}
-            </div>
-        `;
-        cardsAusentes.push(card);
-    }
-
-    cardsEmServico.forEach(c => containerGrade.appendChild(c));
-    cardsAusentes.forEach(c => containerGrade.appendChild(c));
-    window.suiriMissaoFoco?.animarProgresso?.(containerGrade, progressoAnterior);
-    if (!funcionariosParaCards.length) containerGrade.textContent = 'Nenhum funcionário para exibir no Ao Vivo.';
-
+    desenharEquipeAgora({funcionariosParaCards, visiveis, pontosHoje, agora, entrada, falta});
     // ------------------ HISTÓRICO DO DIA ------------------
     cacheTimelineOperacionalDia = [];
 
@@ -2516,7 +2621,12 @@ window.carregarAvisos = async function() {
     const empresa = empresaAtualId;
     const revisao = ++revisaoMuralSuiri;
     const { data, error } = await window.buscarAvisosSuiri(null, true);
-    if (error || revisao !== revisaoMuralSuiri || usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
+    if (revisao !== revisaoMuralSuiri || usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
+    window.pendenciasSuiri?.preparar();
+    if (error) {
+        window.pendenciasSuiri?.mural(false);
+        return;
+    }
 
     const sessao = JSON.stringify([uid, empresa]);
     if (sessao !== sessaoVisualMural) {
@@ -2536,6 +2646,8 @@ window.carregarAvisos = async function() {
         const card = document.createElement('div');
         card.className = 'cartao-lista cartao-aviso';
         card.id = 'aviso-mural-' + aviso.id;
+        if (aviso.tarefa_autonoma_id && window.podeSuiri('tarefas')) card.dataset.revisao = 'missoes';
+        else if (aviso.ponto_freelance_id && podeAprovarDiaria) card.dataset.revisao = 'diarias';
         if (!avisosJaDestacados.has(aviso.id)) {
             if (document.documentElement.dataset.visual === 'leve' || document.documentElement.dataset.movimento === 'reduzido' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
                 avisosJaDestacados.add(aviso.id);
@@ -2609,6 +2721,7 @@ window.carregarAvisos = async function() {
         `;
         listaAvisosEl.appendChild(card);
     });
+    window.pendenciasSuiri?.mural(true);
 };
 
 window.abrirAvisoNoMuralSuiri = async function(id) {

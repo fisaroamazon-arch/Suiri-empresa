@@ -74,21 +74,113 @@ html[data-visual] #tela-app:not([data-tela="operacao"]) #suiri-cabecalho .suiri-
 #tela-app .perfil-info {min-width:0;gap:10px;overflow-wrap:anywhere}
 #tela-app .perfil-info h2 {font-size:18px}
 #tela-app #tag-meu-setor {background:none;color:var(--texto-suave);padding:0;font-size:12px;letter-spacing:.06em;font-weight:600}
-#tela-app #cabecalho-topo-usuario time {margin-left:auto;color:var(--texto-suave);font-size:13px;font-weight:600;white-space:nowrap}
-
-/* Ponto e lista do turno */
+/* O resumo pertence ao cartão da empresa e as ações só ocupam espaço ao abrir. */
+#tela-app:not([data-tela=operacao]) #cartao-registro-ponto {display:none}
 #tela-app #cartao-registro-ponto {
-    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;
-    padding:16px;margin:0 0 18px;border:0;box-shadow:none;
+    grid-column:1/-1;min-width:0;overflow-wrap:anywhere;margin:0;border:0;border-radius:0;
+    background:var(--vidro-bg);color:var(--cor-texto);box-shadow:none;padding:0;
 }
-#cartao-registro-ponto > * {grid-column:1 / -1}
-#cartao-registro-ponto #ponto-titulo {margin:0;font-size:18px}
-#cartao-registro-ponto #status-ponto {margin:0;font-size:14px;line-height:1.4}
-#cartao-registro-ponto :is(#btn-ponto-entrada,#btn-ponto-saida,#btn-ponto-descanso) {
-    width:100%;margin:6px 0 0;min-height:48px;font-size:14px;
-    line-height:1.25;padding:8px;border-radius:10px;font-weight:650;white-space:normal;
+#tela-app #cartao-registro-ponto > summary {
+    display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;min-height:44px;padding:7px 15px;
+    font-size:13px;color:var(--cor-texto);border:0;background:none;margin:0;border-radius:0;line-height:1.35;
 }
-#cartao-registro-ponto:has(#btn-ponto-descanso:not(.oculto)) :is(#btn-ponto-descanso,#btn-ponto-saida) {grid-column:auto}
+#cartao-registro-ponto > summary::-webkit-details-marker {display:none}
+#cartao-registro-ponto > summary svg {color:var(--accent-text);flex:none}
+#tela-app #cartao-registro-ponto > summary:focus-visible {outline-offset:-3px}
+#tela-app #cartao-registro-ponto > summary::after {
+    content:'';flex:none;display:block;width:7px;height:7px;margin:0 2px 4px 4px;
+    background:transparent;border-radius:0;
+    border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:rotate(45deg);
+}
+#tela-app #cartao-registro-ponto[open] > summary::after {transform:rotate(225deg);margin-block:4px 0}
+#ponto-titulo {font-weight:700;white-space:nowrap}
+#cartao-registro-ponto #status-ponto {
+    flex:1;text-align:end;font-size:12.5px;font-weight:550;line-height:1.4;margin:0;color:var(--texto-suave);
+}
+#cartao-registro-ponto:has(#btn-ponto-saida:not(.oculto)) #status-ponto::before {
+    content:'';display:inline-block;width:7px;height:7px;background:#199669;border-radius:50%;margin:0 6px 1px 0;
+}
+#cartao-registro-ponto:has(#btn-ponto-saida:not(.oculto)) #status-ponto[data-pausa=sim]::before {background:#df9506}
+#cartao-registro-ponto:has(#btn-ponto-entrada:not(.oculto)) #status-ponto {font-weight:700;color:var(--accent-text)}
+#cartao-registro-ponto .turno-controles {display:flex;flex-wrap:wrap;gap:8px;padding:0 12px 12px}
+#cartao-registro-ponto .turno-controles p {flex-basis:100%;font-size:13px;margin:0 2px;color:var(--texto-suave);line-height:1.4}
+#cartao-registro-ponto .turno-controles:has(button:not(.oculto)) .turno-sem-acao {display:none}
+#cartao-registro-ponto .turno-controles button {
+    flex:1 1 110px;width:auto;min-height:48px;padding:8px;margin:0;white-space:normal;
+    font-size:13px;font-weight:650;border-radius:10px;box-shadow:none;line-height:1.3;
+}
+#cartao-registro-ponto :is(#btn-ponto-entrada,#btn-ponto-descanso) {background:var(--cor-botao);color:#fff;border:0}
+#cartao-registro-ponto #btn-ponto-saida {border:1px solid var(--line);color:var(--cor-texto);background:transparent}
+#tela-app #cabecalho-topo-usuario {gap:8px}
+#tela-app .turno-identidade {display:flex;align-items:center;flex-wrap:wrap;gap:2px 7px;margin-top:3px}
+#tela-app #cabecalho-topo-usuario .turno-identidade time {font-size:12px;font-weight:500;color:var(--texto-suave);white-space:nowrap}
+#tela-app #tag-meu-setor:not(:empty) + time:not(:empty) {border-inline-start:1px solid var(--line);padding-inline-start:7px}
+#tela-app [data-abrir-consumo] {
+    display:inline-flex;justify-content:center;align-items:center;flex:none;gap:7px;cursor:pointer;
+    border:1px solid var(--line);background:var(--vidro-bg);color:var(--accent-text);border-radius:12px;
+    min-height:46px;padding:8px 13px;font-size:13px;font-weight:690;line-height:1.25;margin:0;
+}
+#tela-app [data-abrir-consumo]:is(:active,:hover) {background:var(--accent-soft);border-color:var(--accent-text)}
+@media(max-width:365px),(min-width:1160px) and (max-width:1320px) {
+    #tela-app [data-abrir-consumo] {padding:7px 9px;font-size:12px;gap:5px}
+    #tela-app #cabecalho-topo-usuario #tag-meu-setor + time {border:0;padding:0}
+    #tela-app #cabecalho-topo-usuario .perfil-info {gap:5px}
+}
+#consumo-rapido {
+    margin:auto;width:min(450px,calc(100% - 24px));max-width:none;max-height:90vh;max-height:90dvh;
+    padding:12px 20px 8px;border:1px solid var(--line);border-radius:22px;
+    background:var(--vidro-bg);color:var(--cor-texto);box-shadow:0 16px 60px #08122333;overscroll-behavior:contain;
+}
+#consumo-rapido::backdrop {background:#081927a6}
+body:has(#consumo-rapido[open]) {overflow:hidden}
+#consumo-rapido .consumo-topo {display:flex;align-items:center;justify-content:space-between;gap:10px}
+#consumo-para {font-size:14px;font-weight:640;overflow-wrap:anywhere;color:var(--accent-text)}
+#consumo-rapido #fechar-consumo {
+    display:grid;place-items:center;border:none;background:transparent;color:var(--cor-texto);
+    width:44px;height:44px;flex:none;border-radius:12px;cursor:pointer;margin-right:-10px;
+}
+#consumo-rapido #fechar-consumo:hover {background:var(--accent-soft)}
+#consumo-erro {font-size:14px;color:var(--cor-erro);margin:0 0 8px}
+#consumo-erro:empty {display:none}
+#tela-app #consumo-rapido #secao-meu-consumo {padding:3px 0 0;margin:0;overflow:visible;border:0;background:none;box-shadow:none}
+#consumo-rapido .consumo-cabecalho .pictograma {display:none}
+#consumo-rapido .autocomplete-container:has(.ativo) ~ #meu-consumo-origem {visibility:hidden}
+#consumo-rapido .consumo-cabecalho {gap:5px 10px;margin-bottom:18px}
+#consumo-rapido .consumo-cabecalho h3 {font-size:23px;margin:0;letter-spacing:-.025em}
+#consumo-rapido .consumo-cabecalho span {font-size:12px;font-weight:650}
+#consumo-rapido .suiri-form {gap:14px;grid-template-columns:minmax(0,1fr)}
+#secao-meu-consumo .suiri-grid {grid-template-columns:minmax(0,1fr) minmax(142px,44%);gap:10px;align-items:end}
+#secao-meu-consumo .consumo-unidades {display:grid;gap:6px;min-width:0}
+#secao-meu-consumo .consumo-unidades > div {
+    display:grid;grid-template-columns:44px minmax(0,1fr) 44px;
+    background:var(--accent-soft);border-radius:12px;border:1px solid var(--line);
+}
+#secao-meu-consumo .consumo-unidades button {
+    background:transparent;border:0;color:var(--accent-text);font-size:21px;min-height:46px;
+    padding:0;line-height:1;cursor:pointer;border-radius:10px;margin:0;
+}
+#secao-meu-consumo .consumo-unidades button:disabled {opacity:.4;cursor:default}
+#tela-app #secao-meu-consumo .consumo-unidades input {
+    width:100%;min-width:0;padding:0;min-height:46px;appearance:textfield;font-weight:660;
+    font-size:16px;text-align:center;margin:0;border-radius:0;border:none;box-shadow:none;
+}
+#input-meu-consumo-qtd::-webkit-inner-spin-button,#input-meu-consumo-qtd::-webkit-outer-spin-button {-webkit-appearance:none;margin:0}
+#consumo-rapido .suiri-form label {font-size:13px;font-weight:600;color:var(--cor-texto);min-width:0}
+#consumo-rapido .autocomplete-container label {margin-bottom:6px}
+#consumo-rapido .suiri-form input {font-size:16px;margin:0;min-width:0;padding:11px 12px}
+#consumo-rapido .autocomplete-item {min-height:48px;font-size:14px}
+#consumo-rapido .consumo-total {padding:14px;background:var(--accent-soft);border:0;border-radius:12px;color:var(--accent-text);font-weight:600}
+#consumo-rapido .consumo-total output {font-size:19px;color:inherit}
+#consumo-rapido button[type=submit] {width:100%;font-size:15px;margin:0;border-radius:12px}
+#consumo-rapido #meu-consumo-solicitacoes {margin:10px 0 0;padding-top:4px;border-top:0}
+#consumo-rapido #meu-consumo-solicitacoes summary {font-size:14px;color:var(--accent-text);font-weight:600}
+@media(max-width:540px) {
+    #consumo-rapido {
+        margin:auto 0 0;width:100%;max-height:94dvh;border-radius:22px 22px 0 0;border:0;
+        padding:10px clamp(14px,5vw,22px) max(10px,env(safe-area-inset-bottom));
+    }
+}
+
 #tela-app #secao-tarefas {padding:0;margin:0;border:0;box-shadow:none;background:none}
 #tela-app #secao-tarefas > .missao-cabecalho {padding:0;flex-wrap:wrap}
 #tela-app #secao-tarefas > .missao-cabecalho h3 {display:flex;align-items:center;gap:7px;flex:1 1 130px}
@@ -103,20 +195,20 @@ html[data-visual] #tela-app:not([data-tela="operacao"]) #suiri-cabecalho .suiri-
 #filtros-turno button[aria-pressed=true] {background:var(--cor-botao);color:white;border-color:transparent}
 #resultado-turno {justify-content:space-between;font-size:13px}
 #resultado-turno button {border:0;background:none;flex:none}
-#lista-tarefas {gap:0;margin-top:12px;background:var(--vidro-bg);border:var(--vidro-borda);border-radius:16px}
+#lista-tarefas {gap:0;margin-top:0;background:none}
 #lista-tarefas .bloco-categoria-tarefas {border:0;background:none;border-radius:0}
-#lista-tarefas .bloco-categoria-tarefas + .bloco-categoria-tarefas {border-top:1px solid var(--line)}
+
 #lista-tarefas .missao-categoria-cabecalho {background:none}
-#lista-tarefas .missao-categoria-toggle {min-height:56px;gap:9px;flex-wrap:wrap;line-height:1.3}
+#lista-tarefas .missao-categoria-toggle {min-height:48px;gap:9px;padding-inline:2px;flex-wrap:wrap;line-height:1.3}
 #lista-tarefas .missao-categoria-toggle > span:first-child {flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
 #lista-tarefas .missao-contador {font-variant-numeric:tabular-nums;color:var(--accent-text);border-radius:6px}
 #lista-tarefas .missao-reordenar {min-width:48px;min-height:48px;color:var(--texto-suave)}
 #lista-tarefas .missao-vazio {padding:0 var(--missao-recuo) 14px;margin:0;color:var(--texto-suave);font-size:13px}
 #lista-tarefas.filtrada :is(.missao-contador,.missao-reordenar,.missao-categoria-toggle .missao-prioridade) {display:none}
-#lista-tarefas .missao-tarefa {margin-inline:8px;margin-bottom:10px}
+
 #lista-tarefas .btn-dots {min-height:44px;min-width:44px}
 #lista-tarefas .missao-tarefa h5 {font-size:16px;line-height:1.3;overflow-wrap:anywhere}
-#lista-tarefas .missao-tarefa summary {display:flex;align-items:center;justify-content:space-between}
+
 
 /* Menu lateral */
 #buscar-funcao {margin:4px 0 10px;min-height:48px;width:100%;font-size:16px}
@@ -133,15 +225,14 @@ html[data-visual] #tela-app:not([data-tela="operacao"]) #suiri-cabecalho .suiri-
 
 /* Gestão, equipe e Central */
 #conteudo-gestao-compras-contas .suiri-atalhos {
-    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 14px;
+    display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px;margin:0;overflow:visible;
 }
 #conteudo-gestao-compras-contas .suiri-atalhos button {
-    padding:8px 6px;min-width:0;min-height:50px;font-size:13px;line-height:1.25;border-radius:10px;
+    padding:8px 2px;min-width:0;min-height:52px;font-size:12px;line-height:1.25;border-radius:11px;flex-direction:column;gap:4px
 }
 #conteudo-gestao-compras-contas .suiri-atalhos button[aria-pressed=true] {background:var(--cor-botao);color:white;border-color:transparent}
 #conteudo-gestao-compras-contas .suiri-atalhos button[aria-pressed=true] .suiri-inline-icon {color:inherit}
 #conteudo-gestao-compras-contas .suiri-atalhos:not(:has(button:not([hidden]) ~ button:not([hidden]))) {display:none}
-#conteudo-gestao-compras-contas .suiri-kpis > div {background:var(--surface-subtle);box-shadow:none;border:0;border-radius:10px;min-width:0;overflow-wrap:anywhere}
 #conteudo-gestao-compras-contas .suiri-kpis strong {font-variant-numeric:tabular-nums}
 #conteudo-central .central-secoes {border:none;border-radius:0;background:none;padding:0;gap:0;border-bottom:1px solid var(--line)}
 #conteudo-central .central-secoes button {min-height:52px;border:0;border-radius:0;border-bottom:3px solid transparent;background:none;color:var(--texto-suave);font-size:13px}
@@ -162,48 +253,18 @@ html[data-visual] #tela-app:not([data-tela="operacao"]) #suiri-cabecalho .suiri-
     #tela-app .suiri-acoes-topo {gap:0}
     #tela-app .suiri-acoes-topo [data-turno] svg {display:none}
     #tela-app .suiri-acoes-topo [data-turno] {font-size:12px;padding-inline:4px}
-    #tela-app #cabecalho-topo-usuario time {white-space:normal;text-align:end}
     #tela-app #secao-tarefas > .missao-cabecalho h3 {font-size:17px}
     #tela-app .missao-cabecalho button {font-size:12px;padding-inline:9px}
 }
 @media(min-width:600px) {
     #tela-app .suiri-acoes-topo {gap:16px}
-    #tela-app #cartao-registro-ponto {padding:20px}
-    #conteudo-gestao-compras-contas .suiri-atalhos {grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+    #conteudo-gestao-compras-contas .suiri-atalhos button {flex-direction:row;gap:8px;font-size:14px}
     #tela-app .suiri-marca-titulos strong {font-size:23px}
 }
 #tela-app[data-tela=operacao] #turno-usuario,
 #tela-app:not([data-tela=operacao]) #suiri-tela-nome {display:none}
 #turno-usuario {color:var(--texto-suave);font-size:13px;overflow-wrap:anywhere}
 #tela-app .suiri-select-trigger {min-height:48px}
-#tela-app #cartao-registro-ponto:has(#btn-ponto-entrada:not(.oculto)) {grid-template-columns:1fr minmax(110px,37%);column-gap:8px}
-#cartao-registro-ponto:has(#btn-ponto-entrada:not(.oculto)) :is(h3,#status-ponto) {grid-column:1}
-#cartao-registro-ponto:has(#btn-ponto-entrada:not(.oculto)) #btn-ponto-entrada {grid-area:1/2/3/3;align-self:center;margin:0}
-#cartao-registro-ponto #ponto-titulo {font-size:16px;gap:7px}
-#cartao-registro-ponto #status-ponto {font-size:13px}
-@media(max-width:410px) {
-    #cartao-registro-ponto #ponto-titulo .pictograma {display:none}
-    #tela-app #cartao-registro-ponto {padding:14px}
-}
-@media(min-width:800px) {
-    #tela-app[data-tela=operacao] {max-width:1150px;display:grid;grid-template-columns:minmax(300px,38%) minmax(0,1fr);column-gap:28px;align-content:start;align-items:start}
-    #tela-app[data-tela=operacao] > :is(#suiri-cabecalho,#suiri-menu-abrir,#suiri-menu-origem,#suiri-missao-rapida,.suiri-acoes-topo,#cabecalho-topo-usuario) {grid-column:1}
-    #tela-app[data-tela=operacao] #conteudo-operacional {display:contents}
-    #tela-app[data-tela=operacao] #cartao-registro-ponto {grid-column:1}
-    #tela-app[data-tela=operacao] #secao-tarefas {grid-column:2;grid-row:1/span 10;align-self:start}
-    #tela-app[data-tela=operacao] #suiri-menu-abrir {align-self:start}
-    #tela-app[data-tela=operacao] .suiri-acoes-topo {gap:3px}
-    #tela-app[data-tela=operacao] .suiri-acoes-topo [data-turno] svg {display:none}
-    #tela-app #lista-tarefas .missao-tarefa:has(> .missao-acoes) {
-        display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
-    }
-    #lista-tarefas .missao-tarefa .missao-acoes {margin:0;gap:6px;max-width:230px;flex-wrap:wrap}
-    #lista-tarefas .missao-tarefa > .missao-detalhes {grid-column:1/-1}
-    #tela-app[data-tela=operacao] #ponto-titulo .pictograma {display:none}
-}
-
-#tela-app #lista-tarefas .missao-tarefa .missao-detalhes > summary {min-height:48px}
-#tela-app .missao-tarefa .missao-acoes button {min-height:48px}
 #tela-app #suiri-menu-abrir {box-shadow:none}
 #tela-app #suiri-nome-empresa, #tela-app .suiri-marca-titulos {min-width:0;overflow-wrap:anywhere}
 #tela-app #secao-meu-consumo {padding-inline:14px}
@@ -213,6 +274,648 @@ html[data-visual] #tela-app:not([data-tela="operacao"]) #suiri-cabecalho .suiri-
 html[data-tema=claro] #tela-app #conteudo-minha-empresa #suiri-config-exclusao-empresa > summary {color:#a22429}
 #tela-app #conteudo-painel-ao-vivo .colab-card-perfil-box > div:last-child > div {font-size:13px!important;line-height:1.4}
 @media(max-width:360px) {
-    #tela-app #cabecalho-topo-usuario time {font-size:12px}
     #tela-app .suiri-acoes-topo {padding-inline-start:50px}
+}
+
+/* A operação já mostra a missão na lista. O atalho acompanha as demais páginas. */
+#tela-app[data-tela=operacao]:has(#lista-tarefas:is(.filtrada,.encerradas)) #suiri-missao-rapida,
+#tela-app[data-tela=operacao]:has(#lista-tarefas-em-servico:not(.oculto) [data-executando]) #suiri-missao-rapida,
+#tela-app :is(#painel-tarefa,#lista-tarefas,#so-urgentes,#turno-vazio)[hidden],
+#lista-tarefas.encerradas .missao-categoria-cabecalho,
+#lista-tarefas .turno-ficha-topo,
+#lista-tarefas [data-executando] .missao-ficha,
+#tela-app .missao-ficha .missao-detalhes > summary {display:none}
+
+#tela-app[data-tela=operacao] {padding-block-start:12px}
+#tela-app[data-tela=operacao] #suiri-cabecalho {margin-bottom:2px;box-shadow:0 2px 6px #14343b0b}
+html[data-visual] #tela-app[data-tela=operacao] #suiri-cabecalho .suiri-marca-app {
+    min-height:62px;padding-block:8px 0;grid-template-columns:50px minmax(0,1fr) 70px
+}
+#tela-app[data-tela=operacao] .suiri-acoes-topo {margin-bottom:3px}
+#tela-app[data-tela=operacao] #cabecalho-topo-usuario {padding:0;margin-bottom:6px}
+#painel-tarefa [data-acao="reabrir_item"],#suiri-missao-foco [data-acao="reabrir_item"] {font-weight:650}
+#tela-app[data-tela=operacao] #suiri-marca-empresa {width:42px;border-radius:12px}
+@media(min-width:560px) and (max-width:1159px) {
+    #tela-app[data-tela=operacao] #suiri-cabecalho {display:grid;grid-template-columns:minmax(206px,40%) minmax(0,1fr);align-items:center}
+    html[data-visual] #tela-app[data-tela=operacao] #suiri-cabecalho .suiri-marca-app {display:grid;grid-template-columns:1fr 75px;gap:4px;background:none;padding:10px}
+    #tela-app[data-tela=operacao] #suiri-cabecalho :is(#suiri-marca-empresa,.suiri-marca-titulos) {grid-column:1}
+    #tela-app[data-tela=operacao] #suiri-cabecalho .suiri-trocar-usuario {grid-area:1/2/3/3}
+}
+#tela-app[data-tela=operacao] #suiri-cabecalho .suiri-trocar-usuario {gap:3px}
+#tela-app[data-tela=operacao] #suiri-cabecalho .suiri-trocar-usuario small {font-size:10px;letter-spacing:-.02em;white-space:nowrap}
+#tela-app[data-tela=operacao] #suiri-foto-usuario {width:32px;height:32px}
+#tela-app[data-tela=operacao] .suiri-acoes-topo {flex-wrap:wrap}
+#tela-app #lista-tarefas .btn-whats {position:relative;min-height:44px;padding-inline:12px;font-size:13px;margin-top:8px}
+#tela-app #lista-tarefas .missao-turno {background:none}
+#tela-app #suiri-abrir-cenas .se-atalho {background:#13243d;backdrop-filter:none}
+#tela-app #cabecalho-topo-usuario .perfil-info > div {min-width:0;overflow-wrap:anywhere}
+#tela-app #cabecalho-topo-usuario #tag-meu-setor {white-space:normal}
+#tela-app #cabecalho-topo-usuario h2 {line-height:1.25}
+#tela-app #cabecalho-topo-usuario {min-width:0}
+#tela-app #secao-tarefas .missao-cabecalho h3 {font-size:clamp(19px,5.6vw,24px);letter-spacing:-.03em}
+#tela-app #secao-tarefas .missao-cabecalho > button {border-radius:11px;margin:0;background:var(--cor-botao);color:white;font-weight:600}
+#secao-tarefas .missao-cabecalho > button:not([aria-expanded=true])::before {content:'+';display:inline-block;margin-inline-end:5px;font-size:18px;vertical-align:-1px;line-height:1}
+#estado-tarefas {display:flex;gap:22px;border-block-end:1px solid var(--line);margin-bottom:12px}
+#estado-tarefas button {
+    display:flex;gap:7px;align-items:center;border:0;border-bottom:3px solid transparent;margin:0 0 -1px;
+    background:none;color:var(--texto-suave);font-size:14px;min-height:48px;font-weight:600;padding:0 2px;
+    border-radius:0;cursor:pointer
+}
+#estado-tarefas button[aria-pressed=true] {color:var(--accent-text);border-color:currentColor;font-weight:750}
+#estado-tarefas span {font-size:12px;font-variant-numeric:tabular-nums}
+#estado-tarefas [aria-pressed=true] span {background:var(--accent-soft);padding:2px 6px;border-radius:6px}
+#filtros-turno {position:relative}
+#filtros-turno svg {position:absolute;inset-inline-start:12px;color:var(--texto-suave);width:18px;height:18px;pointer-events:none}
+#filtros-turno #buscar-tarefa {background:var(--vidro-bg);padding-inline:38px 6px;min-width:0;margin:0;border-radius:10px;font-size:14px}
+#filtros-turno button {cursor:pointer;color:var(--cor-texto)}
+#so-urgentes::before {content:'';display:inline-block;width:8px;height:8px;margin-inline-end:6px;border-radius:50%;background:#e9600a;vertical-align:1px}
+#filtros-turno #so-urgentes[aria-pressed=true] {background:#9a3308;color:white}
+#so-urgentes[aria-pressed=true]::before {background:#ffd7a5}
+#turno-vazio {margin:16px 0;padding:22px 16px;border:var(--vidro-borda);border-radius:12px;background:var(--vidro-bg);font-size:14px}
+#resultado-turno {margin-top:4px}
+#lista-tarefas.encerradas {margin-top:12px}
+#lista-tarefas .missao-categoria-toggle {font-weight:680}
+#lista-tarefas .missao-contador {background:none;padding-inline:1px;color:var(--texto-suave)}
+#tela-app #lista-tarefas .missao-tarefa {
+    display:block;position:relative;min-width:0;padding:12px 14px;margin:0 0 9px;
+    border-radius:14px;line-height:1.4;
+}
+#lista-tarefas .missao-tarefa[data-prioridade] {
+    --missao-papel:linear-gradient(110deg,
+        color-mix(in srgb, var(--missao-inicio) 49%, var(--vidro-bg)),
+        color-mix(in srgb, var(--missao-fundo) 61%, var(--vidro-bg)));
+}
+#lista-tarefas .missao-tarefa[data-prioridade="1"] {
+    --missao-papel:linear-gradient(108deg,
+        color-mix(in srgb,var(--missao-inicio) 78%,var(--vidro-bg)),var(--missao-fundo));
+}
+#lista-tarefas .missao-tarefa.missao-tarefa-concluida {background:var(--vidro-bg)!important;border-inline-start:4px solid var(--cor-sucesso)!important}
+#lista-tarefas .missao-tarefa-resumo {padding-inline-end:20px}
+#lista-tarefas .missao-tarefa-cabecalho {position:relative;align-items:flex-start;gap:0}
+#lista-tarefas .missao-tarefa .menu-dots-container {z-index:1;margin:-6px -7px 0 2px}
+#lista-tarefas .missao-tarefa-cabecalho h5 {margin:0}
+#tela-app .missao-tarefa-resumo .suiri-missao-titulo-abrir {
+    position:static;
+    display:block;width:100%;padding:2px 0;min-height:26px;line-height:1.25;
+    font-size:17px;font-weight:720;letter-spacing:-.024em;text-decoration:none;
+    background:none;color:var(--cor-texto);overflow-wrap:anywhere;border-radius:3px;
+}
+.suiri-missao-titulo-abrir::before {content:'';position:absolute;inset:-7px -5px;cursor:pointer;border-radius:12px}
+.suiri-missao-titulo-abrir::after {
+    content:'';position:absolute;top:calc(50% - 5px);right:5px;width:8px;height:8px;
+    border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);
+}
+.suiri-missao-titulo-abrir[aria-expanded=true]::after {transform:rotate(45deg)}
+.missao-tarefa-cabecalho:has(.menu-dots-container) .suiri-missao-titulo-abrir::after {right:42px}
+.turno-situacao {display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;font-size:12px;font-weight:550;overflow-wrap:anywhere}
+.turno-situacao .missao-status {font-weight:550;margin:0;line-height:1.35}
+.turno-situacao .turno-limite {font-variant-numeric:tabular-nums}
+:is(.turno-situacao,.suiri-missao-foco-estado) .missao-prioridade {
+    background:none;box-shadow:none;color:var(--missao-placa);border:none;padding:2px 0 3px;
+    margin:0;font-size:11px;line-height:1.3;letter-spacing:.05em;gap:7px;
+}
+html[data-tema=escuro] :is(.turno-situacao,.suiri-missao-foco-estado) .missao-prioridade {color:var(--missao-luz)}
+:is(.turno-situacao,.suiri-missao-foco-estado) .missao-prioridade::before {
+    background:currentColor;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 14%,transparent);width:7px;height:7px;
+}
+:is(.turno-situacao,.suiri-missao-foco-estado) .missao-prioridade::after {display:none}
+#lista-tarefas .missao-tarefa-concluida .missao-prioridade {display:none}
+#lista-tarefas .turno-restantes,#lista-tarefas .missao-tempo-ativo {display:inline;font-size:12px;color:var(--texto-suave);font-weight:510}
+.turno-relogio {display:inline-flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.turno-relogio svg {width:14px;height:14px;flex:none}
+#lista-tarefas .turno-restantes {display:block}
+#lista-tarefas .missao-tarefa-resumo .turno-situacao {margin-bottom:3px}
+#lista-tarefas .turno-barras {margin-top:9px}
+#lista-tarefas .turno-barras .suiri-missao-faixa {height:6px}
+.turno-barras .suiri-missao-legenda {display:none}
+#lista-tarefas .missao-ficha .missao-acoes {margin-top:4px}
+#lista-tarefas .missao-ficha .missao-acoes button {min-height:44px;width:auto;margin:0;font-size:13px;padding-inline:18px;border-radius:10px}
+#lista-tarefas .missao-ficha .turno-ja-exibido {display:none}
+#lista-tarefas .missao-ficha .missao-detalhes[open] {padding-top:10px;margin-top:10px;border-top:1px solid var(--line)}
+#lista-tarefas .missao-ficha .missao-detalhes:not([open]) {margin:0}
+#lista-tarefas .missao-historico-link {min-height:44px}
+.missao-informacoes {display:grid;gap:3px;margin-top:12px}
+.missao-informacoes > * {margin:0;line-height:1.45}
+
+/* Ficha lateral no computador. Os controles ficam na borda inferior durante a rolagem. */
+#painel-tarefa {
+    background:var(--vidro-bg);border:var(--vidro-borda);border-radius:18px;
+    position:sticky;top:18px;scroll-margin-top:18px;max-height:calc(100dvh - 36px);
+    overflow:auto;overflow-wrap:anywhere;min-width:0;
+}
+#painel-tarefa .turno-ficha-topo {
+    padding:22px 20px 18px;border-top:4px solid var(--missao-borda);
+    background:color-mix(in srgb,var(--missao-fundo) 57%,var(--vidro-bg));
+}
+#painel-tarefa h3 {margin:8px 0 0;font-size:25px;letter-spacing:-.03em}
+#painel-tarefa .turno-ficha-topo p {margin:6px 0 0;font-size:14px;line-height:1.4}
+#painel-tarefa .suiri-missao-progresso {margin-top:12px}
+#painel-tarefa .missao-detalhes {margin:0;padding:14px 20px 6px}
+#painel-tarefa .missao-acoes, #suiri-missao-foco .suiri-missao-foco-acoes {
+    position:sticky;bottom:0;gap:8px;flex-wrap:nowrap;
+    margin:0;background:var(--vidro-bg);border-top:1px solid var(--line);padding:12px 16px;
+}
+#painel-tarefa .missao-acoes button, #suiri-missao-foco .suiri-missao-foco-acoes button {
+    flex:1;min-width:0;width:auto;min-height:48px;border-radius:11px;
+    padding:8px 10px;margin:0;font-size:14px;line-height:1.25;white-space:normal;
+}
+#painel-tarefa .missao-acoes .btn-acao {background:var(--cor-botao);color:#fff}
+#painel-tarefa .missao-historico-link {min-height:48px;font-size:14px}
+#suiri-missao-foco {border:none;width:min(600px,100%);max-width:100%;max-height:100dvh}
+#suiri-missao-foco[data-prioridade] .suiri-missao-foco-pagina {
+    overflow:auto;overscroll-behavior:contain;background:var(--vidro-bg);
+}
+#suiri-missao-foco[data-prioridade] .suiri-missao-foco-topo {
+    background:color-mix(in srgb,var(--missao-fundo) 74%,var(--vidro-bg));
+    padding:12px 18px 18px;gap:10px;display:flex;flex-direction:column;align-items:stretch;
+}
+#suiri-missao-foco .suiri-missao-foco-topo > button {align-self:flex-start;background:none;color:inherit;border:0;padding-inline:0;font-weight:650;font-size:15px}
+#suiri-missao-foco .suiri-missao-foco-resumo .suiri-missao-avatar {display:none}
+#suiri-missao-foco .suiri-missao-foco-resumo h2 {
+    display:block;font:740 26px/1.18 'Bricolage Grotesque',Inter,sans-serif;letter-spacing:-.025em;
+}
+#suiri-missao-foco .suiri-missao-foco-estado {gap:4px 12px;margin-top:7px}
+#suiri-missao-foco .suiri-missao-foco-status {font-size:13px;line-height:1.4}
+#suiri-missao-foco .suiri-missao-foco-corpo {flex:1 0 auto;overflow:visible;padding:16px 18px;color:var(--cor-texto)}
+#suiri-missao-foco .suiri-missao-foco-corpo > button {min-height:46px;font-size:13px}
+#suiri-missao-foco .suiri-missao-foco-acoes {flex:none;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+#suiri-missao-foco .suiri-missao-foco-acoes .btn-secundario {color:var(--cor-texto);background:transparent;border:1px solid var(--line)}
+#suiri-missao-foco .suiri-missao-foco-acoes .btn-principal:disabled {opacity:.72;box-shadow:none;background:var(--surface-subtle);color:var(--texto-suave)}
+#suiri-missao-foco .suiri-missao-foco-checklist h3 {font-size:16px;letter-spacing:-.02em}
+:is(#suiri-missao-foco,#painel-tarefa) .suiri-missao-legenda {font-size:12px}
+:is(#suiri-missao-foco,#painel-tarefa) .missao-instrucao {font-size:14px;line-height:1.5;margin:5px 0 16px}
+:is(#suiri-missao-foco,#painel-tarefa) .missao-itens li {
+    padding:13px 0;border:0;border-bottom:1px solid var(--line);font-size:15px;font-weight:600;line-height:1.35;gap:12px;
+}
+:is(#suiri-missao-foco,#painel-tarefa) .missao-itens small {font-size:12px;font-weight:450;line-height:1.45;margin-top:4px}
+:is(#suiri-missao-foco,#painel-tarefa) .missao-itens .missao-item-opcional {font-weight:650;color:var(--texto-suave)}
+:is(#suiri-missao-foco,#painel-tarefa) .missao-acao-item {border-radius:10px;min-height:46px;min-width:82px;width:auto;font-size:13px;margin:0;scroll-margin-bottom:86px}
+:is(#suiri-missao-foco,#painel-tarefa) .missao-acao-item[data-acao="reabrir_item"] {border:0;background:none;box-shadow:none;font-size:12px;max-width:90px}
+@media(max-width:600px) {
+    #suiri-missao-foco {height:100dvh;max-height:100dvh;margin:0;border-radius:0}
+    #suiri-missao-foco .suiri-missao-foco-pagina {max-height:100dvh}
+    #suiri-missao-foco .suiri-missao-foco-topo {padding-top:max(8px,env(safe-area-inset-top))}
+    #tela-app #secao-tarefas .missao-cabecalho > button {padding-inline:10px}
+}
+@media(max-width:368px) {
+    #tela-app #secao-tarefas .missao-cabecalho h3 {font-size:17px}
+    #tela-app #secao-tarefas .missao-cabecalho > button::before {display:none}
+    #filtros-turno #buscar-tarefa {font-size:13px;padding-inline-start:31px}
+    #filtros-turno svg {inset-inline-start:8px;width:16px}
+    #filtros-turno #so-urgentes {padding-inline:9px;font-size:12px}
+    #estado-tarefas {gap:16px}
+    #estado-tarefas button {font-size:13px}
+}
+@media(min-width:860px) {
+    #tela-app[data-tela=operacao] {
+        max-width:1100px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);
+        column-gap:24px;align-content:start;align-items:start;padding-top:20px;
+    }
+    #tela-app[data-tela=operacao] #conteudo-operacional {display:contents}
+    #tela-app[data-tela=operacao] > :is(#suiri-cabecalho,#suiri-menu-abrir,#suiri-menu-origem,#suiri-missao-rapida,.suiri-acoes-topo) {grid-column:1}
+    #tela-app[data-tela=operacao] #cabecalho-topo-usuario {grid-area:1/2;align-self:start}
+    #tela-app[data-tela=operacao] #suiri-cabecalho {grid-row:1/3}
+    #tela-app[data-tela=operacao] #painel-tarefa:focus-visible {outline:2px solid var(--cor-primaria)}
+    #tela-app[data-tela=operacao] #btn-ponto-encerrar-anterior {grid-area:2/2}
+    #tela-app[data-tela=operacao] #suiri-menu-origem {grid-row:3}
+    #tela-app[data-tela=operacao] #secao-tarefas {grid-column:1;min-width:0;margin-top:10px}
+    #tela-app[data-tela=operacao] #painel-tarefa {grid-column:2;margin-top:10px}
+    #tela-app #lista-tarefas .missao-ficha {display:none}
+    #lista-tarefas .missao-tarefa[data-selecionada] {outline:2px solid var(--accent-text);outline-offset:1px}
+    #lista-tarefas .missao-tarefa:not([data-selecionada]):hover {outline:1px solid var(--texto-suave)}
+    #lista-tarefas .missao-tarefa:not([data-selecionada]) .suiri-missao-titulo-abrir::after {opacity:.48}
+    #tela-app .suiri-acoes-topo {gap:4px}
+    #tela-app #secao-tarefas .missao-cabecalho > button {font-size:13px}
+}
+@media(min-width:860px) and (max-width:1159px) {
+    #tela-app[data-tela=operacao] #suiri-cabecalho {grid-area:1/1/2/3;margin-bottom:8px}
+    #tela-app[data-tela=operacao] #suiri-abrir-cenas [data-suiri-cena] {max-height:132px}
+    #tela-app[data-tela=operacao] #cabecalho-topo-usuario {grid-area:3/2;align-self:center;margin-bottom:0}
+    #tela-app[data-tela=operacao] #suiri-menu-origem {grid-row:2}
+    #tela-app[data-tela=operacao] #btn-ponto-encerrar-anterior {grid-area:4/1/5/3}
+}
+@media(min-width:1160px) {
+    #tela-app[data-tela=operacao] {
+        max-width:1480px;grid-template-columns:minmax(295px,26%) minmax(0,1fr) minmax(0,1.08fr);
+        padding-inline:clamp(24px,3vw,44px);padding-block-start:30px;column-gap:clamp(22px,2.4vw,40px);
+    }
+    #tela-app[data-tela=operacao] #btn-ponto-encerrar-anterior,
+    #tela-app[data-tela=operacao] #cabecalho-topo-usuario {grid-area:auto/1;margin-top:12px}
+    #tela-app[data-tela=operacao] #suiri-cabecalho {grid-row:1}
+    #tela-app[data-tela=operacao] #suiri-menu-origem {grid-row:2}
+    #tela-app[data-tela=operacao] #secao-tarefas {grid-area:1/2/12/3;margin:0}
+    #tela-app[data-tela=operacao] #painel-tarefa {grid-area:1/3/12/4;margin:0}
+    #tela-app[data-tela=operacao] .suiri-acoes-topo [data-turno] svg {display:none}
+}
+
+/* O preço do item recente vem do cardápio em uso. */
+#consumo-recentes {margin:0 0 14px}
+#consumo-recentes h4 {font:650 13px Inter,sans-serif;margin:0 0 6px;color:var(--texto-suave)}
+#consumo-itens-recentes {border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#consumo-itens-recentes button {
+    width:100%;display:flex;align-items:center;gap:10px;min-height:46px;padding:8px 12px;
+    background:var(--accent-soft);color:var(--accent-text);border:0;text-align:start;cursor:pointer;
+    font-size:13px;line-height:1.35;box-shadow:none;margin:0;border-radius:0;
+}
+#consumo-itens-recentes button + button {border-top:1px solid var(--line)}
+#consumo-itens-recentes strong {flex:1;min-width:0;overflow-wrap:anywhere;font-weight:650}
+#consumo-itens-recentes button span {font-variant-numeric:tabular-nums;font-weight:520}
+#consumo-itens-recentes button::after {content:'';width:6px;height:6px;transform:rotate(45deg);border:solid currentColor;border-width:1.5px 1.5px 0 0}
+#tela-app #consumo-itens-recentes button:focus-visible {outline-offset:-3px}
+#consumo-itens-recentes button:is(:hover,:active) {color:var(--cor-texto);background:var(--vidro-bg)}
+
+/* Editor dos dois espaços que já existem no início do turno. */
+#suiri-menu-lateral #atalhos-pessoais {margin-bottom:10px;border:0;border-radius:12px;background:var(--accent-soft);color:var(--accent-text)}
+#suiri-menu-lateral #atalhos-pessoais summary {padding:12px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none;font-size:14px;font-weight:650;min-height:46px}
+#atalhos-pessoais summary::-webkit-details-marker {display:none}
+#suiri-menu-lateral #atalhos-pessoais summary::after {
+    content:'';border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);
+    background:none;border-radius:0;width:8px;height:8px;margin:0 5px 4px;
+}
+#suiri-menu-lateral #atalhos-pessoais[open] summary::after {transform:rotate(225deg);margin:4px 5px 0}
+#form-atalhos {padding:0 10px 10px;color:var(--cor-texto)}
+#form-atalhos p {margin:2px 2px 8px;font-size:12.5px;line-height:1.4;color:var(--cor-texto)}
+#atalhos-opcoes {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(115px,100%),1fr));gap:4px;margin-bottom:8px}
+#atalhos-opcoes label {
+    display:flex;align-items:center;gap:6px;cursor:pointer;min-height:44px;padding:7px;
+    font-size:12.5px;font-weight:560;overflow-wrap:anywhere;margin:0;border:1px solid transparent;border-radius:9px;
+}
+#atalhos-opcoes input {flex:none;min-height:0;width:17px;height:17px;margin:0;padding:0;accent-color:var(--cor-botao)}
+#atalhos-opcoes label:has(:checked) {border-color:var(--accent-text);color:var(--accent-text);background:var(--vidro-bg)}
+#atalhos-opcoes label:has(:disabled) {color:var(--texto-suave);cursor:default}
+.atalhos-acoes {display:flex;gap:6px}
+#form-atalhos button {font-size:13px;min-height:44px;flex:1;margin:0;padding:6px 10px}
+#form-atalhos button:disabled {opacity:.5}
+#tela-app .suiri-acoes-topo [data-turno] {white-space:nowrap}
+#tela-app .suiri-acoes-topo:has([data-turno=pendencias]):has([data-turno=solicitacoes]) [data-turno] svg {display:none}
+
+/* A Central mostra somente as categorias que a conta pode revisar. */
+#central-secao-avisos {margin-top:16px}
+#conteudo-central .central-acoes {padding:0;gap:10px}
+.central-acoes header,.pendencias-info {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#conteudo-central #central-abrir-notificacoes,#pendencias-todas {
+    color:var(--accent-text);font-size:13px;min-height:44px;padding:6px 2px;font-weight:640;
+    background:none;border:0;cursor:pointer;
+}
+#pendencias-titulo {font-size:21px}
+.pendencias-opcoes,#painel-filtros {display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(84px,100%),1fr))}
+#tela-app :is(.pendencias-opcoes,#painel-filtros) button {
+    margin:0;display:flex;flex-direction:column-reverse;align-items:start;gap:3px;font-weight:580;cursor:pointer;
+    min-width:0;min-height:62px;padding:10px;text-align:left;background:var(--vidro-bg);
+    color:var(--texto-suave);border:1px solid var(--line);border-radius:13px;box-shadow:none;
+    font-size:13px;letter-spacing:-.01em;line-height:1.32;
+}
+#tela-app :is(.pendencias-opcoes,#painel-filtros) button span {
+    font:680 24px/1.1 'Bricolage Grotesque',Inter,sans-serif;
+    color:var(--cor-texto);font-variant-numeric:tabular-nums;
+}
+#tela-app :is(.pendencias-opcoes,#painel-filtros) button[aria-pressed=true] {
+    background:var(--cor-botao);color:white;border-color:var(--cor-botao)
+}
+#tela-app :is(.pendencias-opcoes,#painel-filtros) button[aria-pressed=true] span {color:inherit}
+#tela-app #central-aprovacoes-consumo::after {
+    content:'';width:6px;height:6px;transform:rotate(45deg);border:solid currentColor;
+    border-width:1.5px 1.5px 0 0;position:absolute;top:19px;right:12px
+}
+#central-aprovacoes-consumo {position:relative}
+#tela-app :is(#central-secao-avisos,#conteudo-painel-ao-vivo) :is([hidden],.oculto) {display:none!important}
+.pendencias-info {min-height:38px}
+#pendencias-estado,#painel-situacao {line-height:1.45;font-size:13px;color:var(--texto-suave)}
+#central-secao-avisos .cartao-aviso button {min-height:44px;font-size:13px!important;min-width:0;overflow-wrap:anywhere}
+#central-secao-avisos .cartao-aviso .aviso-msg {font-size:14px!important;line-height:1.5;overflow-wrap:anywhere}
+
+/* Ao vivo tem filtro próprio e conserva o histórico separado logo abaixo. */
+#tela-app #conteudo-painel-ao-vivo > .cartao-geral {border:none;box-shadow:none;background:none;padding:0}
+#conteudo-painel-ao-vivo .suiri-cabecalho-ao-vivo {margin:10px 0 14px}
+#conteudo-painel-ao-vivo .suiri-cabecalho-ao-vivo h3 {font-size:23px;margin:0}
+#conteudo-painel-ao-vivo .suiri-cabecalho-ao-vivo .pictograma {display:none}
+#painel-filtros {grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px}
+#tela-app #painel-filtros button {font-size:12px;padding:9px 8px;line-height:1.25}
+#tela-app #painel-filtros button[data-painel=atencao]:not([aria-pressed=true]):has(span[data-alerta]) {background:#ffead4;color:#943909;border-color:#edbb89}
+#tela-app #painel-filtros button[data-painel=atencao] span[data-alerta] {color:inherit}
+#painel-situacao:not(:empty) {margin:0 0 14px}
+#tela-app #grade-colaboradores-painel .colab-card-painel {
+    border:1px solid var(--line)!important;border-radius:15px;background:var(--vidro-bg)!important;
+    box-shadow:none;overflow:hidden;padding:10px 12px;color:var(--cor-texto);min-width:0;margin:0;opacity:1
+}
+#tela-app #grade-colaboradores-painel details.colab-card-painel {padding:0}
+#tela-app #grade-colaboradores-painel .colab-card-painel[data-atencao] {border-left:4px solid #ef7821!important}
+#tela-app #grade-colaboradores-painel .colab-card-painel[data-agora=pausa]:not([data-atencao]) {border-left:4px solid #dca517!important}
+#tela-app #grade-colaboradores-painel .colab-card-painel > summary {padding:11px 12px;list-style:none}
+#tela-app #grade-colaboradores-painel .colab-card-painel > summary::after {
+    content:'';position:absolute;inset:27px 15px auto auto;width:7px;height:7px;
+    background:none;border-radius:0;border:solid currentColor;border-width:0 1.7px 1.7px 0;
+    color:var(--accent-text);box-shadow:none;transform:rotate(45deg);
+}
+#tela-app #grade-colaboradores-painel .colab-card-painel[open] > summary::after {transform:rotate(225deg)}
+#tela-app #grade-colaboradores-painel .colab-card-cabecalho {flex-wrap:nowrap;gap:6px}
+#tela-app #grade-colaboradores-painel .colab-card-perfil-box {gap:9px;min-width:0;flex:1}
+#tela-app #grade-colaboradores-painel .colab-card-perfil-box h4 {line-height:1.4}
+#tela-app #grade-colaboradores-painel .avatar-painel-colab {
+    width:36px;height:36px;min-width:36px;flex:none;background:var(--accent-soft);color:var(--accent-text);
+    border:0;border-radius:12px;font-size:15px;
+}
+#tela-app #grade-colaboradores-painel .mensagem-colaborador {
+    padding:0;min-height:44px;flex:none;width:44px;display:grid;place-items:center;
+    border:0;border-radius:12px;box-shadow:none;background:none;color:var(--accent-text)
+}
+#tela-app #grade-colaboradores-painel .mensagem-colaborador:hover {background:var(--accent-soft)}
+#tela-app #grade-colaboradores-painel .vivo-aviso {display:block;color:var(--cor-alerta);font-weight:650;font-size:12px;margin-top:3px}
+#tela-app #grade-colaboradores-painel .tag-status-atrasado {background:#ffead4;color:#84350c}
+#tela-app #grade-colaboradores-painel .suiri-missao-ao-vivo {margin-top:6px}
+@media(max-width:400px) {
+    #tela-app #painel-filtros button {font-size:11.5px;padding:8px 6px}
+    #tela-app .pendencias-opcoes button {font-size:12.5px;padding-inline:9px}
+}
+@media(max-width:365px) {
+    #painel-filtros {grid-template-columns:repeat(2,minmax(0,1fr))}
+    #tela-app #painel-filtros button {display:flex;flex-direction:row;align-items:center;justify-content:space-between;min-height:46px;padding:6px 10px}
+    #tela-app #painel-filtros button span {font-size:19px}
+}
+
+/* Administração: uma linha por pessoa, dados privados dentro da ficha. */
+#tela-app :is(#suiri-equipe-cartao,#conteudo-relatorios) [hidden] {display:none!important}
+#suiri-equipe-cartao .equipe-topo,#suiri-equipe-cartao .equipe-acoes-ficha {
+    display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+}
+#suiri-equipe-cartao .equipe-topo h2 {margin:0}
+#equipe-contagem {font-size:13px;color:var(--texto-suave);font-variant-numeric:tabular-nums}
+#equipe-secoes {display:flex;gap:3px;padding:3px;margin:13px 0;background:var(--surface-subtle);border-radius:13px}
+#equipe-secoes:not(:has(button:not([hidden]) ~ button:not([hidden]))) {display:none}
+#equipe-secoes button,#relatorios-filtros .relatorios-atalhos button {
+    border:none;flex:auto;min-width:0;width:auto;margin:0;text-align:center;overflow-wrap:normal;
+    font-weight:650;font-size:13px;min-height:44px;padding:6px;line-height:1.25;
+    background:none;color:var(--texto-suave);border-radius:10px;
+}
+#equipe-secoes [aria-pressed=true],#relatorios-filtros .relatorios-atalhos button[aria-pressed=true],
+#relatorios-filtros .periodo-extra button.suiri-select-trigger {background:var(--cor-botao);color:white}
+#tela-app #suiri-equipe-cartao .suiri-config-grupo {border:none;margin:0}
+#tela-app #suiri-equipe-cartao .suiri-config-grupo > summary {display:none}
+#suiri-equipe-cartao .suiri-config-corpo {padding:0}
+#suiri-equipe-cartao .funcionario-secao {margin:14px 0 0}
+#suiri-equipe-cartao .equipe-busca {display:block;position:relative;margin:12px 0 5px}
+.equipe-busca svg {position:absolute;top:50%;left:13px;transform:translateY(-50%);color:var(--texto-suave);pointer-events:none}
+#tela-app #equipe-busca {width:100%;font-size:16px;margin:0;padding-left:42px;line-height:1.35}
+#equipe-lista {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:0 28px}
+#equipe-lista button {
+    display:grid;grid-template-columns:39px minmax(0,1fr) 12px;align-items:center;
+    gap:11px;background:none;padding:11px 4px;border:none;border-bottom:1px solid var(--line);
+    color:var(--cor-texto);text-align:left;min-width:0;border-radius:0;margin:0;
+}
+#equipe-lista button:is(:hover,:focus-visible,:active) {background:var(--surface-subtle)}
+#equipe-lista button:after {
+    content:"";width:7px;height:7px;border:solid var(--texto-suave);border-width:1.8px 1.8px 0 0;
+    transform:rotate(45deg);
+}
+#equipe-lista .equipe-sigla {
+    display:grid;place-items:center;width:39px;height:39px;font-size:13px;letter-spacing:.01em;
+    font-weight:700;background:var(--accent-soft);color:var(--accent-text);border-radius:50%;
+}
+#equipe-lista :is(strong,small) {display:block;line-height:1.38;overflow-wrap:anywhere}
+#equipe-lista strong {font-weight:670;font-size:15px}
+#equipe-lista small,#equipe-lista p {font-size:12px;font-weight:450;color:var(--texto-suave);margin-top:2px}
+#equipe-lista p {padding:20px 0;font-size:14px}
+#suiri-equipe-cartao .equipe-acoes-ficha button,#comercial-restaurar,#comercial-exportar,#relatorios-voltar {
+    width:auto;padding:6px 4px;min-height:44px;background:none;border:0;font-weight:650;
+    font-size:13px;color:var(--accent-text);margin:0;
+}
+#equipe-voltar:before,#comercial-restaurar:before {content:"← ";font-size:16px}
+#suiri-equipe-cartao .equipe-acoes-ficha button + button:after {content:" ↗"}
+#suiri-equipe-cartao .suiri-ficha-cabecalho {margin:0 0 12px;padding:16px}
+#suiri-equipe-cartao .suiri-ficha-secao {margin:0}
+#suiri-equipe-cartao .suiri-ficha-secao:not([open]) > summary {
+    background:none;border:none;border-bottom:1px solid var(--line);border-radius:0;
+    padding:12px 35px 12px 4px;font-size:14px;font-weight:580;color:var(--cor-texto);
+}
+#suiri-equipe-cartao .suiri-ficha-secao[open] {margin:8px 0}
+#suiri-equipe-cartao .suiri-ficha-secao[open] > summary {font-size:14px}
+#suiri-equipe-cartao #cartao-financeiro-gerencial {padding:0;margin:0}
+
+/* Gestão: filtros da consulta separados dos saldos de todo o período. */
+#tela-app #conteudo-gestao-compras-contas {gap:12px}
+#tela-app .suiri-gestao-titulo {margin:0}
+#tela-app #comercial-suiri .comercial-cabecalho {display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0}
+#tela-app #comercial-suiri h2 {font-size:18px;margin:0 0 2px}
+#comercial-suiri :is(.comercial-cabecalho small,.comercial-ativos) {font-size:12px;color:var(--texto-suave)}
+#tela-app #comercial-suiri .comercial-cabecalho button,#tela-app #suiri-bloco-pagar .painel-unificado-cabecalho button {
+    width:auto;min-height:44px;padding:8px 13px;margin:0;font-size:13px;box-shadow:none;
+}
+#comercial-suiri .suiri-kpis {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 5px}
+#comercial-suiri [data-resumo-venda] {
+    display:grid;grid-template-columns:20px minmax(0,1fr);align-items:center;
+    gap:4px 6px;padding:10px;text-align:left;border:1px solid transparent;
+    border-radius:12px;background:var(--accent-soft);color:var(--accent-text);margin:0;
+}
+#comercial-suiri [data-resumo-venda=atrasada] {background:#fff0dd;color:#903c09}
+html[data-tema=escuro] #comercial-suiri [data-resumo-venda=atrasada] {background:#452b21;color:#ffc789}
+#comercial-suiri [data-resumo-venda]:is(:hover,[aria-pressed=true]) {border-color:currentColor;box-shadow:inset 0 0 0 1px}
+#comercial-suiri .suiri-kpis span {color:inherit;font-size:12px;font-weight:600}
+#comercial-suiri .suiri-kpis strong {color:inherit;font-size:clamp(17px,4.7vw,22px);grid-column:1/-1;font-weight:720;overflow-wrap:anywhere}
+#comercial-suiri .suiri-kpis .suiri-kpi-icone {position:static;background:none;width:20px;height:20px;opacity:1}
+#comercial-suiri .suiri-tabs {display:grid;grid-template-columns:1fr 1.65fr;margin:0 0 8px;padding:0;border-bottom:1px solid var(--line)}
+#comercial-suiri .suiri-tabs button {min-height:46px;line-height:1.25;justify-content:center;white-space:normal;
+    border-radius:0;padding:6px 2px;margin:0;font-size:13px;gap:6px;border:none;border-bottom:3px solid transparent}
+#comercial-suiri .suiri-tabs [aria-selected=true] {border-color:var(--cor-botao);color:var(--accent-text);background:none}
+#comercial-status:empty {display:none}
+#comercial-suiri .vendas-consulta {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:start;margin-bottom:12px}
+#comercial-suiri #comercial-busca {grid-column:1/-1;margin:0;font-size:15px;width:100%}
+#comercial-suiri .vendas-consulta :is(select,.suiri-select-trigger) {margin:0;width:100%;min-width:0;padding:8px 10px;font-size:13px}
+#comercial-suiri #comercial-opcoes {margin:0;padding:0;min-width:0;border:none;background:none}
+#comercial-suiri #comercial-opcoes summary {font-size:12px;line-height:1.3;padding:7px 35px 7px 10px;margin:0}
+#comercial-suiri #comercial-opcoes[open] {grid-column:1/-1}
+#comercial-suiri .vendas-consulta:has(#comercial-opcoes[open]) :is(#filtro-comercial-pessoa,#filtro-comercial-pessoa + button) {grid-column:1/-1}
+#comercial-opcoes .suiri-filtros {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#comercial-opcoes .suiri-filtros > * {min-width:0;margin:0}
+#comercial-suiri .comercial-ativos {margin:15px 0}
+#comercial-suiri .comercial-ativos strong {color:var(--cor-texto)}
+#comercial-suiri .comercial-card {border-radius:14px;padding:14px;box-shadow:none}
+#comercial-suiri .comercial-card p:empty {display:none}
+#comercial-suiri .comercial-card-top div {min-width:0;overflow-wrap:anywhere}
+#suiri-bloco-compras .flex-linha-mobile {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#suiri-bloco-pagar .suiri-filtro-atalho {width:100%}
+#suiri-bloco-pagar .suiri-filtros-universais {display:flex;align-items:center;gap:8px}
+#suiri-bloco-pagar .suiri-filtros-universais > button {flex:0 0 auto;width:auto;margin:0}
+@media(max-width:400px){
+    #comercial-suiri .suiri-tabs .suiri-inline-icon {display:none}
+    #equipe-secoes button {font-size:12px;padding-inline:4px}
+}
+@media(max-width:360px){
+    #tela-app #comercial-suiri .comercial-cabecalho button,#tela-app #suiri-bloco-pagar .painel-unificado-cabecalho button {padding-inline:8px;font-size:12px}
+    #tela-app #comercial-suiri h2 {font-size:16px}
+    #comercial-suiri [data-resumo-venda] {padding:8px 6px}
+    #comercial-suiri .suiri-kpis strong {font-size:15px}
+    #comercial-suiri .suiri-kpis span {font-size:11px}
+    #suiri-equipe-cartao, #tela-app #comercial-suiri {padding:12px}
+}
+@media(min-width:700px){
+    #comercial-suiri .vendas-consulta {grid-template-columns:repeat(4,minmax(0,1fr))}
+    #comercial-suiri .vendas-consulta:has(#comercial-opcoes[open]) :is(#filtro-comercial-pessoa,#filtro-comercial-pessoa + button) {grid-column:span 2}
+    #comercial-opcoes .suiri-filtros {grid-template-columns:repeat(4,minmax(0,1fr));align-items:end}
+    #suiri-vendas-lista,#suiri-contatos-lista {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px}
+    #suiri-vendas-lista > .suiri-vazio,#suiri-contatos-lista > .suiri-vazio {grid-column:1/-1}
+}
+
+/* O seletor completo permanece disponível junto aos períodos mais consultados. */
+#tela-app #relatorios-opcoes {gap:12px;min-width:0}
+#relatorios-opcoes .relatorios-cabecalho {align-items:center}
+#tela-app #relatorios-titulo {font-size:20px;margin:0}
+#tela-app #relatorios-titulo,#relatorios-resultado-titulo {scroll-margin-top:72px}
+#relatorios-filtros {gap:10px;grid-template-columns:minmax(0,1fr)}
+#relatorios-filtros .relatorios-campo,#relatorios-filtros legend {font-size:13px}
+#relatorios-filtros .relatorios-atalhos {display:grid;grid-template-columns:1fr 1.22fr 1fr 1.12fr;gap:3px;padding:0;margin:3px 0 0}
+#relatorios-filtros .relatorios-atalhos button {background:var(--surface-subtle);padding:5px 3px}
+#relatorios-filtros .relatorios-atalhos .suiri-select-trigger {gap:6px;justify-content:center}
+#relatorios-filtros .relatorios-atalhos .suiri-select-valor {display:none}
+#relatorios-filtros .relatorios-atalhos .suiri-select-seta {border-color:currentColor;width:7px;height:7px}
+#relatorios-filtros .relatorios-atalhos .suiri-select-trigger:before {content:'Mais'}
+#relatorios-filtros #relatorios-intervalo {
+    display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;
+    border:0;margin:-6px 0 0;width:100%;padding:5px 1px;background:none;
+    color:var(--accent-text);font-size:13px;font-weight:550;line-height:1.45;text-align:left;
+}
+#relatorios-intervalo:after {content:'Editar';font-weight:650}
+#relatorios-intervalo[aria-expanded=true]:after {content:'Recolher'}
+#relatorios-opcoes .relatorios-originais:not(:has(label:not([hidden],.suiri-filtro-origem))) {display:none}
+#relatorios-datas input {font-size:14px;margin:0;padding:6px}
+#relatorios-filtros .suiri-filtros-universais {display:flex;flex-wrap:wrap;align-items:center;margin:0}
+#relatorios-filtros .suiri-filtros-universais > button {margin:0;flex:auto;width:auto;min-width:100px}
+#relatorios-filtros .suiri-filtros-resumo {flex:2 1 auto;min-width:0}
+#relatorios-filtros .suiri-filtro-chip {font-size:12px;overflow-wrap:anywhere}
+#relatorios-filtros .suiri-filtros-resumo:empty {display:none}
+#relatorios-gerar {margin:4px 0 0}
+#relatorios-resultado-contexto {line-height:1.6;overflow-wrap:anywhere}
+#relatorio-pdf-container :is(.relatorios-resultado-topo,.relatorios-exportar,.relatorios-secao) {
+    box-shadow:none;border-radius:16px;background:var(--vidro-bg);
+}
+#relatorio-pdf-container .relatorios-comandos,#relatorios-saida .relatorios-acoes {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+}
+#relatorios-saida .relatorios-acoes button:nth-child(n+3) {grid-column:1/-1}
+#relatorio-pdf-container .relatorios-comandos {margin-top:12px}
+#relatorio-pdf-container :is(.relatorios-acoes,.relatorios-comandos) button {margin:0;box-shadow:none;width:100%;padding:8px}
+#relatorio-pdf-container .relatorios-indicadores > div {border:0;padding:12px}
+#relatorio-pdf-container .relatorios-indicadores dd:not(.relatorios-comparacao) {color:var(--accent-text);line-height:1.25;font-variant-numeric:tabular-nums}
+#relatorio-pdf-container .relatorios-indicadores {gap:8px}
+#relatorio-pdf-container .relatorios-secao {min-width:0}
+@media(min-width:700px){
+    #relatorios-filtros {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}
+    #relatorios-filtros > * {grid-column:1/-1}
+    #relatorios-filtros > label[for=tipo-relatorio] {grid-column:1}
+    #relatorios-filtros > .relatorios-atalhos {grid-column:2;margin:0}
+    #relatorios-filtros > #relatorios-intervalo {grid-column:2;grid-row:2;align-self:start}
+    #relatorios-filtros > #relatorios-filtros-avancados {grid-column:1;grid-row:2}
+    #relatorios-filtros > #relatorios-gerar {width:min(100%,340px);justify-self:center}
+    #relatorio-pdf-container .relatorios-comandos {grid-template-columns:repeat(2,170px)}
+    #relatorios-saida .relatorios-acoes {grid-template-columns:1fr 1fr 1fr 2fr}
+    #relatorios-saida .relatorios-acoes button:nth-child(n+3) {grid-column:auto}
+    #relatorio-pdf-container .relatorios-indicadores {grid-template-columns:repeat(auto-fit,minmax(142px,1fr))}
+}
+@media(max-width:359px) {
+    #relatorios-filtros .relatorios-atalhos button,#relatorios-filtros .suiri-filtro-chip {font-size:12px}
+    #relatorios-filtros .suiri-filtros-universais > button {min-width:75px}
+}
+
+#form-consumo-equipe .equipe-valores {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#form-consumo-equipe :is(input,label) {min-width:0;width:100%;margin:0}
+#form-consumo-equipe #input-val-final {font-size:17px;color:var(--accent-text);background:var(--accent-soft);font-weight:700}
+#form-consumo-equipe input[type=date] {font-size:13px;padding-inline:6px}
+#comercial-suiri .comercial-cabecalho > div {margin:0}
+#comercial-suiri .comercial-card-top {gap:6px}
+#comercial-suiri .comercial-card-top p {line-height:1.5}
+#comercial-suiri .comercial-card-top strong {font-size:15px}
+#comercial-suiri .comercial-card .comercial-valores {margin-block:10px;gap:18px}
+#comercial-suiri .vendas-temporarias {display:flex;align-items:center;justify-content:space-between;gap:5px;margin:0 0 8px}
+#comercial-suiri .vendas-temporarias span {font-size:13px;font-weight:600;color:var(--texto-suave)}
+#tela-app #suiri-bloco-compras .flex-linha-mobile > button {min-height:48px;margin:0}
+#tela-app #relatorio-pdf-container .relatorios-resultado-topo h3 {font-size:20px}
+#tela-app #relatorios-resultado-contexto small {display:block;color:var(--texto-suave);font-size:12px}
+#tela-app #relatorios-resultado-contexto {font-size:13px}
+#tela-app .relatorios-secao > .relatorios-indicadores:first-child {margin-top:0}
+#tela-app #relatorio-pdf-container .relatorios-indicadores dd:not(.relatorios-comparacao) {font-size:clamp(16px,4.8vw,21px);overflow-wrap:anywhere}
+
+#suiri-equipe-cartao,#relatorios-status {scroll-margin-top:62px}
+#suiri-cargos-editor > .funcionario-secao {border:none;padding:4px;margin:6px 0}
+#suiri-cargos-editor .equipe-papeis {display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 16px}
+#suiri-cargos-editor .equipe-papeis label {
+    display:flex;align-items:center;justify-content:flex-start;gap:7px;cursor:pointer;font-size:13px;
+    flex:1 1 auto;max-width:100%;min-height:44px;padding:8px;border:1px solid var(--line);border-radius:10px;
+}
+#suiri-cargos-editor .equipe-papeis label:has(:checked) {border-color:var(--cor-primaria);background:var(--accent-soft)}
+#suiri-cargos-editor .equipe-papeis input {width:18px;height:18px;flex:none}
+#suiri-cargos-editor .equipe-papeis strong {overflow-wrap:anywhere}
+#suiri-cargos-editor .card-permissao-item {gap:10px;background:var(--surface-subtle);color:var(--cor-texto);border:1px solid transparent;box-shadow:none;min-height:48px}
+#suiri-cargos-editor .card-permissao-item:has(:checked) {background:var(--accent-soft);border-color:var(--cor-primaria)}
+#suiri-cargos-editor .card-permissao-info span {color:var(--cor-texto);font-size:13px;font-weight:550}
+#suiri-cargos-editor .grupo-permissoes-titulo {font-size:13px;text-transform:none;letter-spacing:0;color:var(--texto-suave)}
+#suiri-cargos-editor button {min-height:48px;line-height:1.35}
+#bloco-modificar-nome-inspecao {padding:12px 5px}
+#bloco-modificar-nome-inspecao label {font-size:13px;font-weight:600}
+#bloco-modificar-nome-inspecao input {font-size:16px}
+#tela-app #relatorios-status:not(:empty) {color:var(--cor-texto);font-size:14px;line-height:1.5}
+#tela-app :is(#relatorios-status,#relatorios-titulo,#relatorios-resultado-titulo):focus {outline:none}
+#tela-app #comercial-opcoes .suiri-filtros :is(input,button) {width:100%;padding-inline:5px;font-size:13px}
+#tela-app #comercial-opcoes .suiri-filtros label {min-width:0;display:grid;gap:4px}
+#comercial-suiri .vendas-consulta .suiri-select-valor,#suiri-equipe-cartao .suiri-select-valor {
+    white-space:normal;overflow-wrap:anywhere;text-overflow:clip;text-align:left;
+}
+@media(max-width:385px) {
+    #tela-app #comercial-suiri .vendas-consulta .suiri-select-trigger {padding-inline:8px;font-size:12px;gap:5px}
+}
+
+/* Contas, reposições e último fechamento seguem a rolagem da página. */
+#tela-app :is(#container-itens-gestao-contas,#container-itens-gestao-compras) {
+    max-height:none;overflow:visible;gap:10px;padding:0;margin-top:12px;
+}
+#tela-app :is(#suiri-bloco-pagar,#suiri-bloco-compras) :is(.cartao-conta-item,.cartao-compra-item) {
+    padding:13px;margin:0;display:grid;gap:8px;grid-template-columns:minmax(0,1fr);
+    border:1px solid var(--line);border-radius:13px;background:var(--surface-subtle);color:var(--cor-texto);
+}
+#suiri-bloco-pagar .cartao-conta-topo {flex-wrap:wrap;align-items:flex-start;gap:6px}
+#suiri-bloco-pagar .cartao-conta-topo > div {min-width:0;overflow-wrap:anywhere}
+#tela-app #suiri-bloco-pagar .cartao-conta-fornecedor,#tela-app #suiri-bloco-compras .cartao-compra-nome {
+    font-size:15px;font-weight:660;line-height:1.4;color:var(--cor-texto);overflow-wrap:anywhere;
+}
+#tela-app #suiri-bloco-pagar .cartao-conta-valor {font-size:16px;font-weight:720;color:var(--accent-text);font-variant-numeric:tabular-nums}
+#suiri-bloco-pagar .cartao-conta-detalhes,#tela-app #suiri-bloco-compras :is(.cartao-compra-data,.cartao-compra-solicitante) {
+    font-size:12px;color:var(--texto-suave);font-weight:470;
+}
+#suiri-bloco-pagar .vencimento-conta {font-size:13px;color:var(--texto-suave);font-weight:600}
+#suiri-bloco-pagar [data-situacao=hoje] .vencimento-conta {color:#8c4a00}
+#suiri-bloco-pagar [data-situacao=atrasada] .vencimento-conta {color:#ad2e20}
+html[data-tema=escuro] #suiri-bloco-pagar [data-situacao=hoje] .vencimento-conta {color:#ffc382}
+html[data-tema=escuro] #suiri-bloco-pagar [data-situacao=atrasada] .vencimento-conta {color:#ffb3a7}
+#tela-app #alerta-box-gestao-contas {padding:5px 10px 5px 13px;background:#fff0dd;color:#903c09;border:0;margin:0}
+#tela-app #alerta-box-gestao-contas :is(button,span) {color:inherit;font-size:13px!important}
+#tela-app #alerta-box-gestao-contas button {min-width:52px;background:none;border:none;margin:0}
+html[data-tema=escuro] #tela-app #alerta-box-gestao-contas {background:#452b21;color:#ffc789}
+#suiri-bloco-compras .secao-categoria-compras {border:0;background:none;padding:0;margin:0}
+#suiri-bloco-compras .secao-categoria-compras-titulo {display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--cor-texto);font-size:14px;text-transform:none;letter-spacing:0}
+#suiri-bloco-compras .badge-cat-compras {background:none;color:var(--texto-suave)!important;font-size:12px;font-weight:500}
+#suiri-bloco-compras .cartao-compra-info {display:flex;flex-wrap:wrap;flex-direction:row;gap:4px 10px}
+#suiri-bloco-compras .cartao-compra-nome {width:100%}
+#suiri-bloco-compras .cartao-compra-acoes,#suiri-bloco-pagar .cartao-conta-acoes {display:flex;align-items:center;flex-flow:row wrap;gap:8px}
+#tela-app :is(#suiri-bloco-pagar .cartao-conta-acoes,#suiri-bloco-compras .cartao-compra-acoes) button {
+    flex:0 1 auto;width:auto;margin:0;min-height:44px;font-size:13px!important;padding:7px 12px!important;border-radius:10px;
+}
+#tela-app :is(#suiri-bloco-pagar .cartao-conta-acoes,#suiri-bloco-compras .cartao-compra-acoes) .btn-compra-excluir,#tela-app #btn-excluir-ultimo-caixa {
+    border:0;margin-left:auto;background:none;color:var(--cor-erro);font-weight:580;
+}
+#tela-app #suiri-bloco-caixa .painel-unificado-cabecalho,#tela-app .banner-ultimo-fechamento-topo {display:flex;gap:9px;flex-wrap:wrap}
+#tela-app #btn-toggle-form-caixa {min-height:44px;font-size:13px!important;box-shadow:none}
+#tela-app #box-ultimo-fechamento-caixa {border:none;box-shadow:none;background:none;padding:0;margin-top:14px}
+#tela-app .banner-ultimo-fechamento-topo > div:last-child {flex:1;min-width:200px}
+#tela-app .banner-ultimo-fechamento-topo button {min-height:44px;width:auto;padding:6px 12px;font-size:13px;margin-block:0}
+#tela-app #box-ultimo-fechamento-caixa .btn-whats {background:#156443!important;color:white;font-size:13px!important}
+#tela-app #suiri-bloco-caixa .grid-metricas-caixa {grid-template-columns:repeat(auto-fit,minmax(min(100%,119px),1fr))}
+#tela-app #suiri-bloco-caixa .card-metrica-caixa {min-width:0;border:0;padding:12px;background:var(--surface-subtle)}
+#tela-app #suiri-bloco-caixa .valor-metrica {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#tela-app #suiri-bloco-caixa .label-metrica {font-size:12px;font-weight:550;letter-spacing:0;text-transform:none}
+#tela-app #suiri-bloco-caixa .card-metrica-caixa-destaque {order:-1;grid-column:1/-1;background:var(--accent-soft);color:var(--accent-text)}
+#form-fechamento-caixa {scroll-margin-top:68px}
+@media(min-width:700px){
+    #tela-app #container-itens-gestao-contas {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+    #container-itens-gestao-contas > p {grid-column:1/-1}
+    #tela-app #suiri-bloco-compras .cartao-compra-item {grid-template-columns:minmax(0,1fr) auto}
+    #tela-app #suiri-bloco-caixa .grid-metricas-caixa {grid-template-columns:repeat(3,minmax(0,1fr))}
+    #tela-app .banner-ultimo-fechamento-topo > div:last-child {flex:0 1 210px}
 }

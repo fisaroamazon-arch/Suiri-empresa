@@ -171,7 +171,7 @@ window.renderizarQuadroComprasUnificado = function() {
     container.innerHTML = '';
 
     if (itensFiltrados.length === 0) {
-        container.innerHTML = '<p class="status-texto" style="text-align: center; padding: 18px 0; color: var(--cor-sucesso); font-weight:700;">🎉 Nenhuma compra pendente ou recente!</p>';
+        container.innerHTML = '<p class="status-texto" style="text-align: center; padding: 18px 0; color: var(--cor-sucesso); font-weight:700;">Nenhuma compra pendente ou recente.</p>';
         return;
     }
 
@@ -187,8 +187,8 @@ window.renderizarQuadroComprasUnificado = function() {
 
         const pendentesQtd = itensDaCat.filter(i => (i.status || (i.lido ? 'comprado' : 'pendente')) === 'pendente').length;
         const infoBadge = pendentesQtd > 0 
-            ? `<span class="badge-cat-compras" style="color:var(--cor-erro);">${pendentesQtd} pendente(s)</span>` 
-            : `<span class="badge-cat-compras" style="color:var(--cor-sucesso);">Comprados (janela 3d)</span>`;
+            ? `<span class="badge-cat-compras" style="color:var(--cor-erro);">${pendentesQtd} ${pendentesQtd===1?'pendente':'pendentes'}</span>`
+            : `<span class="badge-cat-compras" style="color:var(--cor-sucesso);">Comprados</span>`;
 
         secao.innerHTML = `
             <div class="secao-categoria-compras-titulo">
@@ -211,22 +211,22 @@ window.renderizarQuadroComprasUnificado = function() {
             card.className = `cartao-compra-item ${ehPendente ? 'cartao-compra-pendente' : 'cartao-compra-comprado'}`;
 
             const labelData = ehPendente 
-                ? `Solicitado em: ${dataPedido}` 
-                : `Comprado em: ${dataComprado} (ativo por 3 dias para reverter)`;
+                ? `Pedido em ${dataPedido}`
+                : `Comprado em ${dataComprado}`;
 
             const btnAcaoToggle = ehPendente
-                ? `<button class="btn-compra-toggle btn-compra-toggle-comprar" onclick="window.marcarItemComoComprado('${item.id}')">✓ Comprar</button>`
-                : `<button class="btn-compra-toggle btn-compra-toggle-reverter" onclick="window.reverterItemParaPendente('${item.id}')">↩ Reverter</button>`;
+                ? `<button class="btn-compra-toggle btn-compra-toggle-comprar" onclick="window.marcarItemComoComprado('${item.id}')">Marcar compra</button>`
+                : `<button class="btn-compra-toggle btn-compra-toggle-reverter" onclick="window.reverterItemParaPendente('${item.id}')">Reverter</button>`;
 
             card.innerHTML = `
                 <div class="cartao-compra-info">
                     <span class="cartao-compra-nome">${esc(item.mensagem)}</span>
                     <span class="cartao-compra-data">${labelData}</span>
-                    <span class="cartao-compra-solicitante">Por: <strong>${esc(solicitante)}</strong></span>
+                    <span class="cartao-compra-solicitante"><strong>${esc(solicitante)}</strong></span>
                 </div>
                 <div class="cartao-compra-acoes">
                     ${btnAcaoToggle}
-                    <button class="btn-compra-excluir" onclick="window.excluirItemCompra('${item.id}')" title="Excluir item definitivamente">🗑️</button>
+                    <button class="btn-compra-excluir" onclick="window.excluirItemCompra('${item.id}')" aria-label="Excluir pedido de ${esc(item.mensagem)}">Excluir</button>
                 </div>
             `;
 
@@ -460,6 +460,8 @@ window.alternarTipoContaGestao = function(tipo) {
     }
 };
 
+const moedaGestao=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+
 window.carregarContasPagar = async function() {
     const { data, error } = await cliente.from('contas_pagar').select('*').order('data_vencimento', { ascending: true });
     if (!error) {
@@ -483,7 +485,12 @@ window.verificarContasVencendoHojeGestao = async function() {
         if (data && data.length > 0) {
             alertaBox.classList.remove('oculto');
             if (textoAlerta) {
-                textoAlerta.textContent = `Atenção: Existem ${data.length} conta(s) a pagar vencendo hoje ou já atrasadas!`;
+                const atrasadas=data.filter(c=>c.data_vencimento<hojeStr).length;
+                const hoje=data.length-atrasadas;
+                textoAlerta.textContent=[
+                    atrasadas ? atrasadas+(atrasadas===1?' conta em atraso':' contas em atraso') : '',
+                    hoje ? hoje+(hoje===1?' conta vence hoje':' contas vencem hoje') : ''
+                ].filter(Boolean).join(' · ');
             }
         } else {
             alertaBox.classList.add('oculto');
@@ -492,12 +499,9 @@ window.verificarContasVencendoHojeGestao = async function() {
 };
 
 window.filtrarContasHojeGestao = function() {
-    const hojeStr = window.dataLocal();
-    const container = document.getElementById('container-itens-gestao-contas');
-    if (!container) return;
-
-    const contasHoje = cacheContasPagar.filter(c => c.status === 'pendente' && c.data_vencimento <= hojeStr);
-    window.desenharCartoesContas(contasHoje, container);
+    const filtro=document.getElementById('filtro-visualizacao-contas-gestao');
+    filtro.value='ate_hoje';
+    filtro.dispatchEvent(new Event('change',{bubbles:true}));
 };
 
 // Renderização estrita dos próximos 7 dias por defeito
@@ -514,7 +518,10 @@ window.renderizarListaContasGestao = function() {
 
     let contas = cacheContasPagar;
 
-    if (filtro === '7dias') {
+    if (filtro === 'ate_hoje') {
+        const hojeStr=window.dataLocal(hoje);
+        contas=contas.filter(c=>c.status==='pendente' && c.data_vencimento<=hojeStr);
+    } else if (filtro === '7dias') {
         // Exibe apenas as pendentes que vencem de hoje até aos próximos 7 dias (ou já em atraso)
         contas = contas.filter(c => c.status === 'pendente' && c.data_vencimento <= limite7DiasStr);
     } else if (filtro === 'pendentes_todas') {
@@ -531,7 +538,7 @@ window.desenharCartoesContas = function(contas, container) {
     const hojeStr = window.dataLocal();
 
     if (contas.length === 0) {
-        container.innerHTML = '<p class="status-texto" style="text-align:center; padding:18px 0; color:var(--cor-sucesso); font-weight:700;">✓ Nenhuma conta a pagar para os próximos 7 dias.</p>';
+        container.innerHTML = '<p class="status-texto" style="text-align:center; padding:18px 0; color:var(--cor-sucesso); font-weight:700;">Nenhuma conta para este filtro.</p>';
         return;
     }
 
@@ -543,18 +550,14 @@ window.desenharCartoesContas = function(contas, container) {
         const vencida = ehPendente && c.data_vencimento < hojeStr;
         const venceHoje = ehPendente && c.data_vencimento === hojeStr;
 
-        let badgeVencimento = `<span style="color:var(--cor-sucesso); font-weight:700;">Vence: ${c.data_vencimento.split('-').reverse().join('/')}</span>`;
-        if (venceHoje) {
-            badgeVencimento = `<span style="color:var(--cor-alerta); font-weight:800;">⚠️ VENCE HOJE (${c.data_vencimento.split('-').reverse().join('/')})</span>`;
-        } else if (vencida) {
-            badgeVencimento = `<span style="color:var(--cor-erro); font-weight:800;">🚨 ATRASADA (${c.data_vencimento.split('-').reverse().join('/')})</span>`;
-        } else if (!ehPendente) {
-            badgeVencimento = `<span style="color:var(--cor-sucesso); font-weight:700;">✓ Pago em ${c.data_pagamento ? c.data_pagamento.split('-').reverse().join('/') : '-'}</span>`;
-        }
+        const dataConta=ehPendente ? c.data_vencimento : c.data_pagamento;
+        const quando=dataConta ? dataConta.split('-').reverse().join('/') : '—';
+        const rotulo=!ehPendente ? 'Paga em' : venceHoje ? 'Vence hoje ·' : vencida ? 'Em atraso desde' : 'Vence em';
+        card.dataset.situacao=!ehPendente?'paga':vencida?'atrasada':venceHoje?'hoje':'aberta';
 
         const temCodigo = !!c.codigo_barras_pix;
         const btnCopiar = temCodigo 
-            ? `<button class="btn-copiar-codigo" onclick="window.copiarCodigoConta(${window.atributoJS(c.codigo_barras_pix)})">📋 Copiar ${c.tipo_pagamento === 'pix' ? 'Pix' : 'Código'}</button>` 
+            ? `<button class="btn-copiar-codigo" onclick="window.copiarCodigoConta(${window.atributoJS(c.codigo_barras_pix)})">Copiar ${c.tipo_pagamento === 'pix' ? 'Pix' : 'Código'}</button>`
             : '';
 
         const btnPagar = ehPendente
@@ -566,18 +569,18 @@ window.desenharCartoesContas = function(contas, container) {
                 <div>
                     <div class="cartao-conta-fornecedor">${esc(c.fornecedor_descricao)}</div>
                     <div class="cartao-conta-detalhes">
-                        <span>🏷️ ${esc(c.categoria || 'Geral')}</span>
-                        <span>Tipo: <strong>${c.tipo_pagamento === 'pix' ? 'Pix' : 'Boleto'}</strong></span>
+                        <span>${esc(c.categoria || 'Geral')}</span>
+                        <span><strong>${c.tipo_pagamento === 'pix' ? 'Pix' : 'Boleto'}</strong></span>
                         ${c.favorecido_pix ? `<span>Favorecido: <strong>${esc(c.favorecido_pix)}</strong></span>` : ''}
                     </div>
                 </div>
-                <div class="cartao-conta-valor">R$ ${Number(c.valor || 0).toFixed(2)}</div>
+                <div class="cartao-conta-valor">${moedaGestao.format(c.valor || 0)}</div>
             </div>
-            <div style="font-size:11px; margin-top:2px;">${badgeVencimento}</div>
+            <div class="vencimento-conta">${rotulo} ${esc(quando)}</div>
             <div class="cartao-conta-acoes">
                 ${btnCopiar}
                 ${btnPagar}
-                <button class="btn-compra-excluir" style="padding:4px 8px; font-size:11px;" onclick="window.excluirContaPagar('${c.id}')">🗑️</button>
+                <button class="btn-compra-excluir" style="padding:4px 8px; font-size:11px;" onclick="window.excluirContaPagar('${c.id}')" aria-label="Excluir conta de ${esc(c.fornecedor_descricao)}">Excluir</button>
             </div>
         `;
 
@@ -769,7 +772,7 @@ window.toggleFormFechamentoCaixa = function() {
     form.classList.toggle('oculto');
     const aberto = !form.classList.contains('oculto');
     if (btn) {
-        btn.textContent = aberto ? '✕ Fechar' : '+ Novo Fechamento';
+        btn.textContent = aberto ? 'Fechar formulário' : '+ Novo fechamento';
         btn.classList.toggle('btn-toggle-aberto', aberto);
     }
 
@@ -779,6 +782,7 @@ window.toggleFormFechamentoCaixa = function() {
             inData.value = window.dataLocal();
         }
         window.recalcularTotaisFormCaixa();
+        form.scrollIntoView?.({block:'start'});
     }
 };
 
@@ -793,7 +797,7 @@ window.recalcularTotaisFormCaixa = function() {
     const total = fundo + dinheiro + pix + debito + credito - sangrias;
     const lbl = document.getElementById('label-form-caixa-total');
     if (lbl) {
-        lbl.textContent = `R$ ${total.toFixed(2)}`;
+        lbl.textContent = moedaGestao.format(total);
     }
     return { fundo, dinheiro, pix, debito, credito, sangrias, total };
 };
@@ -907,13 +911,12 @@ window.carregarFechamentoCaixaAtual = async function() {
         lblDataResp.textContent = `${dataFmt} • Fechado por ${respNome}`;
     }
 
-    document.getElementById('card-caixa-fundo').textContent = `R$ ${Number(ultimoFechamentoCaixaObj.fundo_troco || 0).toFixed(2)}`;
-    document.getElementById('card-caixa-dinheiro').textContent = `R$ ${Number(ultimoFechamentoCaixaObj.valor_dinheiro || 0).toFixed(2)}`;
-    document.getElementById('card-caixa-pix').textContent = `R$ ${Number(ultimoFechamentoCaixaObj.valor_pix || 0).toFixed(2)}`;
-    document.getElementById('card-caixa-debito').textContent = `R$ ${Number(ultimoFechamentoCaixaObj.valor_debito || 0).toFixed(2)}`;
-    document.getElementById('card-caixa-credito').textContent = `R$ ${Number(ultimoFechamentoCaixaObj.valor_credito || 0).toFixed(2)}`;
-    document.getElementById('card-caixa-sangrias').textContent = `- R$ ${Number(ultimoFechamentoCaixaObj.sangrias || 0).toFixed(2)}`;
-    document.getElementById('card-caixa-total').textContent = `R$ ${Number(ultimoFechamentoCaixaObj.total_entradas || 0).toFixed(2)}`;
+    const valores={fundo:'fundo_troco',dinheiro:'valor_dinheiro',pix:'valor_pix',debito:'valor_debito',
+        credito:'valor_credito',sangrias:'sangrias',total:'total_entradas'};
+    for (const [id,campo] of Object.entries(valores)) {
+        const valor=Number(ultimoFechamentoCaixaObj[campo] || 0);
+        document.getElementById('card-caixa-'+id).textContent=moedaGestao.format(id==='sangrias' && valor ? -Math.abs(valor) : valor);
+    }
 
     const obsContainer = document.getElementById('ultimo-caixa-obs-container');
     const obsTxt = document.getElementById('ultimo-caixa-obs');

@@ -108,8 +108,6 @@
     }
     function variacao(atual,anterior){if(!Number.isFinite(atual)||!Number.isFinite(anterior)||anterior===0)return null;return Math.round((atual-anterior)/Math.abs(anterior)*1000)/10;}
     window.suiriVisao={contexto,ler,salvar,validDia,periodo,agruparData,rotuloGrupo,grupos,granularidade,selecao,gravarSelecao,montarFiltros,listaHistorico,variacao,fecharTodos:()=>{for(const m of modais)if(m.open)m.close();}};
-    const comercial=el('filtro-comercial-pessoa');
-    if(comercial)montarFiltros({host:el('comercial-filtro-avancado'),campos:[{el:comercial,label:'Cliente',ocultar:comercial,padrao:''}],permitido:()=>window.podeSuiri?.('gestao'),aplicar:()=>comercial.dispatchEvent(new Event('input',{bubbles:true}))});
     for(const [id,label,perm]of [['filtro-categoria-gestao-compras','Categoria','compras'],['filtro-visualizacao-contas-gestao','Situação','contas'],['filtro-historico-colab','Funcionário','inspecao']]){
         const s=el(id);if(!s)continue;const parent=s.parentElement;const host=criar('div','suiri-filtro-atalho');parent.insertBefore(host,s);
         montarFiltros({host,campos:[{el:s,label,ocultar:s}],permitido:()=>window.podeSuiri?.(perm),aplicar:()=>s.dispatchEvent(new Event('change',{bubbles:true}))});
