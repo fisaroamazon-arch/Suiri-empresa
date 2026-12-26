@@ -20,6 +20,17 @@ import org.json.JSONObject;
 import org.json.JSONException;
 
 final class PushSession {
+    private static java.lang.ref.WeakReference<MainActivity> active = new java.lang.ref.WeakReference<>(null);
+    static synchronized void observe(MainActivity activity) {
+        active = new java.lang.ref.WeakReference<>(activity);
+    }
+    static synchronized void detach(MainActivity activity) {
+        if (active.get() == activity) active.clear();
+    }
+    static synchronized void signal() {
+        MainActivity activity = active.get();
+        if (activity != null) activity.pushChanged();
+    }
     private static final String PREFS = "suiri_push";
 
     private static SharedPreferences storage(Context context) {
@@ -62,7 +73,7 @@ final class PushSession {
         String category = data.get("categoria");
         if (!matches(context, data.get("sessao")) || id == null || category == null) return;
         SharedPreferences prefs = storage(context);
-        if (!"teste".equals(category) && !Arrays.asList(prefs.getString("categorias", "").split(",")).contains(category)) return;
+        if (!Arrays.asList(prefs.getString("categorias", "").split(",")).contains(category)) return;
 
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager == null || !manager.areNotificationsEnabled()
@@ -113,17 +124,18 @@ final class PushSession {
 
     // As duas origens mantêm o mesmo bloqueio até a gravação. Uma entrega tardia
     // não deve reabrir um aviso que o usuário já descartou.
-    private static void publish(SharedPreferences prefs, NotificationManager manager, String id, Notification notice) {
-        if (manager == null || TextUtils.isEmpty(id) || id.length() > 256 || id.indexOf('|') >= 0) return;
+    private static boolean publish(SharedPreferences prefs, NotificationManager manager, String id, Notification notice) {
+        if (manager == null || TextUtils.isEmpty(id) || id.length() > 256 || id.indexOf('|') >= 0) return false;
         LinkedHashSet<String> seen = new LinkedHashSet<>(Arrays.asList(prefs.getString("vistos", "").split("\\|")));
-        if (seen.contains(id)) return;
+        if (seen.contains(id)) return false;
         try {
             manager.notify(id, 1, notice);
         } catch (SecurityException revoked) {
-            return;
+            return false;
         }
         seen.add(id);
         while (seen.size() > 1500) seen.remove(seen.iterator().next());
         prefs.edit().putString("vistos", TextUtils.join("|", seen)).apply();
+        return true;
     }
 }

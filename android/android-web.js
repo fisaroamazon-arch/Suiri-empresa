@@ -62,7 +62,7 @@
     };
 
     // A consulta offline é isolada da sessão Auth e não concede permissões.
-    if (['offlineEnabled','offlineSave','offlineOpen','offlineClose','offlineClear','offlineRetain']
+    if (!window.suiriTeste && window.suiriConfig?.ambiente!=='revisao' && ['offlineEnabled','offlineSave','offlineOpen','offlineClose','offlineClear','offlineRetain']
         .every(nome => typeof nativo[nome] === 'function')) {
         let recurso = null, trabalhar = null, mensagem = null, revisao = 0, aguardandoRede = false, preparando = false, envio = null;
         let retryTimer=null,retryCount=0;
@@ -339,7 +339,6 @@
                 <button type="button" class="btn-secundario" data-ajustes-notificacoes>Ajustes das notificações</button>
                 <button type="button" class="btn-secundario" data-ativar-som hidden>Usar som do Suíri</button>
                 <button type="button" class="btn-secundario" data-ajustes-localizacao>Ligar a localização</button>
-                <button type="button" class="btn-principal" data-teste>Enviar aviso de teste</button>
             </div>
             <p role="status"></p>`;
         document.body.append(dialogo);
@@ -348,7 +347,6 @@
         const estado = tipo => dialogo.querySelector(`[data-estado="${tipo}"]`);
         const botoesPermissao = [...dialogo.querySelectorAll('[data-permitir]')];
         const permitir = tipo => dialogo.querySelector(`[data-permitir="${tipo}"]`);
-        const teste = dialogo.querySelector('[data-teste]');
         const resultado = dialogo.querySelector('[role="status"]');
         const ajustarNotificacoes = dialogo.querySelector('[data-ajustes-notificacoes]');
         const ativarSom = dialogo.querySelector('[data-ativar-som]');
@@ -379,7 +377,6 @@
             permitir('camera').hidden = dados.camera === true;
             ativarSom.hidden = dados.podeAtivarSom !== true;
             ligarLocalizacao.hidden = dados.localizacaoLigada !== false;
-            teste.disabled = solicitando || dados.notificacoes !== 'permitidas';
             for (const botao of botoesPermissao) botao.disabled = solicitando;
         }
 
@@ -398,15 +395,6 @@
                 resultado.textContent = ok ? 'Permissão concedida.' : 'Confira a permissão nos ajustes do Android.';
             };
         }
-        teste.onclick = async () => {
-            solicitando = true;
-            atualizar();
-            const ok = await solicitarNativo(id => nativo.testNotification(id));
-            solicitando = false;
-            atualizar();
-            resultado.textContent = ok ? 'Aviso enviado para a bandeja do Android.' : 'Não foi possível enviar o aviso.';
-        };
-
         window.suiriAndroid.abrirPermissoes = () => {
             if (dialogo.open) return;
             resultado.textContent = '';
@@ -507,28 +495,6 @@
             return null;
         }
         return abrir(url, alvo, recursos);
-    };
-
-    window.suiriTratarVoltarAndroid = () => {
-        const dialogo = [...document.querySelectorAll('dialog[open]')].at(-1);
-        if (dialogo) {
-            const fechar = [...dialogo.querySelectorAll('button')].find(botao => botao.getAttribute('aria-label')?.startsWith('Fechar'));
-            if (fechar) fechar.click();
-            else dialogo.close();
-            return true;
-        }
-        const modal = [...document.querySelectorAll('.modal-overlay:not(.oculto)')].filter(elemento => elemento.getClientRects().length).at(-1);
-        if (modal) {
-            modal.querySelector('[data-fechar-suiri], button[onclick*="fecharModal"], #btn-cancelar-onboarding-cnpj')?.click();
-            return true;
-        }
-        const tela = document.getElementById('tela-app');
-        const guia = document.querySelector('#suiri-menu-lateral [aria-current="page"]');
-        if (tela && !tela.classList.contains('oculto') && guia && guia.dataset.telaSuiri !== 'operacao') {
-            window.alternarTelas?.('operacao');
-            return true;
-        }
-        return false;
     };
 
     const cor = () => nativo.palette(document.documentElement.dataset.tema === 'escuro');

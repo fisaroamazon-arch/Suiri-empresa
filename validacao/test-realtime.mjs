@@ -69,7 +69,7 @@ const funcionario = aparelho('funcionario', 'empresa-a');
 try {
     for (const app of [adm, funcionario]) {
         const [dados, remocoes] = app.canais;
-        assert.equal(dados.bindings.length, 12);
+        assert.equal(dados.bindings.length, 16);
         assert.ok(dados.bindings.every(({filtro}) => filtro.filter === 'empresa_id=eq.empresa-a' && filtro.event !== 'DELETE'));
         assert.equal(remocoes.nome, 'suiri-remocoes:empresa-a');
         assert.equal(remocoes.opcoes.config.private, true);
@@ -92,6 +92,10 @@ try {
         assert.deepEqual(adm.chamadas,[['notificacoes', ...grupos]]);
         adm.chamadas.length = 0;
     }
+    funcionario.emitir('tarefas',{id:'nova',empresa_id:'empresa-a',status:'pendente'},undefined,'INSERT');
+    await funcionario.flush();
+    assert.deepEqual(funcionario.chamada('notificacoes'),[['notificacoes','novasTarefas','inicio']]);
+    funcionario.chamadas.length=0;
     const tarefa = {id: '1', empresa_id: 'empresa-a', assumido_por: 'funcionario', status: 'em_andamento', hora_inicio: 'inicio', subitens: []};
     for (const app of [adm, funcionario]) {
         app.win.cacheTarefas = [tarefa];
@@ -162,6 +166,28 @@ try {
     assert.equal(adm.chamada('painel').length, 1);
     adm.chamadas.length = 0;
 
+    const atualizacoes=[];
+    adm.win.suiriTelaAtual='gestao';
+    adm.win.podeSuiri=()=>true;
+    adm.win.carregarContasPagar=()=>atualizacoes.push('contas');
+    adm.win.carregarFechamentoCaixaAtual=()=>atualizacoes.push('caixa');
+    adm.emitir('contas_pagar',{empresa_id:'empresa-a'});
+    adm.emitir('fechamento_caixa',{empresa_id:'empresa-a'});
+    await adm.flush();
+    assert.deepEqual(atualizacoes,['contas','caixa']);
+    const campo=adm.win.document.createElement('input');
+    adm.win.document.body.append(campo); campo.focus();
+    adm.emitir('contas_pagar',{empresa_id:'empresa-a'});
+    await adm.flush();
+    assert.equal(atualizacoes.length,2);
+    campo.blur();await adm.flush();
+    assert.equal(atualizacoes.length,3);
+    adm.win.suiriTelaAtual='perfil';
+    adm.win.renderizarPainelPerfilCompleto=()=>atualizacoes.push('perfil');
+    adm.emitir('vales',{empresa_id:'empresa-a'});
+    await adm.flush();assert.equal(atualizacoes.at(-1),'perfil');
+    adm.win.suiriTelaAtual='painel';
+    adm.chamadas.length=0;
     const canaisAntigos = [...adm.canais];
     adm.win.usuarioAtual = {id: 'outra-conta'};
     adm.win.empresaAtualId = 'empresa-b';

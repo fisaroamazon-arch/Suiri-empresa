@@ -2,7 +2,17 @@
 const escopo = new URL(self.registration.scope);
 const versao = new URL(self.location.href).searchParams.get('v') || 'fonte';
 const prefixo = 'suiri-empresa:' + escopo.pathname + ':';
-const cacheNome = prefixo + versao;
+const cacheNome = prefixo + versao + ':convivencia-1';
+function semRede() {
+    return new Response(`<!doctype html><html lang="pt-BR"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Suíri Empresa • Sem conexão</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eef6f2;color:#123f36;font:17px/1.5 system-ui}main{max-width:24rem;padding:32px}h1{line-height:1.15}button{background:#09614f;color:white;border:none;border-radius:14px;padding:16px 22px;min-height:48px;font:inherit}</style>
+<main><strong>Suíri Empresa</strong><h1>Você está sem conexão</h1>
+<p>Esta tela ainda não está disponível neste aparelho. Reconecte-se para continuar.</p>
+<button onclick="location.reload()">Tentar novamente</button></main></html>`,
+        {headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
+}
 const arquivos = [
     'index.html', 'manifest.json', 'marca-suiri.png', 'icon-192x192.png', 'icon-512x512.png',
     'tema/fundo-claro.webp', 'tema/fundo-escuro.webp',
@@ -37,7 +47,10 @@ self.addEventListener('fetch', event => {
     const url = new URL(request.url);
     if (request.method !== 'GET' || !url.href.startsWith(escopo.href)) return;
     if (request.mode === 'navigate' && (url.pathname === escopo.pathname || url.pathname === index.pathname)) {
-        event.respondWith(fetch(request).catch(async () => (await (await caches.open(cacheNome)).match(index)) || Response.error()));
+        event.respondWith(fetch(request).catch(async () => {
+            try { return await (await caches.open(cacheNome)).match(index) || semRede(); }
+            catch { return semRede(); }
+        }));
         return;
     }
     const caminho = url.pathname.slice(escopo.pathname.length);

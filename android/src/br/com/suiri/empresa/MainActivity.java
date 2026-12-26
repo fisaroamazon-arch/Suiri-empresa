@@ -99,9 +99,13 @@ public final class MainActivity extends Activity {
 
         root = new FrameLayout(this);
         web = new WebView(this);
-        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        android.widget.LinearLayout layout = new android.widget.LinearLayout(this);
+        layout.setOrientation(android.widget.LinearLayout.VERTICAL);
+        layout.addView(web, new android.widget.LinearLayout.LayoutParams(-1, 0, 1));
+        layout.addView(new Atalhos(this, web));
+        root.addView(layout, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
-        if (Build.VERSION.SDK_INT >= 35) {
+        if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
             root.setOnApplyWindowInsetsListener((view, insets) -> {
                 Insets segura = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
@@ -140,12 +144,22 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        PushSession.observe(this);
         if (ready) web.evaluateJavascript("window.dispatchEvent(new Event('suiri-android-permissoes'))", null);
     }
 
     @Override protected void onStop() {
+        PushSession.detach(this);
         super.onStop();
         if (offlineAccess != null) offlineAccess.hideVisible();
+    }
+
+    void pushChanged() {
+        runOnUiThread(() -> {
+            if (ready && !isFinishing() && !isDestroyed()) {
+                web.evaluateJavascript("window.dispatchEvent(new Event('suiri-push-token'))", null);
+            }
+        });
     }
 
     private void dispatchOpenAlerts() {
@@ -307,6 +321,47 @@ public final class MainActivity extends Activity {
     private void openExternal(String url) {
         Uri uri = Uri.parse(url);
         if (!"https".equals(uri.getScheme()) || uri.getHost() == null) return;
+        if ("suiri.com.br".equals(uri.getAuthority()) &&
+            ("/privacidade/empresa/".equals(uri.getPath()) || "/excluir-conta/empresa/".equals(uri.getPath()))) {
+            abrirDocumento(uri);
+            return;
+        }
+        new android.app.AlertDialog.Builder(this).setTitle("Abrir em outro aplicativo?")
+            .setMessage("Você vai sair do Suíri para abrir " + uri.getHost() + ".")
+            .setNegativeButton("Cancelar", null).setPositiveButton("Continuar", (d, i) -> abrirFora(uri)).show();
+    }
+
+    private void abrirDocumento(Uri uri) {
+        // WebView sem acesso à ponte do aplicativo, às permissões ou aos arquivos.
+        WebView pagina = new WebView(this);
+        pagina.getSettings().setAllowFileAccess(false);
+        pagina.getSettings().setAllowContentAccess(false);
+        pagina.getSettings().setJavaScriptEnabled(false);
+        pagina.getSettings().setGeolocationEnabled(false);
+        pagina.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                Uri destino = req.getUrl();
+                if (req.isForMainFrame() && req.hasGesture() && "https".equals(destino.getScheme()))
+                    abrirFora(destino);
+                return true;
+            }
+        });
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+            .setTitle(uri.getPath().startsWith("/privacidade") ? "Privacidade" : "Exclusão de conta")
+            .setView(pagina).setNegativeButton("Fechar", null)
+            .setPositiveButton("Abrir no navegador", (d,i) -> abrirFora(uri)).create();
+        dialog.setOnDismissListener(d -> {
+            pagina.stopLoading();
+            if (pagina.getParent() instanceof android.view.ViewGroup)
+                ((android.view.ViewGroup)pagina.getParent()).removeView(pagina);
+            pagina.destroy();
+        });
+        dialog.show();
+        dialog.getWindow().setLayout(-1,-1);
+        pagina.loadUrl(uri.toString());
+    }
+
+    private void abrirFora(Uri uri) {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, uri));
         } catch (ActivityNotFoundException error) {
@@ -374,7 +429,7 @@ public final class MainActivity extends Activity {
                 callback.invoke(origin, false, false);
                 return;
             }
-            if (has(Manifest.permission.ACCESS_COARSE_LOCATION)) {
+            if (has(Manifest.permission.ACCESS_FINE_LOCATION)) {
                 callback.invoke(origin, true, false);
                 return;
             }
@@ -410,7 +465,7 @@ public final class MainActivity extends Activity {
             else cameraRequest.deny();
             cameraRequest = null;
         } else if (code == LOCATION_REQUEST && locationCallback != null) {
-            locationCallback.invoke(ORIGIN, has(Manifest.permission.ACCESS_COARSE_LOCATION), false);
+            locationCallback.invoke(ORIGIN, has(Manifest.permission.ACCESS_FINE_LOCATION), false);
             locationCallback = null;
         }
     }
@@ -580,11 +635,7 @@ public final class MainActivity extends Activity {
                     .setVisibility(Notification.VISIBILITY_PRIVATE)
                     .setPublicVersion(publicNotice)
                     .build();
-                if ("suiri_teste_notificacao".equals(id)) {
-                    notifications.notify(id, 1, notification);
-                } else {
-                    PushSession.local(this, item.optString("identidade"), item.optString("chave", id), notification);
-                }
+                PushSession.local(this, item.optString("identidade"), item.optString("chave", id), notification);
             }
             return list.length() > 0;
         } catch (JSONException | SecurityException error) {
@@ -857,12 +908,6 @@ public final class MainActivity extends Activity {
                 getPreferences(MODE_PRIVATE).edit().putBoolean("usar_som_suiri", true).apply();
                 web.evaluateJavascript("window.dispatchEvent(new Event('suiri-android-permissoes'))", null);
             });
-        }
-
-        @JavascriptInterface public void testNotification(String id) {
-            runOnUiThread(() -> reply(id, displayNotifications("[{\"id\":\"suiri_teste_notificacao\","
-                + "\"titulo\":\"Aviso de teste\",\"categoria\":\"Notificações\",\"instante\":" + System.currentTimeMillis()
-                + ",\"detalhe\":\"Confira o ícone e o som deste aviso na bandeja do Android.\"}]")));
         }
 
         @JavascriptInterface public void saveFile(String id, String encoded, String name, String mime) {

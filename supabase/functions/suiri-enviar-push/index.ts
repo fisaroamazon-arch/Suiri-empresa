@@ -5,6 +5,7 @@ const titles: Record<string, string> = {
   vencimento: "Conta próxima do vencimento",
   atraso: "Conta em atraso",
   pagamento: "Pagamento registrado",
+  tarefaNova: "Nova tarefa disponível",
   tarefaInicio: "Tarefa iniciada",
   tarefaFim: "Tarefa concluída",
   pontoEntrada: "Entrada registrada",
@@ -45,9 +46,6 @@ const horarioBrasil = new Intl.DateTimeFormat("pt-BR", {
 });
 
 function textoDoEvento(evento: Entrega) {
-  if (evento.categoria === "teste") {
-    return { titulo: "Teste de push do Suíri", detalhe: "O Android recebeu a notificação enviada pelo servidor." };
-  }
   const titulo = titles[evento.categoria];
   const acao = acoes[evento.categoria];
   if (!titulo) return null;
@@ -65,6 +63,7 @@ function textoDoEvento(evento: Entrega) {
     };
     // Mensagens privadas, nomes de fornecedores e valores ficam no app.
     const orientacoes: Record<string, string> = {
+      tarefaNova: "Abra Missões para ver a tarefa.",
       mural: "Um novo comunicado está disponível. Toque para conferir o mural.",
       mensagem: "Abra o Suíri para ler sua mensagem privada.",
       inteligente: "Abra o Suíri para conferir o motivo e a ação recomendada na Central.",
@@ -150,7 +149,7 @@ async function entregar(endereco: string, token: string, evento: Entrega) {
           sessao: evento.sessao,
           instante: String(Date.parse(evento.conteudo?.instante || evento.instante) || 0),
         },
-        android: { priority: "high", ttl: evento.categoria === "teste" ? "120s" : "3600s" },
+        android: { priority: "high", ttl: "3600s" },
       } }),
     });
     if (resposta.ok) return "enviado";

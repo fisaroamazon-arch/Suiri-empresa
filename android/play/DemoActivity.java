@@ -12,11 +12,32 @@ import java.util.*;
 public final class DemoActivity extends Activity {
     private static final String ORIGIN="https://demo.invalid";
     private WebView page;
+    private GeolocationPermissions.Callback pedido;
+    private boolean precisa(){
+        return checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
+            ==android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(code,permissions,results);
+        if(code==805 && pedido!=null){
+            GeolocationPermissions.Callback resposta=pedido;
+            pedido=null;
+            resposta.invoke(ORIGIN,precisa(),false);
+        }
+    }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         LinearLayout box=new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setFitsSystemWindows(true);
+        if (android.os.Build.VERSION.SDK_INT>=30){
+            getWindow().setDecorFitsSystemWindows(false);
+            box.setOnApplyWindowInsetsListener((view,insets)->{
+                android.graphics.Insets area=insets.getInsets(android.view.WindowInsets.Type.systemBars()
+                    | android.view.WindowInsets.Type.displayCutout() | android.view.WindowInsets.Type.ime());
+                view.setPadding(area.left,area.top,area.right,area.bottom);
+                return insets;
+            });
+        } else box.setFitsSystemWindows(true);
         box.setBackgroundColor(0xff064f43);
         LinearLayout bar=new LinearLayout(this);
         TextView label=new TextView(this);
@@ -25,17 +46,20 @@ public final class DemoActivity extends Activity {
         label.setTextSize(13);
         bar.addView(label,new LinearLayout.LayoutParams(0,-2,1));
         Button trocar=new Button(this), sair=new Button(this);
-        trocar.setText("Equipe");
+        boolean inicialEquipe=getIntent().getBooleanExtra("equipe",false);
+        trocar.setText(inicialEquipe?"Gestão":"Equipe");
         sair.setText("Sair");
         for(Button b:new Button[]{trocar,sair}){
             b.setAllCaps(false);
             b.setTextSize(13);
-            b.setMinWidth(0);
+            int minimo=(int)Math.ceil(48*getResources().getDisplayMetrics().density);
+            b.setMinWidth(minimo);
+            b.setMinHeight(minimo);
             bar.addView(b);
         }
         sair.setOnClickListener(v->finish());
         trocar.setOnClickListener(v->new android.app.AlertDialog.Builder(this)
-            .setMessage("Trocar de perfil reinicia os dados da demonstração.")
+            .setMessage("O outro perfil usa a mesma empresa fictícia neste aparelho. Trocar agora?")
             .setNegativeButton("Cancelar",null).setPositiveButton("Trocar",(d,i)->{
                 boolean equipe="Equipe".contentEquals(trocar.getText());
                 trocar.setText(equipe?"Gestão":"Equipe");
@@ -44,14 +68,27 @@ public final class DemoActivity extends Activity {
         box.addView(bar);
         page=new WebView(this);
         box.addView(page,new LinearLayout.LayoutParams(-1,0,1));
+        box.addView(new Atalhos(this,page));
         setContentView(box);
+        if(android.os.Build.VERSION.SDK_INT>=33)
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::onBackPressed);
         WebSettings s=page.getSettings();
         s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
-        s.setGeolocationEnabled(false);
+        s.setGeolocationEnabled(true);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
-        page.setWebChromeClient(new WebChromeClient());
+        page.setWebChromeClient(new WebChromeClient(){
+            @Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback callback){
+                if(!ORIGIN.equals(origin) || pedido!=null){callback.invoke(origin,false,false);return;}
+                if(precisa()){callback.invoke(origin,true,false);return;}
+                pedido=callback;
+                requestPermissions(new String[]{android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                    android.Manifest.permission.ACCESS_FINE_LOCATION},805);
+            }
+            @Override public void onGeolocationPermissionsHidePrompt(){pedido=null;}
+        });
         page.setWebViewClient(new WebViewClient(){
             public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest request){
                 if((ORIGIN+"/sair").equals(request.getUrl().toString()))finish();
@@ -80,7 +117,12 @@ public final class DemoActivity extends Activity {
                 return new WebResourceResponse("text/plain","UTF-8",403,"Forbidden",new HashMap<>(),null);
             }
         });
-        page.loadUrl(ORIGIN+"/index.html");
+        page.loadUrl(ORIGIN+"/index.html"+(inicialEquipe?"?equipe":""));
+    }
+    @Override public void onBackPressed(){
+        page.evaluateJavascript("window.suiriTratarVoltarAndroid?.() === true",handled->{
+            if(!"true".equals(handled)) finish();
+        });
     }
     @Override public void onDestroy(){
         if(page!=null){page.stopLoading();page.destroy();}

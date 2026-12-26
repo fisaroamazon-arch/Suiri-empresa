@@ -7,9 +7,10 @@ const { supabaseUrl: SUPABASE_URL, supabaseKey: SUPABASE_KEY } = window.suiriCon
 // Cria o cliente diretamente no escopo global com persistência ativa
 var cliente = window.supabase && SUPABASE_URL && SUPABASE_KEY ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
     auth: {
-        persistSession: true,
+        ...(window.suiriConfig?.ambiente==='teste' ? {storageKey:window.suiriConfig.storageKey} : {}),
+        persistSession: window.suiriConfig?.ambiente!=='revisao',
         autoRefreshToken: true,
-        detectSessionInUrl: true
+        detectSessionInUrl: !['revisao','teste'].includes(window.suiriConfig?.ambiente)
     }
 }) : null;
 
@@ -164,16 +165,18 @@ window.toggleBloco = function(id) {
     if (el) el.classList.toggle('oculto');
 };
 
-window.toggleFormAviso = function() {
+window.toggleFormAviso = async function() {
     window.somPop();
     const form = document.getElementById('form-novo-aviso');
     const btn = document.getElementById('btn-toggle-form-aviso');
     if (!form || !btn) return;
+    if (form.classList.contains('oculto') && !await window.suiriConvivencia.permitir()) return;
     form.classList.toggle('oculto');
     const aberto = !form.classList.contains('oculto');
     btn.textContent = aberto ? 'Fechar publicação' : 'Publicar aviso';
     btn.setAttribute('aria-expanded', String(aberto));
     btn.classList.toggle('btn-toggle-aberto', aberto);
+    if (aberto) btn.dispatchEvent(new Event('suiri-publicacao-aberta'));
 };
 
 // ------------------ FINANÇAS E VALES ------------------
@@ -1124,11 +1127,19 @@ window.suiriObterLocalizacao = async function() {
     if (!navigator.geolocation || window.isSecureContext === false) {
         throw new Error('Localização indisponível. Abra o Suíri em HTTPS ou atualize o aplicativo.');
     }
-    return new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(({coords}) => {
+    const permissoes=window.suiriAndroid?.estadoPermissoes?.();
+    if(permissoes?.localizacaoLigada===false) throw new Error('Ative a localização no aparelho e tente novamente.');
+    if(permissoes?.localizacao==='aproximada') throw new Error('Ative a localização precisa para o Suíri nas permissões do Android.');
+    return new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(({coords,timestamp}) => {
+        const idade=Date.now()-timestamp;
+        if(!Number.isFinite(timestamp) || idade>30000 || idade< -5000){
+            reject(new Error('Leitura de localização desatualizada. Confira o relógio e tente novamente.'));
+            return;
+        }
         const {latitude, longitude, accuracy: precisao} = coords;
         if (!Number.isFinite(latitude) || Math.abs(latitude) > 90
             || !Number.isFinite(longitude) || Math.abs(longitude) > 180
-            || !Number.isFinite(precisao) || precisao < 0) {
+            || !Number.isFinite(precisao) || precisao <= 0) {
             reject(new Error('O aparelho não forneceu uma localização válida.'));
             return;
         }
@@ -1136,6 +1147,7 @@ window.suiriObterLocalizacao = async function() {
     }, erro => {
         const mensagem = erro.code === 1
             ? 'Autorize o acesso à localização para continuar.'
+            : erro.code===3 ? 'O GPS demorou a responder. Tente novamente em um local aberto.'
             : 'Não foi possível localizar. Ative a localização e tente novamente.';
         reject(new Error(mensagem));
     }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 0}));
@@ -1255,11 +1267,12 @@ window.carregarDadosEmpresa = async function() {
     const empresa = empresaAtualId;
     const uid = usuarioAtual?.id;
     if (!empresa) return;
-    const { data } = await cliente.from('empresas').select('*').eq('id', empresa).maybeSingle();
+    const { data, error } = await cliente.from('empresas').select('*').eq('id', empresa).maybeSingle();
     if (empresaAtualId !== empresa || usuarioAtual?.id !== uid) return;
     if (data || String(dadosEmpresaAtual?.id) !== String(empresa)) dadosEmpresaAtual = data;
     window.aplicarDadosEmpresaNaTela();
     window.atualizarIndicacaoLocalizacaoPonto?.();
+    return !error && !!data && String(data.id)===String(empresa);
 };
 
 window.aplicarDadosEmpresaNaTela = function() {
@@ -1701,9 +1714,11 @@ window.iniciarAppSeguro = async function() {
         const {data:versaoBanco,error:erroVersao}=await cliente.rpc('suiri_versao');
         if (erroVersao) throw erroVersao;
         if (versaoBanco !== 4) throw new Error('A atualização do banco V4 precisa ser instalada. Siga o GUIA_NO_CELULAR incluído no ZIP.');
+        const empresaTeste=await window.suiriTeste?.conferir(cliente);
         let resultado = await cliente.from('perfis').select('*').eq('id', usuarioId).maybeSingle();
         if (usuarioAtual?.id !== usuarioId) return;
         if (resultado.error) throw resultado.error;
+        if (window.suiriTeste && resultado.data?.empresa_id!==empresaTeste) throw new Error('Perfil de teste sem vínculo.');
         if (!resultado.data?.empresa_id) {
             const meta = usuarioAtual.user_metadata || {};
             if (!meta.suiri_cnpj) throw new Error('Sua conta ainda não está vinculada a uma empresa. Use “Vincular minha conta” abaixo para informar o CNPJ.');
@@ -1739,7 +1754,7 @@ window.iniciarAppSeguro = async function() {
         if (usuarioAtual?.id !== usuarioId) return;
         perfilAtual = null;
         empresaAtualId = null;
-        window.suiriAparencia?.sair();
+        window.suiriConvivencia?.fechar(); window.suiriAparencia?.sair();
         telaApp?.classList.add('oculto'); telaLogin?.classList.remove('oculto');
         const erro = document.getElementById('msg-erro');
         const falhaDeRede = e.code !== 'VINCULO_INATIVO' && (!navigator.onLine || /failed to fetch|fetch failed|networkerror|network request failed|load failed|timeout/i.test(e.message || ''));
@@ -1895,7 +1910,7 @@ window.recarregarSessaoSuiri = function() {
     if (sessaoSuiriRecarregando) return;
     sessaoSuiriRecarregando = true;
     window.suiriOfflineLocal?.limpar();
-    window.suiriAparencia?.sair();
+    window.suiriConvivencia?.fechar(); window.suiriAparencia?.sair();
     document.body.classList.add('suiri-sessao-transicao');
     usuarioAtual = null;
     perfilAtual = null;
@@ -1914,10 +1929,15 @@ window.recarregarSessaoSuiri = function() {
 };
 
 window.fazerLogoff = async function() {
+    if(window.suiriTeste)return window.suiriTeste.sair();
     window.suiriOfflineLocal?.limpar();
     window.suiriCentral?.limpar();
     window.pararNotificacoesSuiri?.();
-    if (cliente) await cliente.auth.signOut();
+    if (cliente) await cliente.auth.signOut(window.suiriConfig?.ambiente==='revisao' ? {scope:'local'} : undefined);
+    if (window.suiriConfig?.ambiente==='revisao'){
+        window.location.replace('./index.html');
+        return;
+    }
     window.recarregarSessaoSuiri();
 };
 
@@ -1989,7 +2009,7 @@ if (cliente && cliente.auth) {
         } else if (event === 'PASSWORD_RECOVERY') {
             setTimeout(() => window.abrirRecuperacaoSuiri(), 0);
         } else if (event === 'SIGNED_OUT') {
-            window.suiriAparencia?.sair();
+            window.suiriConvivencia?.fechar(); window.suiriAparencia?.sair();
             window.pararInterfaceSuiri?.();
             usuarioAtual = null; perfilAtual = null; empresaAtualId = null;
             window.atualizarIndicadorOffline?.();
@@ -2065,7 +2085,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    window.suiriConvites?.iniciar();
+    if (!window.suiriTeste && window.suiriConfig?.ambiente!=='revisao') window.suiriConvites?.iniciar();
     window.verificarSessao();
 });
 

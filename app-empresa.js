@@ -96,6 +96,7 @@ function suiriContextoFila() {
     return chave ? {chave, user:usuarioAtual.id, empresa:empresaAtualId} : null;
 }
 function suiriEnfileirar(tipo, payload, contexto) {
+    if(window.suiriConfig?.ambiente==='revisao')throw new Error('A avaliação online exige conexão para salvar.');
     if (!contexto) throw new Error('Entre na empresa para salvar alterações offline.');
     const {chave,user,empresa} = contexto;
     const fila = suiriLerFila(chave);
@@ -381,6 +382,7 @@ window.alternarTelas = function(tela, secaoGestao) {
     if (!suiriTransicaoTela?.atualizando) suiriCancelarTransicaoTela();
     if (!suiriTelasPermitidas().some(t => t[0] === tela)) { window.mostrarToast('Seu acesso não permite abrir esta tela.', 'erro'); return; }
     window.somPop?.();
+    window.suiriRotas?.registrar(suiriTelaAtual, tela, secaoGestao);
     suiriTelaAtual = tela;
     for (const [nome,id] of suiriTelas) suiriEl(id)?.classList.toggle('oculto', nome !== tela);
     suiriEl('cabecalho-topo-usuario').classList.toggle('oculto',tela !== 'operacao');

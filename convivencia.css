@@ -1,0 +1,40 @@
+#convivencia{box-sizing:border-box;width:min(94vw,460px);max-height:85vh;max-height:85dvh;overflow:auto;overscroll-behavior:contain;border:0;border-radius:20px;padding:20px;background:var(--suiri-superficie,var(--cor-fundo,#fff));color:var(--cor-texto,#132d27);line-height:1.45;overflow-wrap:anywhere}
+#convivencia::backdrop{background:rgba(5,22,18,.55)}
+#convivencia header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#convivencia h2{font-size:1.2rem;margin:0}
+#convivencia header button{width:auto;flex-shrink:0;margin:0}
+#convivencia article{border-top:1px solid currentColor;padding:18px 0}
+#convivencia p{white-space:pre-wrap;margin:12px 0}
+#convivencia [role=alert]{color:var(--cor-erro,#b33030)}
+#convivencia :is(button,input,textarea,select),#abrir-convivencia{display:block;width:100%;box-sizing:border-box;margin-top:10px;min-height:48px;padding:10px;border-radius:12px;font-size:1rem}
+#convivencia textarea{min-height:100px}
+#convivencia button{white-space:normal}
+#convivencia :disabled{opacity:.6}
+#convivencia select{appearance:auto}
+#convivencia :focus-visible{outline:3px solid var(--cor-primaria);outline-offset:2px}
+/* Alvos de toque, inclusive botões de ícone com regras mais específicas. */
+html:root body :is(#tela-app, #tela-login, dialog, .modal-overlay) :is(button,[role=button],summary,input[type=submit],a[href]){
+    min-height:48px!important;min-width:48px!important;box-sizing:border-box;
+}
+#play-links a{display:inline-flex;align-items:center;justify-content:center}
+.alerta-convivencia{margin:6px 0 12px;padding:10px 12px;border-inline-start:3px solid #bb4c22;border-radius:6px;background:#fff1dc;color:#702c0d;font-size:14px;line-height:1.45;text-align:left}
+[aria-invalid="true"][aria-errormessage$="-convivencia"]{outline:2px solid #bb4c22;outline-offset:2px}
+#alternar-revisao{width:100%;margin:12px 0}
+#faixa-revisao{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;font-size:.875rem;color:#064f43;background:#d8f4ea;border-radius:16px}
+#faixa-revisao button{border:1px solid #176553;color:#064f43;background:transparent;border-radius:12px;padding:8px 14px;font:inherit;font-weight:700}
+#tela-login:has(#play-demo){justify-content:safe center;align-items:safe center;height:auto;overflow-y:auto}
+#play-demo,#teste-menu,#teste-faixa{box-sizing:border-box;background:var(--surface-subtle,#ecf7f1);color:var(--cor-texto,#16463b);border:1px solid var(--line,#c8e4d6);border-radius:16px;padding:16px;text-align:left;line-height:1.4}
+#play-demo{margin-top:18px}
+#teste-menu{margin:auto;width:min(92vw,380px);max-height:86dvh;overflow:auto}
+#teste-menu::backdrop{background:#001e1980}
+:is(#play-demo,#teste-menu) h2{font-size:1.08rem;letter-spacing:-.02em;color:inherit;margin:0}
+:is(#play-demo,#teste-menu) p{font-size:.87rem;margin:6px 0;color:inherit}
+#play-demo .teste-perfis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr));gap:8px}
+:is(#play-demo,#teste-menu,#teste-faixa) button{background:var(--vidro-bg,white);border:1px solid var(--line,#adccbe);color:var(--cor-primaria,#134838);min-height:48px;display:block;border-radius:12px;font-family:inherit;font-size:.88rem;font-weight:600;line-height:1.3;padding:10px;width:100%;margin:8px 0 0;cursor:pointer}
+#play-demo .teste-perfis button,#teste-menu button:last-child{background:var(--cor-botao,#086449);color:white;border-color:var(--cor-botao,#086449);font-weight:700}
+:is(#play-demo,#teste-menu,#teste-faixa) [hidden]{display:none!important}
+#play-demo label{display:block;margin-top:14px}
+#teste-codigo,#teste-menu output{box-sizing:border-box;width:100%;display:block;background:#fff;border:1px solid #adccbe;padding:12px;border-radius:10px;min-height:48px;color:#103d31;font:600 1rem monospace;user-select:text;overflow-wrap:anywhere}
+#teste-faixa{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:4px 12px;font-size:.85rem}
+#teste-faixa button{width:auto;margin:0}
+html[data-experiencia] :is(#form-login,#play-demo,#play-links,#link-alternar-modo,#link-esqueci-senha,#vinculo-pendente,#suiri-trocar-usuario,#suiri-convites-admin,#suiri-config-convites){display:none!important}

@@ -21,6 +21,11 @@ public final class FirebasePush extends FirebaseMessagingService {
         }
     }
 
+    @Override public void onNewToken(String token) {
+        // Nunca transportar o token por broadcast. A tela pede o valor atual ao FCM.
+        PushSession.signal();
+    }
+
     @Override public void onMessageReceived(RemoteMessage message) {
         PushSession.show(this, message.getData());
     }

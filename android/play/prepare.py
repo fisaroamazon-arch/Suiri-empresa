@@ -25,7 +25,7 @@ def cut(path,a,b,new=''):
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
-execute('python3','android/preparar-assets.py','.',public,'--ambiente','producao','--revisao','play-4.4.52')
+execute('python3','android/preparar-assets.py','.',public,'--ambiente','producao','--revisao','play-4.4.53')
 shutil.copytree('android/res',root/'res')
 shutil.copytree('android/src',root/'src')
 shutil.copytree('android/push',root/'push')
@@ -59,10 +59,11 @@ shutil.copy(play/'DemoActivity.java',src)
 main=src/'MainActivity.java'
 edit(main,'    private boolean atualizandoApp;','')
 cut(main,'    private void resultadoAtualizacao','    private void registerPush')
-cut(main,'        @JavascriptInterface public boolean possuiAtualizacaoOficial','        @JavascriptInterface public void palette','''        @JavascriptInterface public void abrirDemonstracao() {
+cut(main,'        @JavascriptInterface public boolean possuiAtualizacaoOficial','        @JavascriptInterface public void palette','''        @JavascriptInterface public void abrirDemonstracao() { abrirPerfilDemo(false); }
+        @JavascriptInterface public void abrirPerfilDemo(boolean equipe) {
             runOnUiThread(() -> {
                 if (!isFinishing() && web.getUrl() != null && isLocal(Uri.parse(web.getUrl())))
-                    startActivity(new Intent(MainActivity.this, DemoActivity.class));
+                    startActivity(new Intent(MainActivity.this, DemoActivity.class).putExtra("equipe",equipe));
             });
         }
 
@@ -85,11 +86,23 @@ cut(bridge,'    if (nativo.possuiAtualizacaoOficial',"    window.addEventListene
 
 ''')
 edit(public/'suiri-config.js','"downloadApk": true','"downloadApk": false')
+qa_url=os.environ.get('SUIRI_REVISAO_URL','').strip().rstrip('/')
+testadores=os.environ.get('SUIRI_TESTADORES_ONLINE','').strip()=='1'
+if testadores and not qa_url: raise ValueError('Configure o projeto de testes antes de habilitar os testadores.')
+qa_key=os.environ.get('SUIRI_REVISAO_PUBLICAVEL','').strip()
+if qa_url or qa_key:
+    config_path=public/'suiri-config.js'
+    base=config_path.read_text()
+    if not re.fullmatch(r'https://[a-z0-9]{20}\.supabase\.co',qa_url) or qa_url in base:
+        raise ValueError('Use uma URL de revisão isolada da produção.')
+    if not re.fullmatch(r'sb_publishable_[a-zA-Z0-9_-]+',qa_key):
+        raise ValueError('A revisão aceita somente a chave publicável.')
+    edit(config_path,'"downloadApk": false','"downloadApk": false, "revisao": '+json.dumps({'url':qa_url,'chave':qa_key,'testadores':testadores}))
 cut(public/'app-empresa.js',"${window.suiriConfig?.downloadApk &&",'<div class="suiri-ajuste"><div><strong>Modo de cor')
 idx=public/'index.html'
 edit(idx,'<form id="form-login">','''<div id="play-demo" style="text-align:center;margin:12px 0 18px">
                 <button type="button" class="btn-secundario" style="width:100%" onclick="window.SuiriAndroidNative.abrirDemonstracao()">Explorar demonstração</button>
-                <small>Empresa fictícia, sem cadastro. Os dados são descartados ao sair.</small>
+                <small>Empresa fictícia, sem cadastro. Use Gestão ou Equipe. Os dados são descartados ao sair.</small>
             </div>
             <form id="form-login">''')
 edit(idx,'<div id="vinculo-pendente" class="oculto">','''<div id="play-links" style="display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin:14px auto">
@@ -101,7 +114,7 @@ data['sha256']={k:sha(public/k) for k in data['sha256']}
 (public/'suiri-build.json').write_text(json.dumps(data,indent=2))
 shutil.copytree(public,demo)
 for f in ['suiri-build.json','sw.js','vincular-familia.js','vincular-familia.html','vendor/supabase.js']:(demo/f).unlink()
-(demo/'suiri-config.js').write_text('window.suiriConfig=Object.freeze({ambiente:"demo",versaoApp:"4.4.52",supabaseUrl:"https://demo.invalid",supabaseKey:"demo",downloadApk:false});')
+(demo/'suiri-config.js').write_text('window.suiriConfig=Object.freeze({ambiente:"demo",versaoApp:"4.4.53",supabaseUrl:"https://demo.invalid",supabaseKey:"demo",downloadApk:false});')
 idx=demo/'index.html'
 edit(idx,'vendor/supabase.js','demo.js')
 edit(idx,'if (!window.SuiriAndroidNative && \'serviceWorker\' in navigator','if (false && \'serviceWorker\' in navigator')

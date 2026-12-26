@@ -15,7 +15,7 @@ try {
     await db.exec(fs.readFileSync('supabase/migrations/'+name+'.sql','utf8'));
   const ids=[];
   for (const name of ['Marina Lima','Caio Reis','Ana Rosa']) {
-    const id=crypto.randomUUID();
+    const id='00000000-0000-4000-8000-00000000000'+(ids.length+1);
     ids.push(id);
     await db.query('insert into auth.users(id,email) values($1,$2)',[id,'demo'+ids.length+'@example.invalid']);
     await como(db,id,'select suiri_vincular_empresa($1,$2,$3)',[documentosTeste.principal,name,JSON.stringify({nome_fantasia:'Café Lagoa • Demonstração'})]);
@@ -26,6 +26,8 @@ try {
     ('Repor bebidas',$1,'2','bonus','[]',false),('Guardar os utensílios',$1,'3','fechamento','[]',false)`,[admin]);
   await como(db,admin,"insert into avisos(titulo,mensagem,criado_por) values('Boas-vindas ao Café Lagoa','Registre sua entrada no Ponto e escolha uma missão. Todos os dados desta equipe são fictícios.',$1)",[admin]);
   await como(db,admin,"insert into vales(perfil_id,criado_por,valor,data_vale,observacao) values($1,$2,25,current_date,'Transporte')",[staff,admin]);
+  await db.exec(fs.readFileSync('supabase/migrations/20261225220000_convivencia.sql','utf8'));
+  await como(db,admin,"insert into contas_pagar(fornecedor_descricao,valor,data_vencimento,status,criado_por) values('Café em grãos • Exemplo',85,current_date+3,'pendente',$1)",[admin]);
   const archive=await db.dumpDataDir('gzip');
   fs.writeFileSync(out+'/cafe.tgz',new Uint8Array(await archive.arrayBuffer()));
   fs.writeFileSync(out+'/pessoas.json',JSON.stringify(ids.map((id,i)=>({id,email:'demo'+(i+1)+'@example.invalid',user_metadata:{}}))));

@@ -53,13 +53,20 @@ window.atualizarIndicacaoLocalizacaoPonto = function() {
     if (!indicacao) return;
     const ativa = !!empresaAtualId && String(dadosEmpresaAtual?.id) === String(empresaAtualId)
         && dadosEmpresaAtual.ponto_raio_m > 0;
+    const verificar=document.getElementById('ponto-verificar-gps');
+    const resultado=document.getElementById('ponto-resultado-gps');
+    if(verificar) verificar.hidden=!navigator.geolocation;
+    if(resultado){resultado.hidden=true;resultado.textContent='';}
     indicacao.classList.toggle('oculto', !ativa);
     if (ativa) indicacao.textContent = 'Este ponto requer localização precisa dentro da área da empresa.';
 };
 
 async function obterLocalizacaoPonto() {
     const {ponto_latitude: latitude, ponto_longitude: longitude, ponto_raio_m: raio} = configuracaoPontoEmpresa();
-    if (raio == null) return {};
+    if (raio==null && latitude==null && longitude==null) return {};
+    if (!Number.isFinite(latitude) || Math.abs(latitude)>90 || !Number.isFinite(longitude) ||
+        Math.abs(longitude)>180 || !Number.isInteger(raio) || raio<=0)
+        throw new Error('A área de ponto está incompleta. Peça à administração que confira o local e o raio.');
     const posicao = await window.suiriObterLocalizacao();
     const radianos = graus => graus * Math.PI / 180;
     const dLat = radianos(posicao.latitude - latitude);
@@ -73,6 +80,25 @@ async function obterLocalizacaoPonto() {
     }
     return {ponto_geolocalizacao: posicao};
 }
+
+document.getElementById('ponto-verificar-gps')?.addEventListener('click',async ({currentTarget:botao})=>{
+    const uid=usuarioAtual?.id, empresa=empresaAtualId, resultado=document.getElementById('ponto-resultado-gps');
+    if (!uid || !empresa || botao.disabled) return;
+    const atual=()=>usuarioAtual?.id===uid && empresaAtualId===empresa;
+    const mostrar=msg=>{if(atual()){resultado.hidden=false;resultado.textContent=msg;}};
+    botao.disabled=true;
+    try {
+        if (navigator.onLine && !await window.carregarDadosEmpresa()) throw new Error('Não foi possível confirmar a área de ponto agora.');
+        if(!atual()) return;
+        mostrar('Verificando sua posição sem registrar o ponto…');
+        const {ponto_geolocalizacao:local}=await obterLocalizacaoPonto();
+        if(!atual()) return;
+        const leitura=local || await window.suiriObterLocalizacao();
+        mostrar((local ? 'Dentro da área permitida.' : 'GPS disponível. Esta empresa não definiu uma área.') +
+            ' Precisão estimada de '+Math.ceil(leitura.precisao)+' m. Nenhum ponto registrado.');
+    }catch(e){mostrar(e.message || 'Não foi possível verificar o GPS.');}
+    finally{botao.disabled=false;}
+});
 
 function confirmarOperacaoSuiri(titulo, acao, detalhe = '', itens = []) {
     const dialogo = document.getElementById('confirmar-operacao-suiri');
@@ -285,8 +311,9 @@ async function registrarPonto(evento, saida) {
     )) return;
     if (usuarioAtual?.id !== uid || empresaAtualId !== empresa || registroPontoAtual?.id !== registro?.id) return;
     await suiriExecutar(botao, async () => {
-        if (navigator.onLine) await window.carregarDadosEmpresa();
+        const atualizada = !navigator.onLine || await window.carregarDadosEmpresa();
         if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
+        if(!atualizada) throw new Error('Não foi possível confirmar a área de ponto. Atualize a conexão e tente novamente.');
         const localizacao = await obterLocalizacaoPonto();
         if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
 
@@ -2481,10 +2508,11 @@ window.filtrarHistoricoDiarioPorColab = function(colabId) {
 };
 
 // ------------------ MODAL DE MENSAGEM DIRETA ------------------
-window.abrirModalMensagemDireta = function(destId, destNome) {
-    if (!window.podeSuiri('avisos')) return;
+window.abrirModalMensagemDireta = async function(destId, destNome) {
+    if (!window.podeSuiri('avisos') || !await window.suiriConvivencia.contato(destId)) return;
     document.getElementById('msg-direta-destinatario-id').value = destId;
     document.getElementById('msg-direta-destinatario-nome').textContent = destNome;
+    window.suiriFiltroMural.limpar(document.getElementById('input-texto-msg-direta'));
     document.getElementById('input-texto-msg-direta').value = '';
     document.getElementById('modal-enviar-mensagem-direta')?.classList.remove('oculto');
 };
@@ -2501,6 +2529,8 @@ window.confirmarEnvioMensagemDireta = async function() {
 
     if (!destId || !texto) return window.mostrarToast("Digite uma mensagem.", "erro");
 
+    if (!window.suiriFiltroMural.validar('input-texto-msg-direta')) return;
+    if (!await window.suiriConvivencia.permitir() || document.getElementById('msg-direta-destinatario-id')?.value !== destId) return;
     const titulo = `Mensagem Direta para ${destNome}`;
     const payload = {
         titulo: titulo,
@@ -2515,7 +2545,8 @@ window.confirmarEnvioMensagemDireta = async function() {
     const { error } = await cliente.from('avisos').insert([payload]);
 
     if (error) {
-        window.mostrarToast("Erro ao enviar: " + error.message, "erro");
+        if (window.suiriFiltroMural.recusado(error,true)) return;
+        window.mostrarToast(error.code==='42501' ? 'Mensagem indisponível. Confira as regras de convivência e suas permissões.' : 'Não foi possível enviar a mensagem.', "erro");
     } else {
         window.mostrarToast(`Mensagem enviada com sucesso para ${destNome}!`);
         window.fecharModalMensagemDireta();
@@ -2523,12 +2554,14 @@ window.confirmarEnvioMensagemDireta = async function() {
     }
 };
 
-window.enviarMensagemDiretaWhatsApp = function() {
+window.enviarMensagemDiretaWhatsApp = async function() {
     if (!window.podeSuiri('avisos')) return;
     const destId = document.getElementById('msg-direta-destinatario-id')?.value;
     const texto = document.getElementById('input-texto-msg-direta')?.value.trim();
     if (!destId || !texto) return window.mostrarToast("Digite o texto da mensagem.", "erro");
 
+    if (!window.suiriFiltroMural.validar('input-texto-msg-direta')) return;
+    if (!await window.suiriConvivencia.contato(destId) || document.getElementById('msg-direta-destinatario-id')?.value !== destId) return;
     const colab = mapaPerfis[destId];
     if (!colab || !colab.telefone_whatsapp) {
         return window.mostrarToast("Este colaborador não tem WhatsApp cadastrado.", "erro");
@@ -2549,6 +2582,8 @@ window.criarAviso = async function() {
 
     if(!titulo || !titulo.trim() || !mensagem || !mensagem.trim()) return window.mostrarToast("Preencha o título e a mensagem.", "erro");
     
+    if (!window.suiriFiltroMural.validar('input-titulo-aviso','input-msg-aviso')) return;
+    if (!await window.suiriConvivencia.permitir()) return;
     const payload = {
         titulo: titulo,
         mensagem: mensagem,
@@ -2559,7 +2594,8 @@ window.criarAviso = async function() {
     };
 
     const { error } = await cliente.from('avisos').insert([payload]);
-    if (error) return window.mostrarToast('Não foi possível publicar: ' + error.message, 'erro');
+    if (window.suiriFiltroMural.recusado(error)) return;
+    if (error) return window.mostrarToast('Não foi possível publicar. Confira as permissões e as regras de convivência.', 'erro');
     document.getElementById('input-titulo-aviso').value = '';
     document.getElementById('input-msg-aviso').value = '';
     document.getElementById('form-novo-aviso')?.classList.add('oculto');
@@ -2616,11 +2652,13 @@ window.buscarAvisosSuiri = async function(desde, apenasPendentes) {
 let revisaoMuralSuiri = 0;
 let sessaoVisualMural;
 const avisosJaDestacados = new Set();
-window.carregarAvisos = async function() {
+window.carregarAvisos = async function(incluirLido = null) {
     const uid = usuarioAtual?.id;
     const empresa = empresaAtualId;
     const revisao = ++revisaoMuralSuiri;
-    const { data, error } = await window.buscarAvisosSuiri(null, true);
+    const respostaMural = await window.buscarAvisosSuiri(null, !incluirLido);
+    const error = respostaMural.error;
+    const data = respostaMural.data?.filter(a => !incluirLido || a.id===incluirLido || a.tarefa_autonoma_id || a.ponto_freelance_id || !a.lidos_por?.includes(uid));
     if (revisao !== revisaoMuralSuiri || usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
     window.pendenciasSuiri?.preparar();
     if (error) {
@@ -2719,6 +2757,7 @@ window.carregarAvisos = async function() {
             ${blocoLeituraGeral}
             ${controlesAdminHTML}
         `;
+        window.suiriConvivencia.adicionar(card,aviso);
         listaAvisosEl.appendChild(card);
     });
     window.pendenciasSuiri?.mural(true);
@@ -2726,7 +2765,7 @@ window.carregarAvisos = async function() {
 
 window.abrirAvisoNoMuralSuiri = async function(id) {
     window.alternarTelas('central','avisos');
-    await window.carregarAvisos();
+    await window.carregarAvisos(id);
     const card = document.getElementById('aviso-mural-' + id);
     if (!card) return;
     document.getElementById('secao-quadro-avisos').open = true;

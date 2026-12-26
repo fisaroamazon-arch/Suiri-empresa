@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="relatorios.css?v=8857a0e91bd1-0da987786372">
     <link rel="stylesheet" href="turno.css?v=8857a0e91bd1-0da987786372">
     <link rel="stylesheet" href="android/android-web.css?v=8857a0e91bd1-0da987786372">
+    <link rel="stylesheet" href="convivencia.css">
 </head>
 <body>
     <dialog id="config-visual" aria-labelledby="config-visual-titulo"><div class="suiri-dialog-cabecalho"><h2 id="config-visual-titulo">Aparência</h2><button type="button" id="fechar-aparencia-login" aria-label="Fechar configurações">×</button></div><label class="opcao-tema" for="tema-interface"><span>Modo de cor</span><select id="tema-interface"><option value="sistema">Automático</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>
@@ -178,6 +179,8 @@
                     <span id="status-ponto" role="status">Verificando turno…</span>
                 </summary>
                 <div class="turno-controles">
+                    <button id="ponto-verificar-gps" type="button" class="btn-secundario" hidden>Conferir GPS sem registrar ponto</button>
+                    <p id="ponto-resultado-gps" role="status" hidden></p>
                     <p id="ponto-localizacao-indicacao" class="oculto"></p>
                     <button type="button" id="btn-ponto-entrada" class="btn-sucesso oculto">Iniciar expediente</button>
                     <button type="button" id="btn-ponto-descanso" class="btn-secundario oculto">Pausar turno</button>
@@ -959,6 +962,7 @@
                         <h3 id="pendencias-titulo">Avisos</h3>
                         <button type="button" id="central-abrir-notificacoes">Notificações</button>
                     </header>
+                    <button type="button" id="abrir-convivencia" class="btn-secundario">Segurança e convivência</button>
                     <div id="pendencias-equipe" hidden>
                         <div class="pendencias-opcoes" role="group" aria-labelledby="pendencias-titulo">
                             <button type="button" data-pendencia="missoes" aria-pressed="false" hidden>Missões <span>—</span></button>
@@ -1822,8 +1826,12 @@
 
     <!-- CONEXÃO COM OS ARQUIVOS JAVASCRIPT DIVIDIDOS (ARQUITETURA SUIRI 2.0) -->
     <script src="suiri-config.js?v=8857a0e91bd1-0da987786372"></script>
+    <script src="experimentar.js"></script>
+    <script src="revisao-online.js"></script>
     <script src="android/android-web.js?v=8857a0e91bd1-0da987786372"></script>
     <script src="app-core.js?v=8857a0e91bd1-0da987786372"></script>
+    <script src="filtro-mural.js"></script>
+    <script src="app-convivencia.js"></script>
     <script src="app-operacional.js?v=8857a0e91bd1-0da987786372"></script>
     <script src="app-gestao.js?v=8857a0e91bd1-0da987786372"></script>
     <script src="app-pagamentos.js?v=8857a0e91bd1-0da987786372"></script>
@@ -1870,5 +1878,6 @@
             });
         }
     </script>
+    <script src="navegacao-android.js"></script>
 </body>
 </html>

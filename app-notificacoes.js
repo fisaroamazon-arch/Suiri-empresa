@@ -7,6 +7,7 @@
         vencimento: 'Contas a vencer e vencendo hoje',
         atraso: 'Contas atrasadas',
         pagamento: 'Contas pagas',
+        tarefaNova: 'Novas tarefas disponíveis',
         tarefaInicio: 'Tarefas iniciadas',
         tarefaFim: 'Tarefas concluídas',
         pontoEntrada: 'Entrada de funcionários',
@@ -76,7 +77,7 @@
     const [publicar, formularioAviso] = el('publicacao-aviso-suiri').content.children;
     dialogo.querySelector('.suiri-alertas-acoes').append(publicar);
     dialogo.querySelector('.alertas-rolagem').insertBefore(formularioAviso, el('alertas-status'));
-    publicar.addEventListener('click', () => {
+    publicar.addEventListener('suiri-publicacao-aberta', () => {
         if (!formularioAviso.classList.contains('oculto')) {
             rolagem.scrollTop = 0;
             el('input-titulo-aviso')?.focus({preventScroll:true});
@@ -90,10 +91,8 @@
                 <button type="button" class="btn-principal" id="abrir-preferencias-alertas">Escolher notificações</button>
                 <button type="button" class="btn-secundario" id="abrir-alertas-ajustes">Ver notificações</button>
                 <button type="button" class="btn-secundario oculto" id="ativar-alertas-android">Permissões do Android</button>
-                <button type="button" class="btn-secundario" id="testar-push-android" hidden>Testar push em 30 segundos</button>
             </div>
             <p id="alertas-permissao" role="status"></p>
-            <p id="alertas-teste-status" role="status"></p>
         </section>`);
 
     let identidade = null;
@@ -112,6 +111,12 @@
     let filaPush = Promise.resolve();
     let avisosDaJanela = null;
 
+    let repeticaoPush, falhasPush=0;
+    function tentarNovamente(){
+        clearTimeout(repeticaoPush);
+        if (!identidade || !navigator.onLine || document.hidden || falhasPush>=3) return;
+        repeticaoPush=setTimeout(atualizarPush,[10000,30000,90000][falhasPush++]);
+    }
     function categoriasPush() {
         return Object.keys(categorias).filter(tipo => preferencia(tipo).ativa && preferencia(tipo).bandeja);
     }
@@ -119,6 +124,7 @@
     function atualizarPush() {
         if (!identidade || !estado || !window.suiriAndroid?.registrarPush) return;
         const versao = geracao;
+        clearTimeout(repeticaoPush);
         if (registroPush) window.suiriAndroid.categoriasPush(registroPush.sessao, categoriasPush());
         const permissaoAndroid = window.suiriAndroid.estadoPermissoes?.().notificacoes;
         if (permissaoAndroid && permissaoAndroid !== 'permitidas') {
@@ -136,6 +142,7 @@
             if (versao !== geracao) return;
             if (!registro?.token || !registro.sessao || !registro.instalacao) {
                 pushAtivo.clear();
+                tentarNovamente();
                 el('alertas-permissao').textContent = 'O aparelho ainda não registrou o push. O Suíri vai tentar de novo.';
                 return;
             }
@@ -149,6 +156,11 @@
             let {data, error} = await registrar(tipos);
             if (versao !== geracao) return;
             // A atualização do app e a migração de notificações podem chegar em momentos diferentes.
+            if (error?.code === '22023' && tipos.includes('tarefaNova')) {
+                tipos=tipos.filter(tipo=>tipo!=='tarefaNova');
+                ({data,error}=await registrar(tipos));
+                if (versao !== geracao) return;
+            }
             if (error?.code === '22023' && tipos.includes('inteligente')) {
                 tipos=tipos.filter(tipo=>tipo!=='inteligente');
                 ({data,error}=await registrar(tipos));
@@ -166,11 +178,18 @@
                     : error ? 'Não foi possível registrar este aparelho no serviço de notificações.'
                         : tipos.length ? 'O envio em segundo plano ainda está indisponível no servidor.'
                         : 'Ative pelo menos uma categoria na bandeja do Android.';
-                return !error && data === true ? registro : null;
+                if (!error && data===true) {
+                    clearTimeout(repeticaoPush);
+                    falhasPush=0;
+                    return registro;
+                }
+                if(error || tipos.length) tentarNovamente();
+                return null;
             }
         }).catch(() => {
             if (versao === geracao) {
                 pushAtivo.clear();
+                tentarNovamente();
                 el('alertas-permissao').textContent = 'Não foi possível verificar o push. O Suíri vai tentar de novo.';
             }
         });
@@ -244,6 +263,7 @@
         inteligente: ['Assistente', 'Ver recomendação', 'alerta'],
         atraso: ['Financeiro', 'Revisar conta', 'conta'], vencimento: ['Financeiro', 'Ver conta', 'conta'],
         pagamento: ['Financeiro', 'Ver pagamentos', 'conta'],
+        tarefaNova: ['Missões', 'Ver tarefa', 'missao'],
         tarefaInicio: ['Missões', 'Ver missão', 'missao'], tarefaFim: ['Missões', 'Ver missões', 'missao'],
         pontoEntrada: ['Livro ponto', 'Ver jornada', 'ponto'], pontoSaida: ['Livro ponto', 'Ver jornada', 'ponto'],
         pontoPausa: ['Livro ponto', 'Ver jornada', 'ponto'], pontoRetorno: ['Livro ponto', 'Ver jornada', 'ponto'],
@@ -467,13 +487,14 @@
 
     const podeRevisar = () => window.podeRevisarConsumoSuiri?.()
         ?? !!(perfilAtual?.is_admin || perfilAtual?.is_socio || perfilAtual?.is_gerente);
-    const escopo = () => JSON.stringify([usuarioAtual?.id, empresaAtualId, perfilAtual?.is_admin, perfilAtual?.setor,
+    const escopo = () => JSON.stringify([usuarioAtual?.id, empresaAtualId, perfilAtual?.is_admin, perfilAtual?.setor, perfilAtual?.suiri_participa_missoes,
         window.permissoesSuiri?.() || [], podeRevisar()]);
 
     // O conteúdo completo continua acessível depois de entrar no app.
     function paraAndroid(item) {
         const {id, chave, titulo, detalhe, tipo, data} = item;
         const texto = {
+            tarefaNova: ['Nova tarefa disponível', 'Abra Missões para ver a tarefa.'],
             mural: ['Novo aviso no mural', 'Confira o comunicado da equipe.'],
             mensagem: ['Nova mensagem direta', 'Toque para ler sua mensagem privada.'],
             aprovacao: ['Solicitação para aprovação', 'Confira os detalhes antes de decidir.'],
@@ -566,6 +587,22 @@
                     aviso.id, aviso.criado_em, aviso.titulo || 'Novo aviso',
                     detalhes(aviso.mensagem, aviso.criado_por && `De ${pessoa(aviso.criado_por)}`),
                     () => window.abrirAvisoNoMuralSuiri(aviso.id), !!aviso.tarefa_autonoma_id, null, {prioridade: aprovar ? 1 : 0});
+            }
+        });
+        fonte('novasTarefas', () => recentes(tabela('tarefas',
+            'id,titulo,criado_por,criado_em,status,autonoma,aguardando_aprovacao,destinado_a,setor_destinado,assumido_por')
+            .eq('status','pendente'), 'criado_em'), tarefas => {
+            if (!perfilAtual || perfilAtual.suiri_participa_missoes === false) return;
+            for (const tarefa of tarefas || []) {
+                if (tarefa.status !== 'pendente' || tarefa.autonoma || tarefa.aguardando_aprovacao
+                    || tarefa.assumido_por || tarefa.criado_por === uid) continue;
+                if (tarefa.destinado_a ? tarefa.destinado_a !== uid
+                    : !['','todos',perfilAtual.setor || 'frente'].includes(tarefa.setor_destinado || '')) continue;
+                adicionar('novasTarefas','tarefaNova',tarefa.id,tarefa.criado_em,
+                    tarefa.destinado_a ? 'Nova tarefa para você' : 'Nova tarefa disponível', tarefa.titulo, () => {
+                        window.alternarTelas('operacao');
+                        if (!window.filtroTurno?.revisar?.(tarefa.id)) el('secao-tarefas')?.scrollIntoView?.({block:'start'});
+                    });
             }
         });
         fonte('inicio', () => recentes(tabela('tarefas', 'id,titulo,hora_inicio,assumido_por'), 'hora_inicio'), tarefas => {
@@ -735,6 +772,8 @@
 
     window.pararNotificacoesSuiri = (desativar = true) => {
         geracao++;
+        clearTimeout(repeticaoPush);
+        falhasPush=0;
         clearInterval(timer);
         if (desativar) {
             window.suiriAndroid?.desativarPush?.();
@@ -763,7 +802,6 @@
         if (dialogo.open) dialogo.close();
         el('alertas-preferencias').replaceChildren();
         el('alertas-permissao').textContent = '';
-        el('alertas-teste-status').textContent = '';
         renderizar();
     };
 
@@ -778,7 +816,6 @@
         preferencias();
         const ajustesAndroid = el('ativar-alertas-android');
         ajustesAndroid.classList.toggle('oculto', !window.suiriAndroid?.permitirNotificacoes);
-        el('testar-push-android').hidden = !window.suiriAndroid?.registrarPush;
         if (window.suiriAndroid?.abrirPermissoes) ajustesAndroid.textContent = 'Permissões do Android';
         atualizarPush();
         timer = setInterval(() => {
@@ -796,37 +833,6 @@
         }
         return !!estado;
     }
-
-    el('testar-push-android').onclick = async ({ currentTarget: botao }) => {
-        const status = el('alertas-teste-status');
-        if (!garantirSessaoAlertas() || botao.disabled) return;
-        if (!navigator.onLine) {
-            status.textContent = 'Conecte-se à internet para pedir o teste de push.';
-            return;
-        }
-        const versao = geracao;
-        botao.disabled = true;
-        status.textContent = 'Preparando o teste neste aparelho…';
-        try {
-            const registro = await atualizarPush();
-            if (versao !== geracao) return;
-            if (!registro) throw new Error(el('alertas-permissao').textContent || 'Confira o registro de push deste aparelho.');
-            const { data, error } = await cliente.rpc('suiri_agendar_teste_push_v1', {
-                p_instalacao: registro.instalacao, p_sessao: registro.sessao
-            });
-            if (versao !== geracao) return;
-            if (error || !data) {
-                throw new Error(error?.code === 'PGRST202'
-                    ? 'O teste de push ainda precisa ser habilitado no servidor.'
-                    : error?.message || 'O servidor não confirmou o teste.');
-            }
-            status.textContent = 'Teste agendado. Agora volte à tela inicial ou bloqueie o celular. O servidor começa o envio após 30 segundos.';
-        } catch (error) {
-            if (versao === geracao) status.textContent = error.message || 'Não foi possível agendar o teste.';
-        } finally {
-            botao.disabled = false;
-        }
-    };
 
     el('alertas-preferencias').onchange = ({ target }) => {
         const grupo = target.closest('[data-alerta]');
@@ -891,5 +897,9 @@
     document.addEventListener('visibilitychange', sincronizar);
     window.addEventListener('online', sincronizar);
     window.addEventListener('online', atualizarPush);
+    window.addEventListener('suiri-push-token', atualizarPush);
+    document.addEventListener('visibilitychange',()=>{
+        if(!document.hidden && identidade){if(!pushAtivo.size) atualizarPush();}
+    });
     window.addEventListener('suiri-android-permissoes', atualizarPush);
 })();

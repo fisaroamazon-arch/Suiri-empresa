@@ -257,6 +257,10 @@
         const usuario = usuarioAtual?.id;
         const origemAtiva = () => dialogo.open && empresaAtualId === empresa && usuarioAtual?.id === usuario;
         const endereco = conta.email || email.value.trim();
+        if (window.suiriConfig?.ambiente==='revisao' && !/^(gestao|equipe)-[a-f0-9]{16}@revisao\.example\.com$/i.test(endereco)){
+            status.textContent='Informe o e-mail do perfil de teste.';
+            return;
+        }
         const digitada = senha.value;
         await suiriExecutar(evento.submitter, async () => {
             trocando = true;
