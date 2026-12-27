@@ -10,3 +10,21 @@
 #global-suiri small {display:block;line-height:1.45;margin:6px 0 12px}
 #global-suiri [role=status] {margin-block:12px;font-weight:600}
 #google-suiri {border:1px solid #747775;background:white;color:#1f1f1f;border-radius:24px;margin:14px 0}
+html body :is(#idioma-entrada,#idioma-perfil,#global-suiri select) {
+    appearance:auto!important;
+    -webkit-appearance:menulist!important;
+    background-color:var(--input-bg)!important;
+    background-image:none!important;
+    color:var(--cor-texto)!important;
+    border:1px solid var(--line)!important;
+    padding:9px 10px!important;
+    font-size:14px!important;
+    min-width:0;
+}
+#global-suiri {background:var(--vidro-bg,#fff);color:var(--cor-texto,#192339);border:var(--vidro-borda)}
+#global-suiri[open] {opacity:1;animation:none;transform:none}
+#global-suiri h2 {font-size:21px;line-height:1.25;margin:0 0 10px}
+#global-suiri label {font-weight:550;margin:14px 0 3px}
+#tela-login .idioma-suiri {margin:0 0 16px;align-items:center;gap:5px}
+#tela-login .idioma-suiri span {font-weight:550;color:var(--texto-suave)}
+#tela-login .idioma-suiri select {width:auto;flex:0 1 auto;max-width:73%}

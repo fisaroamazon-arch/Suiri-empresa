@@ -28,6 +28,11 @@ with sync_playwright() as pw:
  for lang,want in [('de-DE','de-DE'),('fr-CA','fr-FR'),('pt-PT','pt-PT'),('en-GB','en-US'),('es-MX','es-419'),('es-ES','es-ES'),('ja-JP','en-US'),('pt-BR','pt-BR')]:
   pg=start(lang)
   assert pg.locator('html').get_attribute('lang')==want
+  for width in [320,360,430]:
+   pg.set_viewport_size({'width':width,'height':800})
+   assert pg.evaluate("document.documentElement.scrollWidth<=innerWidth")
+   assert pg.evaluate("getComputedStyle(document.querySelector('#idioma-entrada')).backgroundImage==='none'")
+   assert pg.eval_on_selector('#idioma-entrada', "e=>e.getBoundingClientRect().top>=document.querySelector('.suiri-marca-login').getBoundingClientRect().bottom")
   if lang!='pt-BR':pg.close()
  assert not errs,errs
  pg.select_option('#idioma-entrada','en-US')

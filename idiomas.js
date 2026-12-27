@@ -120,7 +120,8 @@ function mount(target,id){
     if(!target)return;
     const label=document.createElement('label'),select=document.createElement('select');
     label.className='idioma-suiri';select.dataset.suiriNativo='';select.id=id;
-    label.append(document.createElement('span'),select);target.prepend(label);
+    label.append(document.createElement('span'),select);
+    if(id==='idioma-entrada')el('login-logo-titulo').before(label);else target.prepend(label);
     pickers.push(select);
     select.onchange=()=>{
         const v=select.value;
@@ -161,14 +162,16 @@ function apply(v){
     document.documentElement.lang=locale;
     for(const select of pickers){
         select.previousSibling.textContent='◎ '+t('Idioma');
-        select.replaceChildren(new Option(t('Automático')+' · '+locale,'auto'),
+        select.replaceChildren(new Option(t('Automático')+' · '+locale.slice(0,2).toUpperCase(),'auto'),
             ...Object.entries(languages).map(([val,label])=>new Option(label,val)));
         select.value=pref;
     }
     document.querySelectorAll(targets).forEach(localize);
+    if(el('email'))el('email').placeholder=({'pt':'seu@email.com','es':'tu@correo.com','en':'you@example.com','de':'name@beispiel.de','fr':'nom@exemple.fr'})[locale.slice(0,2)];
+    if(el('nome-cadastro'))el('nome-cadastro').placeholder=t('Seu nome');
     if(el('senha'))el('senha').placeholder=t('Sua senha');
     if(el('suiri-quiosque-busca'))el('suiri-quiosque-busca').placeholder=t('Nome ou setor');
-    el('suiri-trocar-usuario')?.setAttribute('aria-label',t('Trocar usuário'));
+    if(window.suiriConfig?.ambiente!=='demo')el('suiri-trocar-usuario')?.setAttribute('aria-label',t('Trocar usuário'));
     window.dispatchEvent(new Event('suiri-idioma'));
 }
 function entrar(user){
