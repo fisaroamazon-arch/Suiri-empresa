@@ -97,6 +97,66 @@ const languages={"pt-BR": "Português (Brasil)", "en-US": "English (US)", "es-41
     "Entrar com Google":["Sign in with Google", "Acceder con Google", "Iniciar sessão com o Google", "Iniciar sesión con Google", "Se connecter avec Google", "Mit Google anmelden"],
     "Moeda da empresa":["Company currency", "Moneda de la empresa", "Moeda da empresa", "Moneda de la empresa", "Devise de l’entreprise", "Unternehmenswährung"],
     "Nome profissional":["Business name", "Nombre comercial", "Nome profissional", "Nombre comercial", "Nom professionnel", "Geschäftsname"],
+    "Convite para a equipe":["Team invitation", "Invitación al equipo", "Convite para a equipa", "Invitación al equipo", "Invitation à rejoindre l’équipe", "Teameinladung"],
+    "Aceitar convite":["Accept invitation", "Aceptar invitación", "Aceitar convite", "Aceptar invitación", "Accepter l’invitation", "Einladung annehmen"],
+    "Enviar confirmação por e-mail":["Send confirmation email", "Enviar correo de confirmación", "Enviar e-mail de confirmação", "Enviar correo de confirmación", "Envoyer l’e-mail de confirmation", "Bestätigung per E-Mail senden"],
+    "Entrar com outra conta":["Sign in with another account", "Iniciar sesión con otra cuenta", "Iniciar sessão com outra conta", "Iniciar sesión con otra cuenta", "Utiliser un autre compte", "Mit einem anderen Konto anmelden"],
+    "Voltar ao acesso normal":["Back to sign-in", "Volver al inicio de sesión", "Voltar ao início de sessão", "Volver al inicio de sesión", "Retour à la connexion", "Zurück zur Anmeldung"],
+    "Confirme seu e-mail para aceitar o convite.":["Confirm your email to accept the invitation.", "Confirma tu correo para aceptar la invitación.", "Confirme o e-mail para aceitar o convite.", "Confirma tu correo para aceptar la invitación.", "Confirmez votre e-mail pour accepter l’invitation.", "Bestätigen Sie Ihre E-Mail, um die Einladung anzunehmen."],
+    "Abra o link enviado ao seu e-mail neste navegador. Depois volte ao convite e toque em Aceitar.":["Open the email link in this browser. Then return here and accept the invitation.", "Abre el enlace del correo en este navegador. Después vuelve y acepta la invitación.", "Abra a ligação do e-mail neste navegador. Depois volte e aceite o convite.", "Abre el enlace del correo en este navegador. Después vuelve y acepta la invitación.", "Ouvrez le lien reçu par e-mail dans ce navigateur. Revenez ensuite accepter l’invitation.", "Öffnen Sie den Link aus der E-Mail in diesem Browser. Kehren Sie dann zurück und nehmen Sie die Einladung an."],
+    "Carregando a equipe…":["Loading team…", "Cargando equipo…", "A carregar a equipa…", "Cargando equipo…", "Chargement de l’équipe…", "Team wird geladen…"],
+    "Não foi possível carregar a equipe.":["Could not load the team.", "No se pudo cargar el equipo.", "Não foi possível carregar a equipa.", "No se pudo cargar el equipo.", "Chargement de l’équipe impossible.", "Team konnte nicht geladen werden."],
+    "Nenhuma outra conta disponível na equipe.":["No other team accounts available.", "No hay otras cuentas en el equipo.", "Não há outras contas na equipa.", "No hay otras cuentas en el equipo.", "Aucun autre compte dans l’équipe.", "Keine weiteren Teamkonten verfügbar."],
+    "Conecte-se à internet para trocar de usuário.":["Go online to switch users.", "Conéctate a Internet para cambiar de usuario.", "Ligue-se à Internet para mudar de utilizador.", "Conéctate a Internet para cambiar de usuario.", "Connectez-vous à Internet pour changer de compte.", "Zum Kontowechsel ist eine Internetverbindung erforderlich."],
+    "Entrar com outro e-mail":["Use another email", "Usar otro correo", "Usar outro e-mail", "Usar otro correo", "Utiliser une autre adresse e-mail", "Andere E-Mail verwenden"],
+    "Ninguém encontrado para esta busca.":["No one found.", "No se encontraron personas.", "Não foram encontrados resultados.", "No se encontraron personas.", "Aucun résultat.", "Keine Treffer."],
+    "Use a senha do Suíri. Nunca digite a senha do Google aqui.":["Use your Suíri password. Never enter your Google password here.", "Usa tu contraseña de Suíri. Nunca escribas aquí tu contraseña de Google.", "Use a palavra-passe do Suíri. Nunca introduza aqui a do Google.", "Usa tu contraseña de Suíri. Nunca escribas aquí tu contraseña de Google.", "Utilisez votre mot de passe Suíri. Ne saisissez jamais votre mot de passe Google ici.", "Nutzen Sie Ihr Suíri-Passwort. Geben Sie hier niemals Ihr Google-Passwort ein."],
+    "Para trocar de usuário no quiosque, defina uma senha própria do Suíri.":["Set a separate Suíri password to switch accounts at the kiosk.", "Crea una contraseña de Suíri para cambiar de cuenta en el quiosco.", "Defina uma palavra-passe do Suíri para mudar de conta no quiosque.", "Crea una contraseña de Suíri para cambiar de cuenta en el quiosco.", "Créez un mot de passe Suíri pour changer de compte sur la borne.", "Legen Sie für den Kontowechsel am Terminal ein eigenes Suíri-Passwort fest."],
+    "Seus dados e extrato":["Your details and statement", "Tus datos y movimientos", "Os seus dados e extrato", "Tus datos y movimientos", "Vos informations et votre relevé", "Ihre Daten und Abrechnung"],
+    "Editar perfil":["Edit profile", "Editar perfil", "Editar perfil", "Editar perfil", "Modifier le profil", "Profil bearbeiten"],
+    "Foto de perfil":["Profile photo", "Foto de perfil", "Fotografia de perfil", "Foto de perfil", "Photo de profil", "Profilfoto"],
+    "Salvar WhatsApp":["Save WhatsApp number", "Guardar número de WhatsApp", "Guardar número de WhatsApp", "Guardar número de WhatsApp", "Enregistrer le numéro WhatsApp", "WhatsApp-Nummer speichern"],
+    "Nova senha":["New password", "Nueva contraseña", "Nova palavra-passe", "Nueva contraseña", "Nouveau mot de passe", "Neues Passwort"],
+    "Confirmar nova senha":["Confirm new password", "Confirmar nueva contraseña", "Confirmar nova palavra-passe", "Confirmar nueva contraseña", "Confirmer le mot de passe", "Neues Passwort bestätigen"],
+    "Atualizar senha":["Update password", "Actualizar contraseña", "Atualizar palavra-passe", "Actualizar contraseña", "Modifier le mot de passe", "Passwort aktualisieren"],
+    "A senha deve ter no mínimo 8 caracteres.":["Use at least 8 characters.", "Usa al menos 8 caracteres.", "Use pelo menos 8 caracteres.", "Usa al menos 8 caracteres.", "Utilisez au moins 8 caractères.", "Mindestens 8 Zeichen erforderlich."],
+    "As senhas não coincidem.":["Passwords do not match.", "Las contraseñas no coinciden.", "As palavras-passe não coincidem.", "Las contraseñas no coinciden.", "Les mots de passe ne correspondent pas.", "Die Passwörter stimmen nicht überein."],
+    "Sua senha foi atualizada com sucesso!":["Password updated.", "Contraseña actualizada.", "Palavra-passe atualizada.", "Contraseña actualizada.", "Mot de passe mis à jour.", "Passwort aktualisiert."],
+    "Registrar entrada":["Clock in", "Registrar entrada", "Registar entrada", "Registrar entrada", "Pointer l’arrivée", "Einstempeln"],
+    "Expediente Concluído.":["Shift completed.", "Turno finalizado.", "Turno concluído.", "Turno finalizado.", "Service terminé.", "Schicht beendet."],
+    "Verificando turno…":["Checking shift…", "Verificando turno…", "A verificar o turno…", "Verificando turno…", "Vérification du service…", "Schicht wird geprüft…"],
+    "Entrada às {hora}":["Clocked in at {hora}", "Entrada a las {hora}", "Entrada às {hora}", "Entrada a las {hora}", "Arrivée à {hora}", "Eingestempelt um {hora}"],
+    "Em descanso · {hora}":["On break · {hora}", "En pausa · {hora}", "Em pausa · {hora}", "En pausa · {hora}", "En pause · {hora}", "Pause · {hora}"],
+    "Entrada {hora} · A sincronizar":["Clocked in at {hora} · Sync pending", "Entrada {hora} · Sincronización pendiente", "Entrada às {hora} · A sincronizar", "Entrada {hora} · Sincronización pendiente", "Arrivée à {hora} · Synchronisation en attente", "Eingestempelt um {hora} · Synchronisierung ausstehend"],
+    "Saída salva no aparelho. Aguardando sincronização.":["Clock-out saved on this device. Sync pending.", "Salida guardada en el dispositivo. Sincronización pendiente.", "Saída guardada no dispositivo. A aguardar sincronização.", "Salida guardada en el dispositivo. Sincronización pendiente.", "Départ enregistré sur cet appareil. Synchronisation en attente.", "Ausstempeln gespeichert. Synchronisierung ausstehend."],
+    "Ausência Registrada (Falta)":["Absence recorded", "Ausencia registrada", "Falta registada", "Ausencia registrada", "Absence enregistrée", "Abwesenheit erfasst"],
+    "Licença Médica (Atestado)":["Sick leave", "Baja médica", "Baixa médica", "Baja médica", "Arrêt maladie", "Krankmeldung"],
+    "Dia de Descanso (Folga Semanal / Agendada)":["Day off", "Día de descanso", "Dia de folga", "Día de descanso", "Jour de repos", "Freier Tag"],
+    "Dia de Descanso (Folga Semanal Fixa)":["Weekly day off", "Descanso semanal", "Folga semanal", "Descanso semanal", "Repos hebdomadaire", "Wöchentlicher Ruhetag"],
+    "Tarefas do turno":["Shift tasks", "Tareas del turno", "Tarefas do turno", "Tareas del turno", "Tâches du service", "Schichtaufgaben"],
+    "Nova tarefa":["New task", "Nueva tarea", "Nova tarefa", "Nueva tarea", "Nouvelle tâche", "Neue Aufgabe"],
+    "Histórico de realizações":["Task history", "Historial de tareas", "Histórico de tarefas", "Historial de tareas", "Historique des tâches", "Aufgabenverlauf"],
+    "Meu desempenho":["My performance", "Mi desempeño", "O meu desempenho", "Mi desempeño", "Mes résultats", "Meine Leistung"],
+    "Histórico do dia":["Today’s activity", "Actividad del día", "Atividade do dia", "Actividad del día", "Activité du jour", "Tagesverlauf"],
+    "Pedidos de reposição":["Restock requests", "Solicitudes de reposición", "Pedidos de reposição", "Solicitudes de reposición", "Demandes de réapprovisionnement", "Nachbestellungen"],
+    "Funcionários":["Employees", "Personal", "Funcionários", "Personal", "Personnel", "Mitarbeitende"],
+    "Resumo do mês":["Monthly summary", "Resumen mensual", "Resumo do mês", "Resumen mensual", "Bilan mensuel", "Monatsübersicht"],
+    "Vales da equipe":["Team advances", "Anticipos del equipo", "Adiantamentos da equipa", "Anticipos del equipo", "Avances de l’équipe", "Vorschüsse im Team"],
+    "Consumo da equipe":["Staff purchases", "Consumo del equipo", "Consumo da equipa", "Consumo del equipo", "Achats du personnel", "Personalverbrauch"],
+    "Vales, consumo e acerto":["Advances, purchases and settlement", "Anticipos, consumo y liquidación", "Adiantamentos, consumos e acerto", "Anticipos, consumo y liquidación", "Avances, achats et règlement", "Vorschüsse, Einkäufe und Abrechnung"],
+    "Recuperar Senha":["Reset password", "Restablecer contraseña", "Recuperar palavra-passe", "Restablecer contraseña", "Réinitialiser le mot de passe", "Passwort zurücksetzen"],
+    "Agora":["Now", "Ahora", "Agora", "Ahora", "Maintenant", "Jetzt"],
+    "Indicadores":["Metrics", "Indicadores", "Indicadores", "Indicadores", "Indicateurs", "Kennzahlen"],
+    "Sincronização":["Sync", "Sincronización", "Sincronização", "Sincronización", "Synchronisation", "Synchronisierung"],
+    "Aprovar consumos":["Approve purchases", "Aprobar consumos", "Aprovar consumos", "Aprobar consumos", "Approuver les achats", "Einkäufe genehmigen"],
+    "Usar de novo":["Use again", "Volver a usar", "Usar novamente", "Volver a usar", "Réutiliser", "Erneut verwenden"],
+    "Padaria e confeitaria":["Bakery and pastry shop", "Panadería y pastelería", "Padaria e pastelaria", "Panadería y pastelería", "Boulangerie et pâtisserie", "Bäckerei und Konditorei"],
+    "Construção e manutenção":["Construction and maintenance", "Construcción y mantenimiento", "Construção e manutenção", "Construcción y mantenimiento", "Bâtiment et entretien", "Bau und Instandhaltung"],
+    "Loja de conveniência":["Convenience store", "Tienda de conveniencia", "Loja de conveniência", "Tienda de conveniencia", "Supérette", "Kiosk"],
+    "Loja de varejo":["Retail store", "Tienda minorista", "Loja de retalho", "Tienda minorista", "Commerce de détail", "Einzelhandel"],
+    "Escritório e apoio administrativo":["Office and administration", "Oficina y administración", "Escritório e apoio administrativo", "Oficina y administración", "Bureau et administration", "Büro und Verwaltung"],
+    "Salão de beleza e estética":["Beauty salon", "Salón de belleza", "Salão de beleza", "Salón de belleza", "Institut de beauté", "Kosmetikstudio"],
+    "Oficina automotiva":["Auto repair shop", "Taller mecánico", "Oficina automóvel", "Taller mecánico", "Garage automobile", "Kfz-Werkstatt"],
 };
 const codes=Object.keys(languages), el=id=>document.getElementById(id);
 function detect(preferences=navigator.languages || [navigator.language]){
@@ -136,6 +196,9 @@ function mount(target,id){
 }
 // Apenas textos próprios da interface. Não percorrer dados inseridos pela equipe.
 const targets=[
+ '#suiri-convite-titulo','#suiri-convite-receber button','#suiri-convite-info','#suiri-outra-conta',
+ '#suiri-quiosque-sem-resultados','.suiri-editar-perfil summary','.suiri-editar-perfil label',
+ '.suiri-editar-perfil button','#perfil-pagina-nome + p','#status-ponto','#status-ponto span',
  '#login-logo-titulo','#form-login label','#btn-entrar','#ver-senha','#link-esqueci-senha','#link-alternar-modo',
  '#play-demo button','#play-links a','#suiri-trocar-usuario small','#suiri-quiosque-titulo',
  '#suiri-quiosque label','#suiri-quiosque-form button','#suiri-quiosque-repetir','.suiri-quiosque-acesso',
@@ -149,10 +212,15 @@ function localize(e){
     for(const node of e.childNodes){
         if(node.nodeType!==3)continue;
         const current=node.data.trim(),last=originals.get(node);
-        const key=last?.output===current?last.key:current;
+        const previous=last?.output===current;
+        let key=previous?last.key:current, hour=previous?last.hour:null;
+        if(!previous&&e.id==='status-ponto'){
+            const parts=current.match(/^(?:Em descanso · |Entrada às |Entrada )(.+?)(?: · A sincronizar)?$/);
+            if(parts){hour=parts[1];key=current.replace(hour,'{hora}')}
+        }
         if(!Object.hasOwn(words,key))continue;
-        const output=t(key);
-        originals.set(node,{key,output});
+        const output=hour?t(key).replace('{hora}',hour):t(key);
+        originals.set(node,{key,output,hour});
         if(output!==current)node.data=node.data.replace(current,output);
     }
 }

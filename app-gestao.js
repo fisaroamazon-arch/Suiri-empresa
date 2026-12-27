@@ -63,7 +63,7 @@ window.obterItensComprasFiltradosPorTempo = function(itens) {
     const agora = new Date();
     const dataLimite3Dias = new Date(agora);
     dataLimite3Dias.setDate(dataLimite3Dias.getDate() - 3);
-    const limiteStr3Dias = window.dataLocal(dataLimite3Dias);
+    const limiteStr3Dias = window.suiriCalendario?.somar(window.dataLocal(agora),-3) ?? window.dataLocal(dataLimite3Dias);
 
     return (itens || []).filter(p => {
         const st = p.status || (p.lido ? 'comprado' : 'pendente');
@@ -294,7 +294,7 @@ window.emitirRelatorioComprasGestao = function() {
     const dFimEl = document.getElementById('data-fim');
     const tRelEl = document.getElementById('tipo-relatorio');
 
-    if (dIniEl) dIniEl.value = window.dataLocal(data30diasAtras);
+    if (dIniEl) dIniEl.value = window.suiriCalendario?.somar(window.dataLocal(agora),-30) ?? window.dataLocal(data30diasAtras);
     if (dFimEl) dFimEl.value = window.dataLocal(agora);
     if (tRelEl) {
         tRelEl.value = 'pedidos';
@@ -515,7 +515,7 @@ window.renderizarListaContasGestao = function() {
     
     const limite7Dias = new Date(hoje);
     limite7Dias.setDate(limite7Dias.getDate() + 7);
-    const limite7DiasStr = window.dataLocal(limite7Dias);
+    const limite7DiasStr = window.suiriCalendario?.somar(window.dataLocal(hoje),7) ?? window.dataLocal(limite7Dias);
 
     let contas = cacheContasPagar;
 

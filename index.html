@@ -89,7 +89,7 @@
         <button id="suiri-fila-abrir" type="button" hidden>Ver fila</button>
     </div>
     <dialog id="suiri-fila-dialogo" aria-labelledby="suiri-fila-titulo" aria-describedby="suiri-fila-orientacao">
-        <h2 id="suiri-fila-titulo">Sincronização</h2>
+        <h2 data-rotulo-global id="suiri-fila-titulo">Sincronização</h2>
         <p id="suiri-fila-resumo" role="status"></p>
         <p id="suiri-fila-orientacao"></p>
         <ul id="suiri-fila-lista" aria-label="Ações pendentes nesta conta"></ul>
@@ -109,7 +109,7 @@
             <div data-suiri-cena aria-hidden="true"></div>
             <h1 class="logo-estilizada" id="login-logo-titulo">Acesso da equipe</h1>
             <section id="suiri-convite-receber" hidden aria-labelledby="suiri-convite-titulo">
-                <h2 id="suiri-convite-titulo">Convite para a equipe</h2>
+                <h2 data-rotulo-global id="suiri-convite-titulo">Convite para a equipe</h2>
                 <p id="suiri-convite-info" role="status"></p>
                 <div id="suiri-convite-conta" hidden>
                     <p id="suiri-convite-usuario"></p>
@@ -492,7 +492,7 @@
                 </div>
             </section>
             <section class="cartao-geral" id="cartao-financeiro-gerencial" aria-labelledby="titulo-vales-equipe" hidden>
-                <h3 id="titulo-vales-equipe">Vales da equipe</h3>
+                <h3 data-rotulo-global id="titulo-vales-equipe">Vales da equipe</h3>
                 <p class="suiri-intro">O adiantamento aparece no extrato da pessoa escolhida.</p>
 
                 <form id="form-lancar-vale" class="suiri-form">
@@ -511,7 +511,7 @@
                 </form>
 
                 <form id="form-consumo-equipe" class="suiri-form" data-suiri-permissao="financeiro">
-                    <h3>Consumo da equipe</h3>
+                    <h3 data-rotulo-global>Consumo da equipe</h3>
                     <label>Funcionário
                         <select id="select-func-compra" required><option value="">Quem consumiu?</option></select>
                     </label>
@@ -550,6 +550,7 @@
                             <input type="file" id="input-arquivo-foto-perfil" accept="image/*" onchange="window.carregarImagemParaCrop(event)">
                         </label>
                         <div class="suiri-form">
+                            <small data-rotulo-global id="senha-suiri-ajuda" hidden>Para trocar de usuário no quiosque, defina uma senha própria do Suíri.</small>
                             <label>Nova senha<input type="password" id="input-nova-senha-perfil" autocomplete="new-password"></label>
                             <label>Confirmar nova senha<input type="password" id="input-confirma-senha-perfil" autocomplete="new-password"></label>
                             <button type="button" class="btn-secundario" onclick="window.atualizarPropriaSenha()">Atualizar senha</button>
@@ -559,7 +560,7 @@
 
                 <section class="suiri-financas-perfil" aria-labelledby="perfil-financeiro-titulo">
                     <div class="suiri-financas-cabecalho">
-                        <h4 id="perfil-financeiro-titulo">Vales, consumo e acerto</h4>
+                        <h4 data-rotulo-global id="perfil-financeiro-titulo">Vales, consumo e acerto</h4>
                         <label for="perfil-financeiro-mes">Mês do relatório</label>
                         <input type="month" id="perfil-financeiro-mes" required>
                     </div>
@@ -640,7 +641,7 @@
             <section class="cartao-geral cartao-admin funcionarios-admin" id="bloco-funcionarios-admin">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                     <div>
-                        <h3 style="margin-bottom: 2px; color: var(--cor-socio);">Funcionários</h3>
+                        <h3 data-rotulo-global style="margin-bottom: 2px; color: var(--cor-socio);">Funcionários</h3>
                         <p style="font-size: 11px; color: var(--texto-suave);">Consulte o histórico e os registros do funcionário.</p>
                     </div>
                 </div>
@@ -936,7 +937,7 @@
             </div>
             <div id="central-secao-resumo">
             <section id="suiri-central" class="cartao-geral suiri-central" hidden aria-labelledby="suiri-central-titulo">
-                <h3 class="sr-only" id="suiri-central-titulo">Indicadores</h3>
+                <h3 data-rotulo-global class="sr-only" id="suiri-central-titulo">Indicadores</h3>
                 <div id="suiri-central-visoes" class="central-visoes" hidden><button type="button" data-central-visao="empresa" aria-pressed="true">Empresa</button><button type="button" data-central-visao="pessoal" aria-pressed="false">Minha jornada</button></div>
                 <section id="suiri-inteligente" class="suiri-inteligente" hidden aria-labelledby="intel-titulo">
                     <header class="central-cabecalho"><h4 id="intel-titulo">Suíri Inteligente</h4>
@@ -949,7 +950,7 @@
                         <div id="intel-opcoes"></div><div id="intel-historico" hidden></div>
                     </details>
                 </section>
-                <header class="central-cabecalho" id="central-agora"><h4>Agora</h4><p id="suiri-central-status" role="status"></p></header>
+                <header class="central-cabecalho" id="central-agora"><h4 data-rotulo-global>Agora</h4><p id="suiri-central-status" role="status"></p></header>
                 <div id="suiri-central-dados"></div>
                 <div id="central-periodo-controles">
                 <label class="central-periodo">Histórico<select id="suiri-central-periodo"><option value="hoje">Hoje</option><option value="semana">Semana atual</option><option value="mes">Mês atual</option><option value="ano">Ano atual</option><option value="personalizado">Personalizado</option></select></label>
@@ -991,7 +992,7 @@
             <section class="cartao-geral suiri-consumo" id="secao-meu-consumo">
                 <div class="consumo-cabecalho"><h3 id="meu-consumo-titulo">Meu consumo</h3><span>30% de desconto</span></div>
                 <div id="consumo-recentes" hidden>
-                    <h4>Usar de novo</h4>
+                    <h4 data-rotulo-global>Usar de novo</h4>
                     <div id="consumo-itens-recentes"></div>
                 </div>
                 <form id="form-meu-consumo" class="suiri-form">
@@ -1026,7 +1027,7 @@
             </section>
 
             <section class="area-seccao" id="secao-compras">
-                <h3 style="color: var(--cor-pedido); margin-bottom: 8px;">Pedidos de reposição</h3>
+                <h3 data-rotulo-global style="color: var(--cor-pedido); margin-bottom: 8px;">Pedidos de reposição</h3>
                 <div class="form-insercao">
                     <div class="flex-linha-mobile" style="margin-bottom: 6px;">
                         <input type="text" id="input-pedido" placeholder="Item em falta..." style="flex: 2;">
@@ -1052,14 +1053,14 @@
             <!-- TAREFAS OPERACIONAIS -->
             <section class="cartao-geral" id="secao-tarefas">
                 <header class="missao-cabecalho">
-                    <h3>Tarefas do turno</h3>
+                    <h3 data-rotulo-global>Tarefas do turno</h3>
                     <button type="button" id="btn-tarefa-autonoma" class="btn-secundario" onclick="window.abrirModalTarefaAutonoma()">Criar tarefa</button>
                     <button id="btn-toggle-form-tarefa" aria-controls="form-nova-tarefa" aria-expanded="false" class="btn-secundario oculto" onclick="window.toggleFormDelegar()">Delegar tarefa</button>
                 </header>
 
                 <!-- FORMULÁRIO DE NOVA TAREFA COM HORÁRIO LIMITE, RECORRÊNCIA E SUBITENS -->
                 <form class="form-insercao oculto" id="form-nova-tarefa" style="margin-bottom: 16px;" onsubmit="event.preventDefault(); window.criarTarefa()">
-                    <h4 id="titulo-form-tarefa">Nova tarefa</h4>
+                    <h4 data-rotulo-global id="titulo-form-tarefa">Nova tarefa</h4>
                     <label for="input-tarefa">Título</label>
                     <input type="text" id="input-tarefa" placeholder="Título da tarefa" required>
                     <label for="input-instrucao">Instruções</label>
@@ -1229,7 +1230,7 @@
 
                 <dialog id="missao-historico" aria-labelledby="missao-historico-titulo">
                     <header class="missao-cabecalho">
-                        <h3 id="missao-historico-titulo">Histórico de realizações</h3>
+                        <h3 data-rotulo-global id="missao-historico-titulo">Histórico de realizações</h3>
                         <form method="dialog"><button type="submit" class="btn-secundario">Fechar</button></form>
                     </header>
                     <p class="missao-historico-tarefa"></p>
@@ -1578,7 +1579,7 @@
     <div id="modal-esqueci-senha" class="modal-overlay oculto">
         <div class="modal-conteudo">
             <div class="modal-header">
-                <h3>Recuperar Senha</h3>
+                <h3 data-rotulo-global>Recuperar Senha</h3>
                 <button class="btn-secundario" onclick="window.fecharModalEsqueciSenha()">✕</button>
             </div>
             <p style="font-size: 11px; color: var(--texto-suave); margin-bottom: 12px;">Digite o seu e-mail cadastrado para receber o link de redefinição de senha:</p>
@@ -1677,11 +1678,11 @@
 
     <dialog id="suiri-desempenho" aria-labelledby="suiri-desempenho-titulo">
         <header class="suiri-dialog-cabecalho">
-            <h2 id="suiri-desempenho-titulo">Meu desempenho</h2>
+            <h2 data-rotulo-global id="suiri-desempenho-titulo">Meu desempenho</h2>
             <button type="button" id="suiri-desempenho-fechar" aria-label="Fechar desempenho" autofocus>×</button>
         </header>
         <section aria-labelledby="suiri-desempenho-resumo">
-            <h3 id="suiri-desempenho-resumo">Resumo do mês</h3>
+            <h3 data-rotulo-global id="suiri-desempenho-resumo">Resumo do mês</h3>
             <div class="suiri-desempenho-mes">
                 <label for="suiri-desempenho-mes">Mês de referência</label>
                 <div>
@@ -1789,7 +1790,7 @@
     <div id="modal-consumo-pendencias" class="modal-overlay oculto" role="dialog" aria-modal="true" aria-labelledby="consumo-pendencias-titulo">
         <div class="modal-conteudo">
             <div class="modal-header">
-                <h3 id="consumo-pendencias-titulo">Aprovar consumos</h3>
+                <h3 data-rotulo-global id="consumo-pendencias-titulo">Aprovar consumos</h3>
                 <button type="button" class="btn-secundario" data-fechar-suiri="modal-consumo-pendencias" aria-label="Fechar">×</button>
             </div>
             <p id="consumo-revisao-status" role="status" class="consumo-nota"></p>
@@ -1830,6 +1831,7 @@
     <script src="experimentar.js"></script>
     <script src="revisao-online.js"></script>
     <script src="android/android-web.js?v=8857a0e91bd1-0da987786372"></script>
+    <script src="calendario-empresa.js?v=1"></script>
     <script src="app-core.js?v=8857a0e91bd1-0da987786372"></script>
     <script src="filtro-mural.js"></script>
     <script src="app-convivencia.js"></script>

@@ -326,7 +326,7 @@
         const categoria = texto('small','suiri-alerta-contexto', assunto);
         const horario = instanteDeAviso(item.data);
         const quando = horario && diaBrasil.format(horario) === diaBrasil.format(Date.now())
-            ? dataDeAviso(item.data).slice(-5) : item.prazo ? '' : dataDeAviso(item.data);
+            ? (window.suiriGlobal?.regiaoAtual?.fuso ? window.suiriGlobal.instante(horario,true) : dataDeAviso(item.data).slice(-5)) : item.prazo ? '' : dataDeAviso(item.data);
         if (quando) {
             const data = texto('time','',quando);
             data.dateTime = item.data;
@@ -441,18 +441,20 @@
         rolagem.scrollTop = 0;
     }
 
-    const diaBrasil = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    const diaSaoPaulo = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    const diaBrasil = {format:d=>window.suiriGlobal?.regiaoAtual?.fuso
+        ? window.suiriCalendario.civil(d).slice(0,10) : diaSaoPaulo.format(d)};
     const dataHoraBrasil = new Intl.DateTimeFormat('pt-BR', {
         dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo'
     });
     const moedaBrasilPadrao=new Intl.NumberFormat('pt-BR', {style: 'currency', currency: 'BRL'});
     const moedaBrasil={format:v=>window.suiriGlobal?.moeda(v) ?? moedaBrasilPadrao.format(v)};
-    const dataCurta = valor => String(valor).slice(0, 10).split('-').reverse().join('/');
+    const dataCurta = valor => window.suiriGlobal?.data(String(valor).slice(0,10)) ?? String(valor).slice(0, 10).split('-').reverse().join('/');
     const instanteDeAviso = valor => /^\d{4}-\d{2}-\d{2}$/.test(valor) ? 0 : Date.parse(valor) || 0;
     const dataDeAviso = valor => {
         if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) return dataCurta(valor);
         const instante = instanteDeAviso(valor);
-        return instante ? dataHoraBrasil.format(instante) : '';
+        return instante ? (window.suiriGlobal?.regiaoAtual?.fuso ? window.suiriGlobal.instante(instante) : dataHoraBrasil.format(instante)) : '';
     };
     const moeda = valor => valor != null && valor !== '' && Number.isFinite(Number(valor)) ? moedaBrasil.format(Number(valor)) : '';
     const detalhes = (...partes) => partes.filter(Boolean).join(' · ');
@@ -540,7 +542,7 @@
         const agora = Date.now();
         const desde = new Date(agora - 7 * 86400000).toISOString();
         const hoje = diaBrasil.format(agora);
-        const ate = diaBrasil.format(agora + 3 * 86400000);
+        const ate = window.suiriCalendario?.somar(hoje,3) ?? diaBrasil.format(agora + 3 * 86400000);
         const empresa = empresaAtualId;
         const tabela = (nome, colunas) => cliente.from(nome).select(colunas).eq('empresa_id', empresa);
         const recentes = (query, campo, limite = desde) => window.todosRegistrosSuiri(
@@ -700,7 +702,7 @@
                         false, null, {prazo: data, prioridade: venceHoje ? 2 : 0});
                 }
             });
-            const ontem = diaBrasil.format(agora - 86400000);
+            const ontem = window.suiriCalendario?.somar(hoje,-1) ?? diaBrasil.format(agora - 86400000);
             fonte('atrasos', () => pendentes().lte('data_vencimento', ontem).order('data_vencimento', { ascending: false }).limit(100), linhas => {
                 for (const linha of linhas || []) adicionar('atrasos', 'atraso', linha.id + ':' + linha.data_vencimento,
                     hoje, 'Conta atrasada', dadosConta(linha), () => window.suiriCentral.abrirContas(), false, null,

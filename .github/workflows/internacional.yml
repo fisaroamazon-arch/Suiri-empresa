@@ -88,10 +88,12 @@ jobs:
           set -euo pipefail
           npm ci --prefix validacao --ignore-scripts --no-audit
           node validacao/test-internacional.mjs
+          node validacao/test-calendario-empresa.mjs
           node --check idiomas.js
           node --check internacional.js
           base="$RUNNER_TEMP/play"
           python3 android/play/prepare.py "$base"
+          node validacao/test-homologacao-global.mjs "$base/assets/demo"
           node validacao/test-convivencia.mjs "$base/assets/demo"
           node validacao/test-novas-tarefas.mjs "$base/assets/demo"
           node validacao/test-revisao-play.mjs "$base/assets/demo"
@@ -126,7 +128,7 @@ jobs:
           z=zipfile.ZipFile('app.aab')
           assert not z.testzip() and not any(x.endswith(('.so','.apk','.p12','.jks','.keystore')) for x in z.namelist())
           for folder in ('public','demo'):
-              for name in ('idiomas.js','internacional.js','internacional.css'):
+              for name in ('idiomas.js','internacional.js','internacional.css','calendario-empresa.js'):
                   assert z.read('base/assets/'+folder+'/'+name)
           assert z.read('base/assets/demo/cafe.tgz') and z.read('base/assets/public/icon-512x512.png')
           PY

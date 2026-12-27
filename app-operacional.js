@@ -163,7 +163,7 @@ window.carregarStatusPonto = async function() {
     const {data: dadosServidor, error: erroPonto} = ponto;
     let data = dadosServidor;
     if (!erroPonto && !data?.length && navigator.onLine) {
-        const ontem = window.dataInstanteLocal(new Date(Date.now() - 86400000));
+        const ontem = window.suiriCalendario?.somar(hoje,-1) ?? window.dataInstanteLocal(new Date(Date.now() - 86400000));
         const {data: turnoAnterior} = await cliente.from('livro_ponto').select('*').eq('perfil_id', uid)
             .eq('data_registro', ontem).eq('status_turno', 'presente').is('horario_saida', null)
             .order('criado_em', {ascending: false}).limit(1);
@@ -181,7 +181,7 @@ window.carregarStatusPonto = async function() {
     const dataTurno = document.getElementById("data-turno");
     if (dataTurno) {
         dataTurno.dateTime = hoje;
-        dataTurno.textContent = new Date(hoje + "T12:00:00").toLocaleDateString("pt-BR", {weekday:"short", day:"2-digit", month:"2-digit"});
+        dataTurno.textContent = new Date(hoje + "T12:00:00Z").toLocaleDateString(window.suiriIdiomas?.locale||'pt-BR', {timeZone:'UTC',weekday:"short", day:"2-digit", month:"2-digit"});
     }
     const btnPontoEntrada = document.getElementById('btn-ponto-entrada');
     const btnPontoSaida = document.getElementById('btn-ponto-saida');
@@ -200,7 +200,7 @@ window.carregarStatusPonto = async function() {
         return;
     }
 
-    const diaSemanaHoje = String(new Date().getDay());
+    const diaSemanaHoje = String(new Date(hoje+'T00:00:00Z').getUTCDay());
     const ehFixo = (perfilAtual?.tipo_contrato || 'fixo') === 'fixo';
     const folgasSemanais = Array.isArray(perfilAtual?.dias_folga_semana) ? perfilAtual.dias_folga_semana : [];
     const ehDiaDeFolgaSemanal = ehFixo && folgasSemanais.includes(diaSemanaHoje);
@@ -226,7 +226,7 @@ window.carregarStatusPonto = async function() {
             statusPonto.innerHTML = `<span style="color:var(--cor-sucesso); font-weight:700;">Expediente Concluído (Diária Aprovada ✓)</span>`;
         } else {
             if (!registroPontoAtual.horario_saida) {
-                const horaEntrada = new Date(registroPontoAtual.horario_entrada).toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
+                const horaEntrada = (window.suiriGlobal?.instante(new Date(registroPontoAtual.horario_entrada),true) ?? new Date(registroPontoAtual.horario_entrada).toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'}));
                 statusPonto.textContent = entradaPendente ? `Entrada ${horaEntrada} · A sincronizar` : `Entrada às ${horaEntrada}`;
                 btnPontoSaida.classList.remove('oculto');
                 if (registroPontoAtual.id && registroPontoAtual.horario_entrada && registroPontoAtual.status_turno === 'presente'
@@ -235,7 +235,7 @@ window.carregarStatusPonto = async function() {
                     btnDescanso.textContent = descanso ? 'Retomar turno' : 'Pausar turno';
                     btnDescanso.classList.remove('oculto');
                     if (descanso) {
-                        const hora = new Date(descanso.inicio).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'});
+                        const hora = (window.suiriGlobal?.instante(new Date(descanso.inicio),true) ?? new Date(descanso.inicio).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}));
                         statusPonto.dataset.pausa = 'sim';
                         statusPonto.textContent = `Em descanso · ${hora}`;
                     }
@@ -322,7 +322,7 @@ async function registrarPonto(evento, saida) {
             const payload = {
                 perfil_id: uid,
                 empresa_id: empresa,
-                data_registro: window.dataLocal(),
+                data_registro: window.dataLocal(new Date(agora)),
                 status_turno: 'presente',
                 horario_entrada: agora,
                 ...localizacao
@@ -410,7 +410,7 @@ window.lancarGestaoPresencaInspecao = async function() {
     for (let i = 0; i < diasTotal; i++) {
         const d = new Date(hoje);
         d.setDate(hoje.getDate() + i);
-        const dataStr = window.dataLocal(d);
+        const dataStr = window.suiriCalendario?.somar(window.dataLocal(hoje),i) ?? window.dataLocal(d);
 
         await cliente.from('livro_ponto').delete().eq('perfil_id', colabId).eq('data_registro', dataStr);
 
@@ -1045,7 +1045,7 @@ window.aprovarTarefaAutonoma = async function(tarefaId, avisoId) {
 
 window.transformarTarefaAutonomaEmRotina = async function(tarefaId, avisoId) {
     const agora = new Date().toISOString();
-    const hojeStr = agora.split('T')[0];
+    const hojeStr = window.dataInstanteLocal(agora);
     const {data: aprovada, error: erroTarefa} = await cliente.from('tarefas').update({
         status: 'concluida',
         recorrente: true,
@@ -1409,7 +1409,7 @@ function ultimaRealizacaoDaTarefa(tarefa) {
 
 function formatarRealizacaoExata(realizacao) {
     const autor = window.obterNomeColaborador(realizacao.responsavel_id, '');
-    const data = dataRealizacaoMissao.format(new Date(realizacao.concluida_em));
+    const data = window.suiriGlobal?.instante(realizacao.concluida_em) ?? dataRealizacaoMissao.format(new Date(realizacao.concluida_em));
     return autor ? `${data} · ${autor}` : data;
 }
 
@@ -1573,10 +1573,13 @@ function instrucaoDaMissao(tarefa) {
         ? `<p class="missao-instrucao">${esc(instrucao)}</p>` : '';
 }
 
-const relogioOperacao = new Intl.DateTimeFormat('sv-SE', {
+const relogioOperacaoPadrao = new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
 });
+
+const relogioOperacao = {format:valor=>window.suiriGlobal?.regiaoAtual?.fuso
+    ? window.suiriCalendario.civil(valor) : relogioOperacaoPadrao.format(valor)};
 
 function somarDiasDeRotina(data, dias) {
     const dia = new Date(data + 'T00:00:00Z');
@@ -2080,8 +2083,8 @@ filtrosPainel.addEventListener('click', evento=>{
 
 function desenharEquipeAgora({funcionariosParaCards, visiveis, pontosHoje, agora, entrada, falta}) {
     const containerGrade = document.getElementById('grade-colaboradores-painel');
-    const diaSemanaHoje = String(agora.getDay());
-    const horaAgoraStr = agora.toTimeString().slice(0, 5);
+    const diaSemanaHoje = String(new Date(window.dataLocal(agora)+'T00:00:00Z').getUTCDay());
+    const horaAgoraStr = window.suiriCalendario?.civil(agora).slice(11,16) ?? agora.toTimeString().slice(0, 5);
     const identidadeProgresso = JSON.stringify([usuarioAtual.id, empresaAtualId]);
     const mesmaSessao = containerGrade.dataset.progressoSessao === identidadeProgresso;
     if (!mesmaSessao) filtroEquipeAgora = 'todos';
@@ -2145,7 +2148,7 @@ function desenharEquipeAgora({funcionariosParaCards, visiveis, pontosHoje, agora
                 textoAcao = '<strong>Em descanso</strong>' + (Number.isFinite(inicio) ? ' desde ' + horaRegistroMissao.format(inicio).slice(0,5) : '');
             } else if (tarefaEmAndamento) {
                 classeCard += ' colab-card-realizando';
-                const horaIni = tarefaEmAndamento.hora_inicio ? new Date(tarefaEmAndamento.hora_inicio).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}) : '';
+                const horaIni = tarefaEmAndamento.hora_inicio ? (window.suiriGlobal?.instante(new Date(tarefaEmAndamento.hora_inicio),true) ?? new Date(tarefaEmAndamento.hora_inicio).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'})) : '';
                 const souIniciador = tarefaEmAndamento.assumido_por === f.id;
 
                 if (tarefaEmAndamento.suiri_pausa_inicio) {
@@ -2322,8 +2325,8 @@ window.carregarPainelAoVivo = async function() {
     if (!periodoHistorico.open) atualizarCamposHistorico({inicio, fim});
     const titulo = document.getElementById('suiri-titulo-janela');
     if (titulo) titulo.textContent = `Histórico do dia (${inicio} às ${fim})`;
-    const inicioJanelaHoje = new Date(`${hojeStr}T${inicio}:00`);
-    const fimJanelaHoje = new Date(`${hojeStr}T${fim}:59.999`);
+    const inicioJanelaHoje = window.suiriCalendario?.limite(hojeStr,inicio) ?? new Date(`${hojeStr}T${inicio}:00`);
+    const fimJanelaHoje = window.suiriCalendario?.limite(hojeStr,fim,true) ?? new Date(`${hojeStr}T${fim}:59.999`);
     const consultarExecucoes = cliente.from('suiri_historico_tarefas').select('registro')
         .eq('empresa_id', empresa).gte('concluida_em', inicioJanelaHoje.toISOString())
         .lte('concluida_em', fimJanelaHoje.toISOString()).order('concluida_em').order('id');
@@ -2377,7 +2380,7 @@ window.carregarPainelAoVivo = async function() {
                     colabId: p.perfil_id,
                     tipo: 'entrada_ponto',
                     dataHora: dataEnt,
-                    horaStr: dataEnt.toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'}),
+                    horaStr: (window.suiriGlobal?.instante(dataEnt,true) ?? dataEnt.toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'})),
                     texto: `🟢 <strong>Entrada:</strong> <strong>${esc(nomeColab)}</strong> iniciou o turno de trabalho.`,
                     avatarStackHTML: `<div class="avatar-historico-stack">${avatarHTML}</div>`
                 });
@@ -2391,7 +2394,7 @@ window.carregarPainelAoVivo = async function() {
                     colabId: p.perfil_id,
                     tipo: 'saida_ponto',
                     dataHora: dataSai,
-                    horaStr: dataSai.toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'}),
+                    horaStr: (window.suiriGlobal?.instante(dataSai,true) ?? dataSai.toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'})),
                     texto: `🔴 <strong>Saída:</strong> <strong>${esc(nomeColab)}</strong> encerrou o expediente.`,
                     avatarStackHTML: `<div class="avatar-historico-stack">${avatarHTML}</div>`
                 });
@@ -2414,7 +2417,7 @@ window.carregarPainelAoVivo = async function() {
 
         const {responsavel, ids: participantesIds, info} = participantesPainel(t, visiveisHistorico);
         if (!participantesIds.length) return;
-        const horaStr = dataEvt.toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
+        const horaStr = (window.suiriGlobal?.instante(dataEvt,true) ?? dataEvt.toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'}));
         
         const duracao = t.hora_fim ? duracaoTarefaSuiri(window.tempoAtivoTarefa(t)) : '';
 
@@ -2699,7 +2702,7 @@ window.carregarAvisos = async function(incluirLido = null) {
                 card.addEventListener('animationcancel', tirarDestaque, {once: true});
             }
         }
-        const dataAviso = new Date(aviso.criado_em).toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
+        const dataAviso = (window.suiriGlobal?.instante(new Date(aviso.criado_em),true) ?? new Date(aviso.criado_em).toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'}));
         
         let tagDestino = window.suiriSegmentos?.rotulo(aviso.setor_destino, 'Geral') ?? (aviso.setor_destino || 'Geral');
         if (aviso.destinado_a) {

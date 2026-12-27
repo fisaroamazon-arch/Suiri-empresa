@@ -28,6 +28,7 @@
             <label id="suiri-quiosque-email-grupo" hidden>E-mail da conta
                 <input id="suiri-quiosque-email" type="email" autocomplete="username" autocapitalize="none">
             </label>
+            <small data-rotulo-global>Use a senha do Suíri. Nunca digite a senha do Google aqui.</small>
             <label for="suiri-quiosque-senha">Senha</label>
             <div class="suiri-quiosque-campo-senha">
                 <input id="suiri-quiosque-senha" type="password" autocomplete="current-password" required>

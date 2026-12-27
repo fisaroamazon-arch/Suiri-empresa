@@ -19,3 +19,11 @@ Na raiz, instalar as dependências de validacao pelo arquivo de lock. Executar n
 ## Moeda e comunicação
 
 O catálogo android/play/textos-internacionais.json contém os textos propostos para a loja e o site. Nenhum texto é enviado automaticamente ao Play Console. A primeira versão do formulário inclui 16 países e 13 moedas, com país selecionado manualmente e fuso ajustável. Brasil e França têm busca por CNPJ ou SIREN. Os demais registros são declarados. Ao alterar o idioma, a apresentação muda e os lançamentos mantêm valor e moeda. Nesta etapa, o fuso foi ligado à apresentação de horários de relatórios. A apuração de dias, o ponto e o agendamento de notificações ainda precisam de revisão antes da expansão.
+
+## Segunda rodada de homologação
+
+A validação da branch aplica as migrações a uma cópia temporária do Café Lagoa, em memória. O script validacao/test-homologacao-global.mjs recebe o caminho da pasta da demonstração gerada pelo preparo Android. Ele usa as funções de vínculo, convite, autorização, troca no quiosque e exclusão do banco de teste. Apenas as credenciais e a emissão de sessões são simuladas. O arquivo da demonstração permanece intacto.
+
+O calendário da empresa é usado para o dia de registro de ponto, os períodos dos relatórios, as consultas no painel ao vivo, os avisos locais e os filtros de vencimento. As janelas incluem a primeira e a última ocorrência de horários repetidos e respeitam saltos de horário de verão. A data de calendário não desloca um lançamento ao mudar o idioma. O agendamento de push no servidor e rotinas offline ainda exigem testes de ponta a ponta.
+
+O login Google depende de um cliente Web e das credenciais Android para os certificados realmente usados na instalação. Conferir a assinatura do aplicativo na Play Console separadamente do certificado de upload. O segredo do cliente Web pertence apenas à configuração protegida do provedor no Supabase. Para convites, conservar a confirmação adicional por e-mail quando solicitada.

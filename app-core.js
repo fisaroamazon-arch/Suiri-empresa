@@ -18,6 +18,7 @@ var cliente = window.supabase && SUPABASE_URL && SUPABASE_KEY ? window.supabase.
 var esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 window.dataLocal = function(d = new Date()) {
+    if (window.suiriGlobal?.regiaoAtual?.fuso) return window.suiriCalendario.civil(d).slice(0,10);
     return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
 };
 window.dataInstanteLocal = function(valor) { return valor ? window.dataLocal(new Date(valor)) : ''; };
@@ -996,14 +997,14 @@ window.atualizarPropriaSenha = async function() {
     const p1 = document.getElementById('input-nova-senha-perfil')?.value;
     const p2 = document.getElementById('input-confirma-senha-perfil')?.value;
 
-    if (!p1 || p1.length < 8) return window.mostrarToast("A senha deve ter no mínimo 8 caracteres.", "erro");
-    if (p1 !== p2) return window.mostrarToast("As senhas não coincidem.", "erro");
+    if (!p1 || p1.length < 8) return window.mostrarToast(window.suiriIdiomas?.t("A senha deve ter no mínimo 8 caracteres.") ?? "A senha deve ter no mínimo 8 caracteres.", "erro");
+    if (p1 !== p2) return window.mostrarToast(window.suiriIdiomas?.t("As senhas não coincidem.") ?? "As senhas não coincidem.", "erro");
 
     const { error } = await cliente.auth.updateUser({ password: p1 });
     if (error) {
         window.mostrarToast("Erro ao atualizar senha: " + error.message, "erro");
     } else {
-        window.mostrarToast("Sua senha foi atualizada com sucesso!");
+        window.mostrarToast(window.suiriIdiomas?.t("Sua senha foi atualizada com sucesso!") ?? "Sua senha foi atualizada com sucesso!");
         document.getElementById('input-nova-senha-perfil').value = '';
         document.getElementById('input-confirma-senha-perfil').value = '';
     }
@@ -1784,6 +1785,8 @@ window.iniciarAppSeguro = async function() {
     window.suiriOfflineLocal?.redeRestaurada();
     window.suiriCentral?.limpar();
     window.suiriIdiomas?.entrar(usuarioAtual);
+    const ajudaSenha=document.getElementById('senha-suiri-ajuda');
+    if(ajudaSenha)ajudaSenha.hidden=!usuarioAtual.identities?.some(i=>i.provider==='google');
     window.suiriAparencia?.entrar(usuarioAtual);
     window.atualizarVisibilidadePonto?.();
     suiriAtualizarAcoes();

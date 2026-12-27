@@ -26,7 +26,7 @@
     const dataHora = valor => Number.isFinite(Date.parse(valor))
         ? window.suiriGlobal?.instante(valor) ?? (data(window.dataInstanteLocal(valor)) + ' ' + hora.format(new Date(valor))) : '—';
     const horario = valor => Number.isFinite(Date.parse(valor)) ? window.suiriGlobal?.instante(valor,true) ?? hora.format(new Date(valor)) : '—';
-    const instanteDoDia = iso => new Date(iso + 'T00:00:00').toISOString();
+    const instanteDoDia = iso => (window.suiriCalendario?.limite(iso) ?? new Date(iso + 'T00:00:00')).toISOString();
     const instanteSeguinte = iso => instanteDoDia(isoDia(dia(iso) + 1));
     const noPeriodo = (valor, f) => !!valor && valor >= f.inicio && valor <= f.fim;
 
