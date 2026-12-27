@@ -220,40 +220,4 @@ function instante(value,onlyTime=false){
 window.suiriGlobal={ativo,abrir,cadastrar,regiao,moeda,data,instante,
     get simbolo(){return regional && regional.moeda!=='BRL'?regional.moeda:'R$'},
     get regiaoAtual(){return regional}};
-if(!ativo||!/^\d[\w.-]*\.apps\.googleusercontent\.com$/.test(config.googleWebClientId||''))return;
-const native=window.SuiriAndroidNative;
-if(native&&!native.googleSignIn)return;
-const google=make('button',t('Entrar com Google'));
-google.id='google-suiri';google.type='button';
-el('form-login').prepend(google);
-window.addEventListener('suiri-idioma',()=>google.textContent=t('Entrar com Google'));
-google.onclick=async()=>{
-    if(google.disabled)return;
-    google.disabled=true;
-    try{
-        if(native){
-            const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);
-            const hex=b=>Array.from(b,v=>v.toString(16).padStart(2,'0')).join('');
-            const nonce=hex(bytes);
-            const hash=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(nonce))));
-            const token=await new Promise((resolve,reject)=>{
-                const timer=setTimeout(()=>{delete window.suiriGoogleResultado;reject(Error())},120000);
-                window.suiriGoogleResultado=(key,token)=>{
-                    if(key!==hash)return;
-                    clearTimeout(timer);delete window.suiriGoogleResultado;resolve(token);
-                };
-                native.googleSignIn(config.googleWebClientId,hash);
-            });
-            if(token===null)throw Error();
-            if(!token)return;
-            const {error}=await cliente.auth.signInWithIdToken({provider:'google',token,nonce});
-            if(error)throw error;
-        }else{
-            const {error}=await cliente.auth.signInWithOAuth({provider:'google',options:{
-                redirectTo:config.siteAuth,queryParams:{prompt:'select_account'}}});
-            if(error)throw error;
-        }
-    }catch{aviso('Não foi possível concluir. Tente novamente.')}
-    finally{google.disabled=false}
-};
 })();

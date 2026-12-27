@@ -24,7 +24,7 @@
     <link rel="stylesheet" href="turno.css?v=8857a0e91bd1-0da987786372">
     <link rel="stylesheet" href="android/android-web.css?v=8857a0e91bd1-0da987786372">
     <link rel="stylesheet" href="convivencia.css">
-    <link rel="stylesheet" href="internacional.css?v=1">
+    <link rel="stylesheet" href="internacional.css?v=google-1">
 </head>
 <body>
     <dialog id="config-visual" aria-labelledby="config-visual-titulo"><div class="suiri-dialog-cabecalho"><h2 id="config-visual-titulo">Aparência</h2><button type="button" id="fechar-aparencia-login" aria-label="Fechar configurações">×</button></div><label class="opcao-tema" for="tema-interface"><span>Modo de cor</span><select id="tema-interface"><option value="sistema">Automático</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>
@@ -139,7 +139,7 @@
             </form>
             <button type="button" id="link-esqueci-senha" class="link-alternar" onclick="window.abrirModalEsqueciSenha()">Esqueci minha senha</button>
             <button type="button" id="link-alternar-modo" class="link-alternar" onclick="alternarModoCadastro()">Criar conta</button>
-            <div id="vinculo-pendente" class="oculto"><button type="button" class="btn-secundario" onclick="window.retomarVinculo()">Vincular minha conta</button><button type="button" class="btn-secundario" onclick="fazerLogoff()">Sair</button></div><p id="msg-erro" class="mensagem-erro oculto"></p>
+            <div id="vinculo-pendente" class="oculto"><button type="button" class="btn-secundario" onclick="window.retomarVinculo()">Vincular minha conta</button><button type="button" class="btn-secundario" onclick="fazerLogoff()">Sair</button></div><p id="msg-erro" role="alert" class="mensagem-erro oculto"></p>
         </div>
     </div>
 
@@ -1827,19 +1827,19 @@
     </dialog>
 
     <!-- CONEXÃO COM OS ARQUIVOS JAVASCRIPT DIVIDIDOS (ARQUITETURA SUIRI 2.0) -->
-    <script src="suiri-config.js?v=8857a0e91bd1-0da987786372"></script>
+    <script src="suiri-config.js?v=google-1"></script>
     <script src="experimentar.js"></script>
     <script src="revisao-online.js"></script>
     <script src="android/android-web.js?v=8857a0e91bd1-0da987786372"></script>
     <script src="calendario-empresa.js?v=1"></script>
-    <script src="app-core.js?v=8857a0e91bd1-0da987786372"></script>
+    <script src="app-core.js?v=google-1"></script>
     <script src="filtro-mural.js"></script>
     <script src="app-convivencia.js"></script>
     <script src="app-operacional.js?v=8857a0e91bd1-0da987786372"></script>
     <script src="app-gestao.js?v=8857a0e91bd1-0da987786372"></script>
     <script src="app-pagamentos.js?v=8857a0e91bd1-0da987786372"></script>
     <script src="cardapio-original.js?v=8857a0e91bd1-0da987786372"></script>
-    <script src="app-empresa.js?v=8857a0e91bd1-0da987786372"></script>
+    <script src="app-empresa.js?v=google-1"></script>
     <script src="app-missao-foco.js?v=8857a0e91bd1-0da987786372"></script>
     <script src="app-categorias.js?v=8857a0e91bd1-0da987786372"></script>
     <script src="app-avatares.js?v=8857a0e91bd1-0da987786372"></script>
@@ -1868,8 +1868,9 @@
     <script src="app-convites.js?v=8857a0e91bd1-0da987786372"></script>
 
     <script src="turno.js?v=8857a0e91bd1-0da987786372"></script>
-    <script src="idiomas.js?v=1"></script>
-    <script src="internacional.js?v=1"></script>
+    <script src="idiomas.js?v=google-1"></script>
+    <script src="internacional.js?v=2"></script>
+    <script src="login-google.js?v=1"></script>
     <script src="app-seletores.js?v=8857a0e91bd1-0da987786372"></script>
 
     <!-- REGISTRO DO SERVICE WORKER (PWA) PROTEGIDO CONTRA ERRO FILE:// -->

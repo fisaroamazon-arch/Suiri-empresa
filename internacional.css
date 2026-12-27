@@ -9,7 +9,15 @@
 #global-suiri [hidden],#google-suiri[hidden] {display:none!important}
 #global-suiri small {display:block;line-height:1.45;margin:6px 0 12px}
 #global-suiri [role=status] {margin-block:12px;font-weight:600}
-#google-suiri {border:1px solid #747775;background:white;color:#1f1f1f;border-radius:24px;margin:14px 0}
+#form-login #google-suiri {
+    display:flex;justify-content:center;align-items:center;gap:12px;cursor:pointer;
+    border:1px solid #747775;background:#fff;color:#1f1f1f;border-radius:24px;
+    margin:12px 0 18px;padding:11px 16px;font:500 15px/1.35 Roboto,Arial,sans-serif;
+}
+#google-suiri svg {flex:none;width:20px;height:20px}
+#google-suiri:disabled {opacity:.65;cursor:wait}
+#google-suiri:focus-visible {outline:3px solid #4285f4;outline-offset:3px}
+#form-login #google-suiri:active {background:#edf3fc}
 html body :is(#idioma-entrada,#idioma-perfil,#global-suiri select) {
     appearance:auto!important;
     -webkit-appearance:menulist!important;

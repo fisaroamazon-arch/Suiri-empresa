@@ -41,7 +41,7 @@ with sync_playwright() as pw:
  pg.evaluate("""()=>{
  window.recarregarSessaoSuiri=()=>window.saved=true;
  window.testuser={id:'a',user_metadata:{full_name:'Equipe'}};
- cliente.auth.signInWithOAuth=async x=>{window.provider=x.provider;return {}};
+ window.supabase.createClient=()=>({auth:{signInWithOAuth:async x=>{window.provider=x.provider;return {error:true}}}});
  cliente.auth.updateUser=async x=>({data:x});
  cliente.from=()=>({select:()=>({order:async()=>({data:[{codigo:'restaurante',nome:'Restaurante'}]}),eq:()=>({maybeSingle:async()=>({data:null})})})});
  cliente.rpc=async(n,arg)=>{if(n==='suiri_versao')return {data:4}; window.last=arg;return {data:'ok'}};

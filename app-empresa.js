@@ -719,7 +719,7 @@ window.retomarVinculo = async function() {
         const info = await consultarDadosCNPJReceita(window.normalizarCNPJ(cnpj));
         if (!info) throw new Error('Não foi possível consultar o CNPJ. Tente novamente.');
         if (!confirm(`Vincular sua conta a ${info.nome_fantasia || info.razao_social}?`)) return;
-        await suiriDB(cliente.rpc('suiri_vincular_empresa',{p_cnpj:window.normalizarCNPJ(cnpj),p_nome:usuarioAtual?.user_metadata?.nome || suiriEl('nome-cadastro').value || 'Colaborador',p_empresa:{nome_fantasia:info.nome_fantasia || info.razao_social,razao_social:info.razao_social || ''}}));
+        await suiriDB(cliente.rpc('suiri_vincular_empresa',{p_cnpj:window.normalizarCNPJ(cnpj),p_nome:usuarioAtual?.user_metadata?.nome || usuarioAtual?.user_metadata?.full_name || suiriEl('nome-cadastro').value || 'Colaborador',p_empresa:{nome_fantasia:info.nome_fantasia || info.razao_social,razao_social:info.razao_social || ''}}));
         await window.iniciarApp();
     } catch(e) { suiriErro(e); }
 };

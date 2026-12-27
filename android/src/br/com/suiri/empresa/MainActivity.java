@@ -713,7 +713,7 @@ public final class MainActivity extends Activity {
                         .invoke(null, MainActivity.this, clientId, nonce, (android.webkit.ValueCallback<String>) token -> {
                             if (!isFinishing() && !isDestroyed() && web.getUrl()!=null && isLocal(Uri.parse(web.getUrl()))) {
                                 web.evaluateJavascript("window.suiriGoogleResultado?.(" + JSONObject.quote(nonce)
-                                    + "," + JSONObject.quote(token) + ")", null);
+                                    + "," + (token == null ? "null" : JSONObject.quote(token)) + ")", null);
                             }
                         });
                 } catch (ReflectiveOperationException | LinkageError e) {

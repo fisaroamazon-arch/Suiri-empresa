@@ -7,6 +7,7 @@ import androidx.credentials.CredentialManagerCallback;
 import androidx.credentials.GetCredentialResponse;
 import androidx.credentials.GetCredentialRequest;
 import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 
@@ -22,10 +23,12 @@ public final class GoogleSuiri {
                     String token;
                     try {
                         token = GoogleIdTokenCredential.createFrom(result.getCredential().getData()).getIdToken();
-                    } catch (Exception invalid) { token = ""; }
+                    } catch (Exception invalid) { token = null; }
                     done.onReceiveValue(token);
                 }
-                @Override public void onError(GetCredentialException error) { done.onReceiveValue(""); }
+                @Override public void onError(GetCredentialException error) {
+                    done.onReceiveValue(error instanceof GetCredentialCancellationException ? "" : null);
+                }
             });
     }
 }

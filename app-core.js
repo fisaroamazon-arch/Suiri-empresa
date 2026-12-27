@@ -1969,6 +1969,7 @@ window.verificarSessao = async function() {
             return;
         }
         if (!cliente) throw new Error('A conexão com o serviço de login está indisponível.');
+        if (window.suiriGoogle && !await window.suiriGoogle.retorno()) return;
         const {data: {session}, error} = await cliente.auth.getSession();
         if (error) throw error;
         window.suiriAparencia?.preparar(session?.user);
@@ -2049,6 +2050,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (formLogin) {
         formLogin.addEventListener('submit', async (e) => {
             e.preventDefault(); 
+            if (window.suiriGoogle?.ocupado) return;
             const msgErro = document.getElementById('msg-erro');
             const btnEntrar = document.getElementById('btn-entrar');
             
