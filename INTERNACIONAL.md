@@ -1,0 +1,17 @@
+# Suíri Empresa • Desenvolvimento internacional
+
+Base de teste 4.4.53. A validação gera e inspeciona um bundle temporário, sem assinatura oficial, upload à loja ou distribuição. Nenhum segredo OAuth ou chave de serviço deve ser incluído no aplicativo.
+
+## Recursos e implantação
+
+- A preferência de idioma aparece no login e em Ajustes → Conta e aplicativo. Há sete variantes. A tradução cobre o acesso, o cadastro novo e partes do quiosque, do menu e do ponto. Textos ainda sem tradução permanecem em português. Dados inseridos pela equipe são preservados.
+- A compilação comum mantém os novos serviços desligados. Em homologação, preparar os assets com um Supabase separado e as variáveis SUIRI_CADASTRO_GLOBAL=1, SUIRI_QUIOSQUE_SERVIDOR=1 e SUIRI_GOOGLE_WEB_CLIENT_ID. Na web, as chaves correspondentes em suiri-config.js são cadastroGlobal, quiosqueServidor e googleWebClientId.
+- Em uma cópia da base V4, revisar e testar primeiro as duas migrações de 26/12 do diretório supabase/migrations. A primeira exige convite para CNPJ existente, inclusive nos clientes antigos. Empresas brasileiras já vinculadas mantêm seu UUID e CNPJ. A alteração precisa de lançamento coordenado e testes com cadastros antigos antes da produção.
+- O código SUI seguido do identificador da empresa serve para confirmação e referência. Ele não permite entrar. O cadastro por convite usa o link existente. Empresas sem CNPJ não têm integração com o Suíri Família nesta etapa. Os registros informados pelo titular são declaratórios. Consultar um cadastro público não comprova representação.
+- Configurar o provedor Google no Supabase e o retorno OAuth no Google Cloud, com cliente Web e cliente Android do pacote br.com.suiri.empresa para cada certificado de distribuição. Manter a verificação de nonce ativa. Confirmar o endereço siteAuth e as URLs permitidas antes de testar. O login web redireciona ao site configurado.
+- Publicar suiri-quiosque apenas no projeto de teste com validação de sessão. Confirmar que o aplicativo só recebe a sessão após a senha correta. O limite inicial é de seis tentativas por destino e trinta por origem em cinco minutos, incluindo acertos. Quem usa só Google deve definir a senha do Suíri no próprio perfil para usar o quiosque. Não digitar a senha do Google.
+- Não promover para produção sem validar as moedas, fusos, horários de fechamento, relatórios, notificações e a legislação de cada mercado. Revisar políticas de privacidade, tradução das telas restantes e fluxos de exclusão com dados fictícios.
+
+## Testes locais
+
+Na raiz, instalar as dependências de validacao pelo arquivo de lock. Executar node validacao/test-internacional.mjs e, com Playwright para Python e Chromium, python3 validacao/internacional.py. A variável CHROME_BIN é opcional. Os testes usam dados fictícios. As funções auxiliares do banco são simuladas por padrão. SUIRI_TEST_DDL permite fornecer as definições compatíveis para ensaio local. Não usar dados pessoais nos testes.
