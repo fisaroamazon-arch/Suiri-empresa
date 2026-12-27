@@ -13,6 +13,10 @@ jobs:
     if: github.ref_name == 'codex/play-4.4.54'
     runs-on: ubuntu-latest
     timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        grupo: [0, 1, 2, 3]
     env:
       TZ: America/Sao_Paulo
     steps:
@@ -23,7 +27,26 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --prefix validacao --ignore-scripts --no-audit
-      - run: npm test --prefix validacao
+      - name: Executar todos os testes de regressão em quatro grupos
+        env:
+          GRUPO: ${{ matrix.grupo }}
+        run: |
+          node <<'JS'
+          const {spawnSync} = require('node:child_process')
+          const [cd, ...suite] = require('./validacao/package.json').scripts.test.split(' && ')
+          if (cd !== 'cd ..' || !suite.length || !suite.every(t => t.startsWith('node validacao/'))) throw Error('Revisar suíte')
+          suite.sort((a,b) => Number(b.endsWith('/test-dom.mjs'))-Number(a.endsWith('/test-dom.mjs')))
+          for (const [i,t] of suite.entries()) {
+            if (i % 4 !== Number(process.env.GRUPO)) continue
+            console.log('::group::'+t)
+            const result = spawnSync(process.execPath, t.split(' ').slice(1), {stdio:'inherit',timeout:180000})
+            console.log('::endgroup::')
+            if (result.status !== 0) {
+              console.log('::error::Falhou '+t)
+              process.exitCode = 1
+            }
+          }
+          JS
   compilar:
     if: github.ref_name == 'codex/play-4.4.54'
     runs-on: ubuntu-latest

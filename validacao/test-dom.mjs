@@ -840,7 +840,7 @@ const coordenadasQA = {latitude: 0.5, longitude: 0.5, accuracy: 8};
 function simularGPS(obterCoordenadas) {
     Object.defineProperty(win.navigator, 'geolocation', {
         configurable: true,
-        value: {getCurrentPosition: sucesso => sucesso({coords: obterCoordenadas()})}
+        value: {getCurrentPosition: sucesso => sucesso({coords: obterCoordenadas(), timestamp: Date.now()})}
     });
 }
 const abrirEmpresa = () => win.abrirModalPerfilEmpresa();
