@@ -409,7 +409,7 @@ window.renderizarListaCardapioGerenciar = function() {
         linha.innerHTML = `
             <div style="flex:1;">
                 <strong>${esc(item.nome_item)}</strong>
-                <div style="font-size:10px; color:var(--texto-suave);">Valor Padrão: R$ ${Number(item.valor_padrao).toFixed(2)}</div>
+                <div style="font-size:10px; color:var(--texto-suave);">Valor Padrão: ${window.suiriGlobal?.moeda(Number(item.valor_padrao)) ?? ("R$ "+(Number(item.valor_padrao)).toFixed(2))}</div>
             </div>
             <button class="btn-compra-excluir" onclick="window.excluirItemCardapio('${item.id}')" title="Excluir do cardápio">🗑️</button>
         `;
@@ -460,7 +460,8 @@ window.alternarTipoContaGestao = function(tipo) {
     }
 };
 
-const moedaGestao=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+const moedaGestaoPadrao=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+    const moedaGestao={format:v=>window.suiriGlobal?.moeda(v) ?? moedaGestaoPadrao.format(v)};
 
 window.carregarContasPagar = async function() {
     const { data, error } = await cliente.from('contas_pagar').select('*').order('data_vencimento', { ascending: true });
@@ -828,13 +829,13 @@ window.abrirModalConferenciaCaixa = function() {
 
     document.getElementById('conf-caixa-data').textContent = dFmt;
     document.getElementById('conf-caixa-responsavel').textContent = respNome;
-    document.getElementById('conf-caixa-fundo').textContent = `R$ ${totais.fundo.toFixed(2)}`;
-    document.getElementById('conf-caixa-dinheiro').textContent = `R$ ${totais.dinheiro.toFixed(2)}`;
-    document.getElementById('conf-caixa-pix').textContent = `R$ ${totais.pix.toFixed(2)}`;
-    document.getElementById('conf-caixa-debito').textContent = `R$ ${totais.debito.toFixed(2)}`;
-    document.getElementById('conf-caixa-credito').textContent = `R$ ${totais.credito.toFixed(2)}`;
-    document.getElementById('conf-caixa-sangrias').textContent = `- R$ ${totais.sangrias.toFixed(2)}`;
-    document.getElementById('conf-caixa-total').textContent = `R$ ${totais.total.toFixed(2)}`;
+    document.getElementById('conf-caixa-fundo').textContent = `${window.suiriGlobal?.moeda(totais.fundo) ?? ("R$ "+(totais.fundo).toFixed(2))}`;
+    document.getElementById('conf-caixa-dinheiro').textContent = `${window.suiriGlobal?.moeda(totais.dinheiro) ?? ("R$ "+(totais.dinheiro).toFixed(2))}`;
+    document.getElementById('conf-caixa-pix').textContent = `${window.suiriGlobal?.moeda(totais.pix) ?? ("R$ "+(totais.pix).toFixed(2))}`;
+    document.getElementById('conf-caixa-debito').textContent = `${window.suiriGlobal?.moeda(totais.debito) ?? ("R$ "+(totais.debito).toFixed(2))}`;
+    document.getElementById('conf-caixa-credito').textContent = `${window.suiriGlobal?.moeda(totais.credito) ?? ("R$ "+(totais.credito).toFixed(2))}`;
+    document.getElementById('conf-caixa-sangrias').textContent = `- ${window.suiriGlobal?.moeda(totais.sangrias) ?? ("R$ "+(totais.sangrias).toFixed(2))}`;
+    document.getElementById('conf-caixa-total').textContent = `${window.suiriGlobal?.moeda(totais.total) ?? ("R$ "+(totais.total).toFixed(2))}`;
 
     if (typeof window.somPop === 'function') window.somPop();
     document.getElementById('modal-conferencia-caixa')?.classList.remove('oculto');
@@ -984,14 +985,14 @@ window.obterTextoWhatsAppFechamento = function() {
            `📅 Data: *${dataFmt}*\n` +
            `👤 Responsável: *${respNome}*\n` +
            `---------------------------------\n` +
-           `💵 Dinheiro (Gaveta): R$ ${Number(ultimoFechamentoCaixaObj.valor_dinheiro || 0).toFixed(2)}\n` +
-           `📱 Pix: R$ ${Number(ultimoFechamentoCaixaObj.valor_pix || 0).toFixed(2)}\n` +
-           `💳 Cartão de Débito: R$ ${Number(ultimoFechamentoCaixaObj.valor_debito || 0).toFixed(2)}\n` +
-           `💳 Cartão de Crédito: R$ ${Number(ultimoFechamentoCaixaObj.valor_credito || 0).toFixed(2)}\n` +
-           `🪙 Fundo de Troco Inicial: R$ ${Number(ultimoFechamentoCaixaObj.fundo_troco || 0).toFixed(2)}\n` +
-           `🔴 Sangrias / Retiradas: - R$ ${Number(ultimoFechamentoCaixaObj.sangrias || 0).toFixed(2)}\n` +
+           `💵 Dinheiro (Gaveta): ${window.suiriGlobal?.moeda(Number(ultimoFechamentoCaixaObj.valor_dinheiro || 0)) ?? ("R$ "+(Number(ultimoFechamentoCaixaObj.valor_dinheiro || 0)).toFixed(2))}\n` +
+           `📱 Pix: ${window.suiriGlobal?.moeda(Number(ultimoFechamentoCaixaObj.valor_pix || 0)) ?? ("R$ "+(Number(ultimoFechamentoCaixaObj.valor_pix || 0)).toFixed(2))}\n` +
+           `💳 Cartão de Débito: ${window.suiriGlobal?.moeda(Number(ultimoFechamentoCaixaObj.valor_debito || 0)) ?? ("R$ "+(Number(ultimoFechamentoCaixaObj.valor_debito || 0)).toFixed(2))}\n` +
+           `💳 Cartão de Crédito: ${window.suiriGlobal?.moeda(Number(ultimoFechamentoCaixaObj.valor_credito || 0)) ?? ("R$ "+(Number(ultimoFechamentoCaixaObj.valor_credito || 0)).toFixed(2))}\n` +
+           `🪙 Fundo de Troco Inicial: ${window.suiriGlobal?.moeda(Number(ultimoFechamentoCaixaObj.fundo_troco || 0)) ?? ("R$ "+(Number(ultimoFechamentoCaixaObj.fundo_troco || 0)).toFixed(2))}\n` +
+           `🔴 Sangrias / Retiradas: - ${window.suiriGlobal?.moeda(Number(ultimoFechamentoCaixaObj.sangrias || 0)) ?? ("R$ "+(Number(ultimoFechamentoCaixaObj.sangrias || 0)).toFixed(2))}\n` +
            `---------------------------------\n` +
-           `💰 *TOTAL APURADO: R$ ${Number(ultimoFechamentoCaixaObj.total_entradas || 0).toFixed(2)}*\n` +
+           `💰 *TOTAL APURADO: ${window.suiriGlobal?.moeda(Number(ultimoFechamentoCaixaObj.total_entradas || 0)) ?? ("R$ "+(Number(ultimoFechamentoCaixaObj.total_entradas || 0)).toFixed(2))}*\n` +
            (ultimoFechamentoCaixaObj.observacoes ? `📝 Obs: ${ultimoFechamentoCaixaObj.observacoes}` : '');
 };
 

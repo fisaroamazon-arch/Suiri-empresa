@@ -653,9 +653,9 @@ window.inspecionarColaborador = async function(colabId) {
 
     if (dadosFinEl) {
         dadosFinEl.innerHTML = `
-            <strong>Vales Pendentes:</strong> <span style="color:var(--cor-erro); font-weight:bold;">R$ ${totalVales.toFixed(2)}</span> | 
-            <strong>Consumo em Aberto:</strong> <span style="color:var(--cor-primaria); font-weight:bold;">R$ ${totalCompras.toFixed(2)}</span> | 
-            <strong>Total a Descontar:</strong> <span style="color:var(--cor-erro); font-weight:bold;">R$ ${(totalVales + totalCompras).toFixed(2)}</span>
+            <strong>Vales Pendentes:</strong> <span style="color:var(--cor-erro); font-weight:bold;">${window.suiriGlobal?.moeda(totalVales) ?? ("R$ "+(totalVales).toFixed(2))}</span> |
+            <strong>Consumo em Aberto:</strong> <span style="color:var(--cor-primaria); font-weight:bold;">${window.suiriGlobal?.moeda(totalCompras) ?? ("R$ "+(totalCompras).toFixed(2))}</span> |
+            <strong>Total a Descontar:</strong> <span style="color:var(--cor-erro); font-weight:bold;">${window.suiriGlobal?.moeda((totalVales + totalCompras)) ?? ("R$ "+((totalVales + totalCompras)).toFixed(2))}</span>
         `;
     }
 
@@ -704,10 +704,10 @@ window.inspecionarColaborador = async function(colabId) {
                 linha.innerHTML = `
                     <div style="flex:1;">
                         <div>${tagTipo} <strong>${esc(item.descricao)}</strong></div>
-                        <div style="font-size:10px; color:var(--texto-suave);">Data: ${item.data || 'Hoje'} | Inicial: R$ ${item.valor_unitario.toFixed(2)} (${item.desconto_pct}% OFF)</div>
+                        <div style="font-size:10px; color:var(--texto-suave);">Data: ${item.data || 'Hoje'} | Inicial: ${window.suiriGlobal?.moeda(item.valor_unitario) ?? ("R$ "+(item.valor_unitario).toFixed(2))} (${item.desconto_pct}% OFF)</div>
                     </div>
                     <div style="text-align:right;">
-                        <strong style="color:${item.tipo === 'vale' ? 'var(--cor-erro)' : 'var(--cor-primaria)'}; display:block; font-size:12px;">R$ ${item.valor_final.toFixed(2)}</strong>
+                        <strong style="color:${item.tipo === 'vale' ? 'var(--cor-erro)' : 'var(--cor-primaria)'}; display:block; font-size:12px;">${window.suiriGlobal?.moeda(item.valor_final) ?? ("R$ "+(item.valor_final).toFixed(2))}</strong>
                         <button class="btn-editar-consumo" onclick="window.abrirModalEditarItem('${item.id}', ${window.atributoJS(item.descricao)}, ${item.valor_unitario}, ${item.desconto_pct}, '${item.tipo}', '${item.data}')">✏️ Editar</button>
                     </div>
                 `;
@@ -1187,7 +1187,12 @@ window.abrirModalPerfilEmpresa = function() {
     const inEnd = document.getElementById('empresa-input-endereco');
 
     if (inNome) inNome.value = d.nome_fantasia || d.nome_empresa || d.razao_social || '';
-    if (inCnpj) inCnpj.value = d.cnpj || '';
+    if (inCnpj) {
+        inCnpj.value = d.cnpj || '';
+        inCnpj.readOnly = true;
+        inCnpj.hidden = d.cnpj===null;
+        if(inCnpj.previousElementSibling?.tagName==='LABEL')inCnpj.previousElementSibling.hidden=inCnpj.hidden;
+    }
     if (inTel) inTel.value = d.telefone || '';
     if (inEnd) inEnd.value = d.endereco || '';
     document.getElementById('empresa-localizacao').value = d.ponto_latitude == null
@@ -1415,7 +1420,7 @@ function renderizarExtratoPerfil(contFin, vales, compras) {
                     <div style="font-size:10px; color:var(--texto-suave);">${esc(dataFormatada)}${detalhe ? ' · ' + detalhe : ''}</div>
                 </div>
                 <div style="text-align:right;">
-                    <strong style="color:${corValor}; font-size:12px; display:block; margin-bottom:2px;">R$ ${item.valor.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2})}</strong>
+                    <strong style="color:${corValor}; font-size:12px; display:block; margin-bottom:2px;">${window.suiriGlobal?.moeda(item.valor) ?? ("R$ "+Number(item.valor).toFixed(2))}</strong>
                 </div>
             </div>
         `;
@@ -1754,6 +1759,10 @@ window.iniciarAppSeguro = async function() {
             perfilAtual.suiri_permissoes_individuais = acesso.suiri_permissoes_individuais;
         }
         empresaAtualId = perfilAtual.empresa_id;
+        if (window.suiriGlobal?.ativo) {
+            await window.suiriGlobal.regiao(empresaAtualId);
+            if(usuarioAtual?.id!==usuarioId)return;
+        }
     } catch(e) {
         if (usuarioAtual?.id !== usuarioId) return;
         perfilAtual = null;
@@ -1788,7 +1797,7 @@ window.iniciarAppSeguro = async function() {
     await Promise.all([window.carregarDadosEmpresa(), window.suiriSegmentos?.carregarSetores(), window.suiriNavegacao?.carregar(),
         window.suiriConfiguracoes?.carregarCargos()]);
 
-    window.suiriGlobal?.regiao(empresaAtualId);
+
     // FILTRO MULTI-EMPRESA PRIVADO
     let queryPerfis = cliente.from('perfis').select('*').order('nome');
     if (empresaAtualId) {

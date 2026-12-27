@@ -70,3 +70,12 @@ for(const fail of ['user','authorize','password','membership','ok']){
 }
 console.log('Edge ok');
 } catch(e){console.error(e.message,e.where,e.position,e.stack?.split('\n').slice(-3));process.exitCode=1}finally{await db.close()}
+const textos = JSON.parse(fs.readFileSync('android/play/textos-internacionais.json','utf8'));
+assert.equal(Object.keys(textos).length,7);
+for(const {titulo,breve,completa,site} of Object.values(textos)){
+    assert(titulo.length>0 && titulo.length<=30);
+    assert(breve.length>0 && breve.length<=80);
+    assert(completa.length>0 && completa.length<=4000);
+    assert(site.titulo && site.resumo && site.acao);
+}
+console.log('Google Play e site • sete versões validadas');

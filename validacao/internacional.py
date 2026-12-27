@@ -83,6 +83,27 @@ with sync_playwright() as pw:
  pg.click('#suiri-quiosque-form button[type=submit]')
  pg.wait_for_function('window.attempt')
  assert pg.evaluate('window.attempt.destino')=='b' and not pg.input_value('#suiri-quiosque-senha')
+ pg.evaluate("""()=>{
+  window.saved=false;
+  cliente.functions.invoke=async()=>({data:{access_token:'mock',refresh_token:'mock'}});
+  const auth={setSession:async()=>({data:{session:{access_token:'mock',refresh_token:'mock'},user:{id:'b'}}})};
+  window.supabase.createClient=()=>({auth,rpc:async()=>({data:{usuario_id:'b',empresa_id:'empresa'}})});
+  cliente.auth.setSession=auth.setSession;
+ }""")
+ pg.fill('#suiri-quiosque-senha','dummy')
+ pg.click('#suiri-quiosque-form button[type=submit]')
+ pg.wait_for_function('window.saved')
+ assert pg.evaluate("localStorage.getItem('suiri-quiosque:empresa')")=='[]'
+ pg.evaluate("""async()=>{
+  cliente.rpc=async()=>({data:{pais:'FR',empresa_id:'empresa',moeda:'EUR',fuso:'Europe/Paris'}});
+  await suiriGlobal.regiao('empresa')
+ }""")
+ assert '€' in pg.evaluate('suiriRelatoriosDados.formato(25,"brl")')
+ assert pg.evaluate("suiriGlobal.instante('2026-12-26T23:30:00Z',true)")=='00:30'
+ pg.evaluate("suiriIdiomas.entrar({id:'d',user_metadata:{suiri_locale:'en-US'}})")
+ assert '€' in pg.evaluate('suiriGlobal.moeda(25)')
+ assert pg.evaluate("suiriGlobal.data('2026-12-26')")=='12/26/2026'
  assert not errs,errs
+ print('Success path, EUR, midnight, localized dates OK')
  print('Chromium OK • 8 locais, Google simulado, cadastro, convite, CNPJ, ramo, moeda, perfil e quiosque')
  b.close()

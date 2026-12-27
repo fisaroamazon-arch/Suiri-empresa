@@ -61,6 +61,10 @@
             estado.setAttribute('role','status');
             const titulo=el('div','familia-resumo');
             const dia=el('input'),ciclo=el('select');
+            if (typeof dadosEmpresaAtual!=='undefined' && dadosEmpresaAtual?.cnpj===null) {
+                bloco.replaceChildren(el('p','familia-nota','O vínculo com o Suíri Família requer uma empresa com CNPJ.'));
+                return;
+            }
             const conectado=!!r.conectado_em;
             if (empresa) {
                 titulo.append(el('strong','','Calendário de pagamento'),el('p','',

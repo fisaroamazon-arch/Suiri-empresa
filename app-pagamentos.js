@@ -9,7 +9,8 @@
     const confirmar = el('confirmar');
     const consultar = el('consultar');
     const lancar = el('lancar');
-    const moeda = new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL'});
+    const moedaPadrao=new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL'});
+    const moeda={format:v=>window.suiriGlobal?.moeda(v) ?? moedaPadrao.format(v)};
     const dataBR = data => data.split('-').reverse().join('/');
     let sessao;
     let previa;

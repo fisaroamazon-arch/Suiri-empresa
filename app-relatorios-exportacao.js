@@ -29,7 +29,7 @@
     }
 
     function geradoEm(relatorio) {
-        return new Date(relatorio.f.agora).toLocaleString('pt-BR', {dateStyle:'short',timeStyle:'short'});
+        return new Date(relatorio.f.agora).toLocaleString(window.suiriIdiomas?.locale||'pt-BR', {dateStyle:'short',timeStyle:'short',timeZone:window.suiriGlobal?.regiaoAtual?.fuso});
     }
 
     function tituloHtml(relatorio,modo) {
@@ -416,7 +416,7 @@
             'xl/_rels/workbook.xml.rels': relDoc(abas.map((_,i)=>relacoes(`worksheets/sheet${i+1}.xml`,i+1,'worksheet')).join('')
                 +relacoes('styles.xml',abas.length+1,'styles')),
             'xl/styles.xml': `${xmlTopo}<styleSheet xmlns="${xlsxNs}">
-                <numFmts count="4"><numFmt numFmtId="164" formatCode="&quot;R$&quot; #,##0.00"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/>
+                <numFmts count="4"><numFmt numFmtId="164" formatCode="&quot;${window.suiriGlobal?.simbolo||'R$'}&quot; #,##0.00"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/>
                 <numFmt numFmtId="166" formatCode="0.0%"/><numFmt numFmtId="167" formatCode="0.0 &quot;min&quot;"/></numFmts>
                 <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
                 <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>

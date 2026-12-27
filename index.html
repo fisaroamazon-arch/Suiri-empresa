@@ -292,7 +292,7 @@
 
                     <div class="flex-linha-mobile" style="margin-bottom: 8px;">
                         <div style="flex: 1;">
-                            <label style="font-size: 10px; color: var(--texto-suave);">Valor (R$)</label>
+                            <label data-moeda-suiri style="font-size: 10px; color: var(--texto-suave);">Valor (R$)</label>
                             <input type="number" step="0.01" id="input-conta-valor-gestao" placeholder="0,00">
                         </div>
                         <div style="flex: 1;">
@@ -395,31 +395,31 @@
                     <div class="grid-metricas-caixa">
                         <div class="card-metrica-caixa">
                             <span class="label-metrica">Fundo de Troco</span>
-                            <strong class="valor-metrica" id="card-caixa-fundo">R$ 0,00</strong>
+                            <strong data-moeda-suiri class="valor-metrica" id="card-caixa-fundo">R$ 0,00</strong>
                         </div>
                         <div class="card-metrica-caixa">
                             <span class="label-metrica">Dinheiro (Espécie)</span>
-                            <strong class="valor-metrica" id="card-caixa-dinheiro">R$ 0,00</strong>
+                            <strong data-moeda-suiri class="valor-metrica" id="card-caixa-dinheiro">R$ 0,00</strong>
                         </div>
                         <div class="card-metrica-caixa">
                             <span class="label-metrica">Pix</span>
-                            <strong class="valor-metrica" id="card-caixa-pix">R$ 0,00</strong>
+                            <strong data-moeda-suiri class="valor-metrica" id="card-caixa-pix">R$ 0,00</strong>
                         </div>
                         <div class="card-metrica-caixa">
                             <span class="label-metrica">Cartão Débito</span>
-                            <strong class="valor-metrica" id="card-caixa-debito">R$ 0,00</strong>
+                            <strong data-moeda-suiri class="valor-metrica" id="card-caixa-debito">R$ 0,00</strong>
                         </div>
                         <div class="card-metrica-caixa">
                             <span class="label-metrica">Cartão Crédito</span>
-                            <strong class="valor-metrica" id="card-caixa-credito">R$ 0,00</strong>
+                            <strong data-moeda-suiri class="valor-metrica" id="card-caixa-credito">R$ 0,00</strong>
                         </div>
                         <div class="card-metrica-caixa card-metrica-caixa-sangria">
                             <span class="label-metrica">Sangrias / Saídas</span>
-                            <strong class="valor-metrica" id="card-caixa-sangrias">R$ 0,00</strong>
+                            <strong data-moeda-suiri class="valor-metrica" id="card-caixa-sangrias">R$ 0,00</strong>
                         </div>
                         <div class="card-metrica-caixa card-metrica-caixa-destaque">
                             <span class="label-metrica">Total declarado</span>
-                            <strong class="valor-metrica" id="card-caixa-total">R$ 0,00</strong>
+                            <strong data-moeda-suiri class="valor-metrica" id="card-caixa-total">R$ 0,00</strong>
                         </div>
                     </div>
                     
@@ -442,42 +442,42 @@
                             <input type="date" id="input-caixa-data" style="font-size: 12px;">
                         </div>
                         <div style="flex: 1;">
-                            <label style="font-size: 11px; font-weight: 700;">Fundo de Troco (R$)</label>
+                            <label data-moeda-suiri style="font-size: 11px; font-weight: 700;">Fundo de Troco (R$)</label>
                             <input type="number" step="0.01" id="input-caixa-fundo" placeholder="0,00" oninput="window.recalcularTotaisFormCaixa()">
                         </div>
                     </div>
 
                     <div class="flex-linha-mobile" style="margin-bottom: 8px;">
                         <div style="flex: 1;">
-                            <label style="font-size: 11px; font-weight: 700;">Dinheiro em Espécie (R$)</label>
+                            <label data-moeda-suiri style="font-size: 11px; font-weight: 700;">Dinheiro em Espécie (R$)</label>
                             <input type="number" step="0.01" id="input-caixa-dinheiro" placeholder="0,00" oninput="window.recalcularTotaisFormCaixa()">
                         </div>
                         <div style="flex: 1;">
-                            <label style="font-size: 11px; font-weight: 700;">Pix (R$)</label>
+                            <label data-moeda-suiri style="font-size: 11px; font-weight: 700;">Pix (R$)</label>
                             <input type="number" step="0.01" id="input-caixa-pix" placeholder="0,00" oninput="window.recalcularTotaisFormCaixa()">
                         </div>
                     </div>
 
                     <div class="flex-linha-mobile" style="margin-bottom: 8px;">
                         <div style="flex: 1;">
-                            <label style="font-size: 11px; font-weight: 700;">Cartão de Débito (R$)</label>
+                            <label data-moeda-suiri style="font-size: 11px; font-weight: 700;">Cartão de Débito (R$)</label>
                             <input type="number" step="0.01" id="input-caixa-debito" placeholder="0,00" oninput="window.recalcularTotaisFormCaixa()">
                         </div>
                         <div style="flex: 1;">
-                            <label style="font-size: 11px; font-weight: 700;">Cartão de Crédito (R$)</label>
+                            <label data-moeda-suiri style="font-size: 11px; font-weight: 700;">Cartão de Crédito (R$)</label>
                             <input type="number" step="0.01" id="input-caixa-credito" placeholder="0,00" oninput="window.recalcularTotaisFormCaixa()">
                         </div>
                     </div>
 
                     <div style="margin-bottom: 10px;">
-                        <label style="font-size: 11px; font-weight: 700; color: var(--cor-erro);">Sangrias / Retiradas de Caixa (R$)</label>
+                        <label data-moeda-suiri style="font-size: 11px; font-weight: 700; color: var(--cor-erro);">Sangrias / Retiradas de Caixa (R$)</label>
                         <input type="number" step="0.01" id="input-caixa-sangrias" placeholder="0,00" oninput="window.recalcularTotaisFormCaixa()">
                     </div>
 
                     <!-- PRÉ-VISUALIZAÇÃO EM TEMPO REAL -->
                     <div style="background: var(--vidro-bg); padding: 10px 12px; border-radius: 8px; border: var(--vidro-borda); margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
                         <span style="font-size: 12px; font-weight: 700;">Total Apurado:</span>
-                        <strong id="label-form-caixa-total" style="font-size: 16px; color: var(--cor-primaria);">R$ 0,00</strong>
+                        <strong data-moeda-suiri id="label-form-caixa-total" style="font-size: 16px; color: var(--cor-primaria);">R$ 0,00</strong>
                     </div>
 
                     <div style="margin-bottom: 14px;">
@@ -500,7 +500,7 @@
                     <select id="select-func-vale" required onchange="window.ajustarTextoValePorSocio(this.value)">
                         <option value="">Selecione um funcionário</option>
                     </select>
-                    <label for="input-valor-vale">Valor do vale (R$)</label>
+                    <label data-moeda-suiri for="input-valor-vale">Valor do vale (R$)</label>
                     <input type="text" inputmode="decimal" id="input-valor-vale" placeholder="0,00" required>
                     <label for="input-data-vale">Data do vale</label>
                     <input type="date" id="input-data-vale" required>
@@ -517,11 +517,11 @@
                     </label>
                     <label>Item<input type="text" id="input-desc-item" placeholder="Ex. Suco natural" required></label>
                     <div class="equipe-valores">
-                        <label>Preço (R$)<input type="number" inputmode="decimal" min="0.01" step="0.01" id="input-val-unit" placeholder="0,00" required oninput="calcularValorFinalItem()"></label>
+                        <label data-moeda-suiri>Preço (R$)<input type="number" inputmode="decimal" min="0.01" step="0.01" id="input-val-unit" placeholder="0,00" required oninput="calcularValorFinalItem()"></label>
                         <label>Desconto (%)<input type="number" inputmode="decimal" min="0" max="100" step="0.01" id="input-desc-pct" value="0" oninput="calcularValorFinalItem()"></label>
                     </div>
                     <div class="equipe-valores">
-                        <label>Total (R$)<input type="number" step="0.01" id="input-val-final" placeholder="0,00" readonly></label>
+                        <label data-moeda-suiri>Total (R$)<input type="number" step="0.01" id="input-val-final" placeholder="0,00" readonly></label>
                         <label>Data<input type="date" id="input-data-compra" required></label>
                     </div>
                     <button type="submit" class="btn-principal">Registrar consumo</button>
@@ -824,8 +824,8 @@
                         </div>
 
                         <div id="box-campo-salario-fixo" style="margin-bottom: 8px;">
-                            <label style="font-size: 10px; color: var(--texto-suave); display: block;">Salário Base Mensal (R$)</label>
-                            <input type="number" step="0.01" id="input-inspecao-salario-base" placeholder="R$ 0,00" style="font-size: 11px; padding: 5px; width: 100%;">
+                            <label data-moeda-suiri style="font-size: 10px; color: var(--texto-suave); display: block;">Salário Base Mensal (R$)</label>
+                            <input data-moeda-suiri type="number" step="0.01" id="input-inspecao-salario-base" placeholder="R$ 0,00" style="font-size: 11px; padding: 5px; width: 100%;">
                         </div>
 
                         <!-- FOLGAS DA SEMANA -->
@@ -843,8 +843,8 @@
                         </div>
 
                         <div id="box-campo-valor-diaria" class="oculto" style="margin-bottom: 8px;">
-                            <label style="font-size: 10px; color: var(--texto-suave); display: block;">Valor por Dia Trabalhado / Diária (R$)</label>
-                            <input type="number" step="0.01" id="input-inspecao-valor-diaria" placeholder="R$ 0,00" style="font-size: 11px; padding: 5px; width: 100%;">
+                            <label data-moeda-suiri style="font-size: 10px; color: var(--texto-suave); display: block;">Valor por Dia Trabalhado / Diária (R$)</label>
+                            <input data-moeda-suiri type="number" step="0.01" id="input-inspecao-valor-diaria" placeholder="R$ 0,00" style="font-size: 11px; padding: 5px; width: 100%;">
                         </div>
 
                         <button class="btn-admin-roxo" onclick="window.salvarDadosContratoInspecao()" style="font-size: 11px; padding: 6px; width: 100%; margin-top: 0;">Salvar Dados Contratuais</button>
@@ -1001,7 +1001,7 @@
                         <div id="dropdown-autocomplete-consumo" class="autocomplete-dropdown"></div>
                     </div>
                     <div class="suiri-grid">
-                        <label>Preço por unidade (R$)<input id="input-meu-consumo-valor" inputmode="decimal" placeholder="0,00" required></label>
+                        <label data-moeda-suiri>Preço por unidade (R$)<input id="input-meu-consumo-valor" inputmode="decimal" placeholder="0,00" required></label>
                         <div class="consumo-unidades">
                             <label for="input-meu-consumo-qtd">Quantidade</label>
                             <div>
@@ -1374,31 +1374,31 @@
                 </div>
                 <div class="linha-espelho-conferencia">
                     <span>Fundo de Troco:</span>
-                    <strong id="conf-caixa-fundo">R$ 0,00</strong>
+                    <strong data-moeda-suiri id="conf-caixa-fundo">R$ 0,00</strong>
                 </div>
                 <div class="linha-espelho-conferencia">
                     <span>Dinheiro (Espécie):</span>
-                    <strong id="conf-caixa-dinheiro">R$ 0,00</strong>
+                    <strong data-moeda-suiri id="conf-caixa-dinheiro">R$ 0,00</strong>
                 </div>
                 <div class="linha-espelho-conferencia">
                     <span>Pix:</span>
-                    <strong id="conf-caixa-pix">R$ 0,00</strong>
+                    <strong data-moeda-suiri id="conf-caixa-pix">R$ 0,00</strong>
                 </div>
                 <div class="linha-espelho-conferencia">
                     <span>Cartão de Débito:</span>
-                    <strong id="conf-caixa-debito">R$ 0,00</strong>
+                    <strong data-moeda-suiri id="conf-caixa-debito">R$ 0,00</strong>
                 </div>
                 <div class="linha-espelho-conferencia">
                     <span>Cartão de Crédito:</span>
-                    <strong id="conf-caixa-credito">R$ 0,00</strong>
+                    <strong data-moeda-suiri id="conf-caixa-credito">R$ 0,00</strong>
                 </div>
                 <div class="linha-espelho-conferencia" style="color: var(--cor-erro);">
                     <span>Sangrias / Retiradas:</span>
-                    <strong id="conf-caixa-sangrias">R$ 0,00</strong>
+                    <strong data-moeda-suiri id="conf-caixa-sangrias">R$ 0,00</strong>
                 </div>
                 <div class="linha-espelho-conferencia" style="border-top: 1.5px solid var(--cor-primaria); margin-top: 4px; color: var(--cor-primaria);">
                     <span>Total do Caixa:</span>
-                    <strong id="conf-caixa-total" style="font-size: 16px;">R$ 0,00</strong>
+                    <strong data-moeda-suiri id="conf-caixa-total" style="font-size: 16px;">R$ 0,00</strong>
                 </div>
             </div>
 
@@ -1451,7 +1451,7 @@
                 <span style="font-size: 11px; font-weight: 700; display: block; margin-bottom: 6px;">+ Cadastrar Item no Catálogo</span>
                 <div class="flex-linha-mobile" style="margin-bottom: 6px;">
                     <input type="text" id="input-novo-item-cardapio-nome" placeholder="Nome do item (Ex: Coca-Cola Lata)" style="flex: 2; font-size: 12px;">
-                    <input type="number" step="0.01" id="input-novo-item-cardapio-valor" placeholder="Valor Padrão (R$)" style="flex: 1; font-size: 12px;">
+                    <input data-moeda-suiri type="number" step="0.01" id="input-novo-item-cardapio-valor" placeholder="Valor Padrão (R$)" style="flex: 1; font-size: 12px;">
                 </div>
                 <button class="btn-principal" onclick="window.salvarNovoItemCardapio()" style="width: 100%; margin-top: 0; padding: 7px; font-size: 12px;">Adicionar ao Catálogo</button>
             </div>
@@ -1516,7 +1516,7 @@
             
             <div style="display: flex; gap: 6px; margin-bottom: 8px;">
                 <div style="flex: 1;">
-                    <label style="font-size: 10px; color: var(--texto-suave);">Valor Bruto (R$)</label>
+                    <label data-moeda-suiri style="font-size: 10px; color: var(--texto-suave);">Valor Bruto (R$)</label>
                     <input type="number" step="0.01" id="edit-item-valor" oninput="calcularEditFinal()">
                 </div>
                 <div style="flex: 1;" id="box-edit-desconto-pct">
@@ -1525,7 +1525,7 @@
                 </div>
             </div>
 
-            <label style="font-size: 11px; font-weight: 700; color: var(--cor-primaria);">Valor Final a Descontar (R$)</label>
+            <label data-moeda-suiri style="font-size: 11px; font-weight: 700; color: var(--cor-primaria);">Valor Final a Descontar (R$)</label>
             <input type="number" step="0.01" id="edit-item-final" readonly style="margin-bottom: 16px; font-weight: bold; background: var(--input-bg);">
             
             <div style="display: flex; gap: 8px;">

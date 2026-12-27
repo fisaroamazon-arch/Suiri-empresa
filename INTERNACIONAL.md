@@ -15,3 +15,7 @@ Base de teste 4.4.53. A validação gera e inspeciona um bundle temporário, sem
 ## Testes locais
 
 Na raiz, instalar as dependências de validacao pelo arquivo de lock. Executar node validacao/test-internacional.mjs e, com Playwright para Python e Chromium, python3 validacao/internacional.py. A variável CHROME_BIN é opcional. Os testes usam dados fictícios. As funções auxiliares do banco são simuladas por padrão. SUIRI_TEST_DDL permite fornecer as definições compatíveis para ensaio local. Não usar dados pessoais nos testes.
+
+## Moeda e comunicação
+
+O catálogo android/play/textos-internacionais.json contém os textos propostos para a loja e o site. Nenhum texto é enviado automaticamente ao Play Console. A primeira versão do formulário inclui 16 países e 13 moedas, com país selecionado manualmente e fuso ajustável. Brasil e França têm busca por CNPJ ou SIREN. Os demais registros são declarados. Ao alterar o idioma, a apresentação muda e os lançamentos mantêm valor e moeda. Nesta etapa, o fuso foi ligado à apresentação de horários de relatórios. A apuração de dias, o ponto e o agendamento de notificações ainda precisam de revisão antes da expansão.

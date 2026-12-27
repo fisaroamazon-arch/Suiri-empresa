@@ -30,6 +30,7 @@ async function cadastrar({email,senha,nome}){
 }
 function abrir(user){
     if(!ativo||el('global-suiri')?.open)return;
+    el('senha').value='';
     i18n.entrar(user);
     const id=user.id, dialog=make('dialog'), form=make('form'), status=make('p');
     dialog.id='global-suiri';dialog.setAttribute('aria-labelledby','global-titulo');
@@ -103,7 +104,7 @@ function abrir(user){
         if(country.value){currency.value=regions[country.value][1];zone.value=regions[country.value][2]}
         refresh();
     };
-    reg.oninput=reset;sectors.onchange=()=>show(custom,sectors.value==='other');
+    reg.oninput=()=>{if(found)business.value='';reset()};sectors.onchange=()=>show(custom,sectors.value==='other');
     refresh();
     async function populate(){
         try{
@@ -176,20 +177,49 @@ async function regiao(id){
     regional=null;
     try{
         const {data,error}=await cliente.rpc('suiri_regiao_v1');
-        if(error||data?.empresa_id!==id||empresaAtualId!==id)return;
+        if(error || empresaAtualId!==id)throw Error();
+        if(data===null)return; // cadastro brasileiro anterior à migração
+        if(data?.empresa_id!==id || !/^[A-Z]{3}$/.test(data.moeda))throw Error();
+        new Intl.DateTimeFormat('en',{timeZone:data.fuso});
         regional=data;
+        const sym=data.moeda==='BRL'?'R$':data.moeda;
+        for(const e of document.querySelectorAll('[data-moeda-suiri]')){
+            for(const n of e.childNodes)if(n.nodeType===3&&n.data.includes('R$'))n.data=n.data.replace('R$',sym);
+        }
+        for(const e of document.querySelectorAll('input[data-moeda-suiri]'))e.placeholder=e.placeholder.replace('R$',sym);
+
         const area=document.querySelector('#suiri-config-conta .suiri-config-corpo');
         if(!area)return;
         el('global-info')?.remove();
         const block=make('p');block.id='global-info';
         block.textContent=[data.pais,data.moeda,data.fuso,'SUI'+id.replaceAll('-','').toUpperCase()].join(' · ');
         area.append(block);
-    }catch{regional=null}
+    }catch{regional=null;throw new Error(t('Não foi possível concluir. Tente novamente.'))}
+}
+const formats=new Map();
+function format(id,build){
+    const key=[i18n.locale,regional?.moeda,regional?.fuso,id].join('/');
+    if(!formats.has(key))formats.set(key,build());
+    return formats.get(key);
 }
 function moeda(n){
-    return new Intl.NumberFormat(i18n.locale,{style:'currency',currency:regional?.moeda||'BRL'}).format(n);
+    const currency=regional?.moeda||'BRL';
+    return format('moeda',()=>new Intl.NumberFormat(i18n.locale,{style:'currency',currency,
+        minimumFractionDigits:2,maximumFractionDigits:2})).format(n);
 }
-window.suiriGlobal={ativo,abrir,cadastrar,regiao,moeda,get regiaoAtual(){return regional}};
+function data(iso){
+    const day=new Date(iso+'T00:00:00Z');
+    if(!Number.isFinite(+day))return '—';
+    return format('dia',()=>new Intl.DateTimeFormat(i18n.locale,{timeZone:'UTC',year:'numeric',month:'2-digit',day:'2-digit'})).format(day);
+}
+function instante(value,onlyTime=false){
+    return format(onlyTime?'hora':'instante',()=>new Intl.DateTimeFormat(i18n.locale,{
+        timeZone:regional?.fuso,dateStyle:onlyTime?undefined:'short',timeStyle:'short'
+    })).format(new Date(value));
+}
+window.suiriGlobal={ativo,abrir,cadastrar,regiao,moeda,data,instante,
+    get simbolo(){return regional && regional.moeda!=='BRL'?regional.moeda:'R$'},
+    get regiaoAtual(){return regional}};
 if(!ativo||!/^\d[\w.-]*\.apps\.googleusercontent\.com$/.test(config.googleWebClientId||''))return;
 const native=window.SuiriAndroidNative;
 if(native&&!native.googleSignIn)return;
@@ -214,6 +244,7 @@ google.onclick=async()=>{
                 };
                 native.googleSignIn(config.googleWebClientId,hash);
             });
+            if(token===null)throw Error();
             if(!token)return;
             const {error}=await cliente.auth.signInWithIdToken({provider:'google',token,nonce});
             if(error)throw error;

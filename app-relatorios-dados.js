@@ -2,7 +2,8 @@
     'use strict';
 
     const diaMs = 86400000;
-    const moeda = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'});
+    const moedaPadrao=new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'});
+    const moeda={format:v=>window.suiriGlobal?.moeda(v) ?? moedaPadrao.format(v)};
     const inteiro = new Intl.NumberFormat('pt-BR', {maximumFractionDigits:1});
     const hora = new Intl.DateTimeFormat('pt-BR', {hour:'2-digit', minute:'2-digit'});
     const rotulos = {
@@ -20,11 +21,11 @@
     const isoDia = inteiroDia => new Date(inteiroDia * diaMs).toISOString().slice(0,10);
     const mes = iso => Number(iso.slice(0,4)) * 12 + Number(iso.slice(5,7)) - 1;
     const isoMes = indice => new Date(Date.UTC(Math.floor(indice / 12), indice % 12, 1)).toISOString().slice(0,10);
-    const data = valor => valor ? valor.slice(0,10).split('-').reverse().join('/') : '—';
+    const data = valor => !valor ? '—' : window.suiriGlobal?.data(valor.slice(0,10)) ?? valor.slice(0,10).split('-').reverse().join('/');
     const dataCurta = valor => valor.slice(8,10) + '/' + valor.slice(5,7);
     const dataHora = valor => Number.isFinite(Date.parse(valor))
-        ? data(window.dataInstanteLocal(valor)) + ' ' + hora.format(new Date(valor)) : '—';
-    const horario = valor => Number.isFinite(Date.parse(valor)) ? hora.format(new Date(valor)) : '—';
+        ? window.suiriGlobal?.instante(valor) ?? (data(window.dataInstanteLocal(valor)) + ' ' + hora.format(new Date(valor))) : '—';
+    const horario = valor => Number.isFinite(Date.parse(valor)) ? window.suiriGlobal?.instante(valor,true) ?? hora.format(new Date(valor)) : '—';
     const instanteDoDia = iso => new Date(iso + 'T00:00:00').toISOString();
     const instanteSeguinte = iso => instanteDoDia(isoDia(dia(iso) + 1));
     const noPeriodo = (valor, f) => !!valor && valor >= f.inicio && valor <= f.fim;

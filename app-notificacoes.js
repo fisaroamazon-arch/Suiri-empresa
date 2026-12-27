@@ -445,7 +445,8 @@
     const dataHoraBrasil = new Intl.DateTimeFormat('pt-BR', {
         dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo'
     });
-    const moedaBrasil = new Intl.NumberFormat('pt-BR', {style: 'currency', currency: 'BRL'});
+    const moedaBrasilPadrao=new Intl.NumberFormat('pt-BR', {style: 'currency', currency: 'BRL'});
+    const moedaBrasil={format:v=>window.suiriGlobal?.moeda(v) ?? moedaBrasilPadrao.format(v)};
     const dataCurta = valor => String(valor).slice(0, 10).split('-').reverse().join('/');
     const instanteDeAviso = valor => /^\d{4}-\d{2}-\d{2}$/.test(valor) ? 0 : Date.parse(valor) || 0;
     const dataDeAviso = valor => {

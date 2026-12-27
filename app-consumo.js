@@ -346,7 +346,7 @@
             linha.className = 'suiri-form consumo-revisao-item';
             linha.dataset.id = item.id;
             linha.innerHTML = `<div><strong>${esc(item.nome_item)}</strong><p class="consumo-nota">${esc(item.colaborador)} · ${suiriData(item.data_compra)}</p></div>
-                <div class="suiri-grid"><label>Preço por unidade (R$)<input name="preco" inputmode="decimal" required value="${Number(item.valor_informado).toFixed(2).replace('.', ',')}"></label>
+                <div class="suiri-grid"><label>Preço por unidade (${window.suiriGlobal?.simbolo||'R$'})<input name="preco" inputmode="decimal" required value="${Number(item.valor_informado).toFixed(2).replace('.', ',')}"></label>
                 <label>Quantidade<input name="qtd" type="number" min="1" max="9999" step="1" required value="${item.quantidade_informada}"></label></div>
                 <div class="consumo-total"><span>Total com 30% de desconto</span><output></output></div>
                 <div class="consumo-acoes"><button type="submit" class="btn-principal" value="aprovar">Aprovar</button><button type="submit" class="btn-secundario" value="recusar" formnovalidate>Recusar</button></div>`;

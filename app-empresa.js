@@ -22,7 +22,7 @@ window.permissoesSuiri = (pessoa = perfilAtual) => {
 window.podeSuiri = chave => !!perfilAtual && (perfilAtual.is_admin || window.permissoesSuiri().includes(chave));
 const suiriComercial = () => window.podeSuiri('gestao');
 const suiriCatalogo = () => window.podeSuiri('compras');
-const suiriMoeda = centavos => (Number(centavos || 0) / 100).toLocaleString('pt-BR', {style:'currency',currency:'BRL'});
+const suiriMoeda = centavos => window.suiriGlobal?.moeda(Number(centavos||0)/100) ?? (Number(centavos || 0) / 100).toLocaleString('pt-BR', {style:'currency',currency:'BRL'});
 window.centavosSuiri = function(valor) {
     let s = String(valor ?? '').trim().replace(/^R\$\s*/i,'').replace(/\s/g,'');
     if (s.includes(',')) s = s.replace(/\./g,'').replace(',','.');
@@ -874,7 +874,7 @@ function suiriAbrirContato(id) {
     suiriEl('modal-contato-suiri').classList.remove('oculto'); f.elements.nome.focus();
 }
 async function suiriExportarCSV() {
-    const linhas=[['Cliente','Data da venda','Vencimento','Total R$','Recebido R$','Saldo R$','Situação','Itens','Observação']];
+    const linhas=[['Cliente','Data da venda','Vencimento','Total '+(window.suiriGlobal?.simbolo||'R$'),'Recebido '+(window.suiriGlobal?.simbolo||'R$'),'Saldo '+(window.suiriGlobal?.simbolo||'R$'),'Situação','Itens','Observação']];
     for(const v of suiriVendasFiltradas()) {
         const saldo=suiriSaldo(v); linhas.push([suiriEstado.contatos.find(c=>String(c.id)===String(v.contato_id))?.nome||'',v.data_venda,v.vencimento,(v.total_centavos/100).toFixed(2),((v.total_centavos-saldo)/100).toFixed(2),((v.cancelada_em?0:saldo)/100).toFixed(2),suiriStatusVenda(v),(v.itens||[]).map(i=>`${i.quantidade}x ${i.descricao}`).join(' / '),v.observacao||'']);
     }
