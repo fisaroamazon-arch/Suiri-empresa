@@ -331,6 +331,15 @@
     }
     function carregar(modo,forcar=false){
         const ctx=chave();if(!ctx){limpar();return;}
+        if(window.suiriConfig?.ambiente==='demo'){
+            // A base local não contém recomendações nem histórico do servidor.
+            limpar();
+            detalhe.hidden=true;
+            estado.removeAttribute('data-aviso');
+            estado.textContent='Na conta online, o assistente analisa a jornada e as missões. Na demonstração, acompanhe os dados de exemplo no painel abaixo.';
+            host.hidden=false;
+            return;
+        }
         const v=visaoPermitida(modo);
         if(ctx!==sessao){limpar();sessao=ctx;visao=v;}else if(v!==visao){++geracao;visao=v;ultima=0;dados=cache.get(cacheKey())||null;filtro='todos';mostrarOcultos=false;limite=1;ultimaDecisao=null;detalhe.open=false;render();forcar=true;}
         clearTimeout(timer);timer=setTimeout(()=>void consultar(forcar),150);

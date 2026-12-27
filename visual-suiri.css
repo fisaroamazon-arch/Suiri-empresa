@@ -619,6 +619,19 @@ html[data-tema="escuro"] .tag-setor {background:var(--accent-soft)!important;col
 }
 .suiri-quiosque-conta-atual .suiri-quiosque-avatar, .suiri-quiosque-selecionado .suiri-quiosque-avatar { flex-shrink: 0; }
 .suiri-quiosque-conta small, .suiri-quiosque-conta-atual small { display: block; margin-top: 2px; color: var(--texto-suave); }
+#suiri-quiosque .suiri-quiosque-acesso {
+    margin-top: 6px;
+    color: var(--cor-texto);
+    font-weight: 650;
+    line-height: 1.35;
+}
+@media (prefers-reduced-motion: no-preference) {
+    html[data-movimento="ativo"] :is(#config-visual,#suiri-config-aparencia,#conteudo-configuracoes > .cartao-geral),
+    html[data-movimento="ativo"] :is(#config-visual,#suiri-config-aparencia) :is(.se-escolha span,small,strong,.suiri-ajuste,select,[data-suiri-cena]) {
+        transition: color 180ms ease-out, background-color 220ms ease-out,
+                    border-color 180ms ease-out, box-shadow 220ms ease-out;
+    }
+}
 #suiri-quiosque-form { display: grid; gap: 8px; }
 .suiri-quiosque-campo-senha { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; }
 #suiri-quiosque-form button, #suiri-outra-conta, #suiri-quiosque-repetir { min-height: 44px; margin: 0; }

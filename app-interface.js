@@ -1,6 +1,14 @@
 (() => {
     const el = id => document.getElementById(id);
     const trocar = el('suiri-trocar-usuario');
+    const remoto = () => window.suiriConfig?.quiosqueServidor === true &&
+        ['producao','homologacao'].includes(window.suiriConfig.ambiente);
+    async function autenticar(auth, conta, endereco, digitada) {
+        if (!remoto()) return auth.signInWithPassword({email:endereco,password:digitada});
+        const {data,error} = await cliente.functions.invoke('suiri-quiosque', {body:{destino:conta.id,senha:digitada}});
+        if (error || !data?.access_token || !data.refresh_token) return {error:true};
+        return auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});
+    }
     trocar.insertAdjacentHTML('afterend', `<dialog id="suiri-quiosque" aria-labelledby="suiri-quiosque-titulo">
         <div class="suiri-dialog-cabecalho"><h2 id="suiri-quiosque-titulo">Trocar usuário</h2>
             <button type="button" id="fechar-quiosque" aria-label="Fechar" autofocus>×</button></div>
@@ -132,7 +140,7 @@
                 nome: perfil.nome || 'Colaborador',
                 foto: perfil.avatar_url,
                 setor: window.suiriSegmentos?.rotulo(perfil.setor, '') ?? perfil.setor ?? '',
-                email: salvas.get(perfil.id)
+                email: remoto() ? null : salvas.get(perfil.id)
             }))
             .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
         const fotos = [];
@@ -163,6 +171,10 @@
                 contaAtual.append(cartao);
                 continue;
             }
+            const acesso = document.createElement('small');
+            acesso.className = 'suiri-quiosque-acesso';
+            acesso.textContent = (remoto() || conta.email) ? 'Pede senha' : 'Pede e-mail e senha';
+            identidade.append(acesso);
             cartao.type = 'button';
             cartao.onclick = () => {
                 if (trocando) return;
@@ -170,9 +182,9 @@
                 botaoEscolhido = cartao;
                 form.reset();
                 alterarVisibilidadeSenha(false);
-                grupoEmail.hidden = !!conta.email;
-                email.disabled = !!conta.email;
-                email.required = !conta.email;
+                grupoEmail.hidden = remoto() || !!conta.email;
+                email.disabled = remoto() || !!conta.email;
+                email.required = !remoto() && !conta.email;
                 status.textContent = '';
                 repetir.hidden = true;
                 el('suiri-quiosque-nome').textContent = conta.nome;
@@ -180,7 +192,8 @@
                 painelEquipe.hidden = true;
                 outraConta.hidden = true;
                 form.hidden = false;
-                (conta.email ? senha : email).focus();
+                if (remoto()) senha.autocomplete = 'off';
+                ((remoto() || conta.email) ? senha : email).focus();
             };
             lista.append(cartao);
             cartoes.push({botao:cartao, pesquisa:normalizarBusca(`${conta.nome} ${conta.setor}`)});
@@ -206,7 +219,7 @@
             if (!aindaAberto() || escolhida) return;
             if (error || !Array.isArray(data)) throw new Error('Diretório indisponível');
             const ids = new Set(data.map(perfil => perfil.id));
-            salvarContas(empresa, contas(empresa).filter(conta => ids.has(conta.id)));
+            salvarContas(empresa, remoto() ? [] : contas(empresa).filter(conta => ids.has(conta.id)));
             const avatares = renderizarEquipe(data, empresa);
             status.textContent = cartoes.length ? '' : 'Nenhuma outra conta disponível na equipe.';
             await window.prepararAvataresSuiri?.(data);
@@ -221,8 +234,18 @@
         }
     }
 
+    const demoLocal = window.suiriConfig?.ambiente === 'demo';
+    if (demoLocal) {
+        trocar.querySelector('small').textContent = 'Trocar sem senha';
+        trocar.setAttribute('aria-label', 'Trocar perfil de demonstração sem senha');
+    }
     trocar.onclick = () => {
         if (!empresaAtualId || !usuarioAtual?.id || dialogo.open) return;
+        if (demoLocal) {
+            // A troca da demonstração é confirmada pela mesma tela nativa de Gestão/Equipe.
+            location.href = '/trocar-perfil-demo';
+            return;
+        }
         cartoes = [];
         lista.replaceChildren();
         contaAtual.replaceChildren();
@@ -269,7 +292,7 @@
                 const autenticador = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
                     auth:{storageKey:'suiri-quiosque-auth', persistSession:false, autoRefreshToken:false, detectSessionInUrl:false}
                 });
-                const {data, error} = await autenticador.auth.signInWithPassword({email:endereco, password:digitada});
+                const {data, error} = await autenticar(autenticador.auth,conta,endereco,digitada);
                 if (!origemAtiva()) return;
                 if (error || !data?.session || data.user?.id !== conta.id) {
                     status.textContent = 'Não foi possível entrar na conta selecionada. Confira os dados e a conexão.';
@@ -295,7 +318,7 @@
                     acesso = null;
                 }
                 if (!acesso?.error && acesso?.data?.user?.id === conta.id) {
-                    salvarContas(empresa, [...contas(empresa).filter(item => item.id !== conta.id), {id:conta.id, email:endereco}]);
+                    if (!remoto()) salvarContas(empresa, [...contas(empresa).filter(item => item.id !== conta.id), {id:conta.id, email:endereco}]);
                     window.recarregarSessaoSuiri();
                     return;
                 }
@@ -334,7 +357,8 @@
         await iniciar();
         if (!usuarioAtual || !empresaAtualId || el('tela-app').classList.contains('oculto')) return;
         const conta = {id:usuarioAtual.id, email:usuarioAtual.email};
-        if (conta.email) {
+        if (remoto()) salvarContas(empresaAtualId, []);
+        else if (conta.email) {
             salvarContas(empresaAtualId, [
                 ...contas(empresaAtualId).filter(item => item.id !== conta.id), conta
             ]);

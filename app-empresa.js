@@ -645,7 +645,7 @@ async function suiriConfirmarExclusao(evento) {
     const conferido=pedido.empresa?texto.replace(/^EXCLUIR\s+/,'').replace(/[.\/\-\s]/g,''):texto.replace(/\s+/g,' ');
     if (conferido !== pedido.confirmacao) {
         campo.setAttribute('aria-invalid','true');
-        suiriExclusaoStatus(pedido.empresa?'O CNPJ não confere. Digite o CNPJ mostrado acima, com ou sem pontuação. Nenhuma exclusão foi iniciada.':'A confirmação não confere. Digite EXCLUIR MINHA CONTA. Nenhuma exclusão foi iniciada.',true);
+        suiriExclusaoStatus(pedido.empresa?'A confirmação não confere. Confira o código ou CNPJ acima. Nenhuma exclusão foi iniciada.':'A confirmação não confere. Digite EXCLUIR MINHA CONTA. Nenhuma exclusão foi iniciada.',true);
         campo.focus();
         return;
     }
@@ -686,8 +686,9 @@ async function suiriConfirmarExclusao(evento) {
 window.excluirContaSuiri = function(empresa) {
     if (!usuarioAtual?.id) return suiriErro(new Error('Entre na conta antes de excluir.'));
     if (empresa && !perfilAtual?.is_admin) return suiriErro(new Error('Apenas administradores podem excluir a empresa.'));
-    const cnpj=window.normalizarCNPJ(dadosEmpresaAtual?.cnpj);
-    if (empresa && !/^[A-Z0-9]{12}\d{2}$/.test(cnpj)) return suiriErro(new Error('Não foi possível identificar o CNPJ da empresa. Reabra sua sessão antes de excluir.'));
+    const globalSemCnpj=dadosEmpresaAtual?.cnpj===null && dadosEmpresaAtual?.id===empresaAtualId;
+    const cnpj=globalSemCnpj?'SUI'+String(empresaAtualId).replaceAll('-','').toUpperCase():window.normalizarCNPJ(dadosEmpresaAtual?.cnpj);
+    if (empresa && !(globalSemCnpj?/^SUI[A-F0-9]{32}$/:/^[A-Z0-9]{12}\d{2}$/).test(cnpj)) return suiriErro(new Error('Não foi possível identificar o CNPJ da empresa. Reabra sua sessão antes de excluir.'));
     const dialogo=suiriDialogoExclusao();
     if(dialogo.open)return;
     suiriExclusao={empresa:!!empresa,confirmacao:empresa?cnpj:'EXCLUIR MINHA CONTA',usuario:usuarioAtual.id,empresaId:String(empresaAtualId),ocupado:false,foco:document.activeElement};
@@ -699,6 +700,11 @@ window.excluirContaSuiri = function(empresa) {
     suiriEl('exclusao-alvo').textContent=empresa?(dadosEmpresaAtual?.nome_fantasia||'Sua empresa')+' • CNPJ '+cnpj:(perfilAtual?.nome||'Sua conta');
     suiriEl('exclusao-instrucao').textContent=empresa?'Digite o CNPJ desta empresa para confirmar:':'Digite EXCLUIR MINHA CONTA para confirmar:';
     suiriEl('exclusao-exemplo').textContent=empresa?'CNPJ: '+cnpj+' — pode usar a pontuação habitual.':'A frase pode ser digitada em letras maiúsculas ou minúsculas.';
+    if (empresa && globalSemCnpj) {
+        suiriEl('exclusao-alvo').textContent=dadosEmpresaAtual.nome_fantasia;
+        suiriEl('exclusao-instrucao').textContent='Digite o código da empresa para confirmar a exclusão.';
+        suiriEl('exclusao-exemplo').textContent=cnpj;
+    }
     suiriExclusaoStatus('',false);
     suiriExclusaoOcupada(false);
     dialogo.showModal();

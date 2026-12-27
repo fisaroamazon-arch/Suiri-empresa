@@ -561,6 +561,7 @@
         };
 
         for (const visao of visaoEmpresa() ? ['empresa','pessoal'] : ['pessoal']) {
+            if (window.suiriConfig?.ambiente === 'demo') break;
             const grupo = 'intel-' + visao;
             fonte(grupo, async () => {
                 const cache = dadosIntel.get(visao);

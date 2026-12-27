@@ -59,7 +59,9 @@ public final class DemoActivity extends Activity {
         }
         sair.setOnClickListener(v->finish());
         trocar.setOnClickListener(v->new android.app.AlertDialog.Builder(this)
-            .setMessage("O outro perfil usa a mesma empresa fictícia neste aparelho. Trocar agora?")
+            .setTitle("Trocar perfil sem senha")
+            .setMessage("Você vai abrir o perfil de " + ("Equipe".contentEquals(trocar.getText()) ? "funcionário" : "administrador")
+                + " na mesma empresa fictícia deste aparelho.")
             .setNegativeButton("Cancelar",null).setPositiveButton("Trocar",(d,i)->{
                 boolean equipe="Equipe".contentEquals(trocar.getText());
                 trocar.setText(equipe?"Gestão":"Equipe");
@@ -92,6 +94,8 @@ public final class DemoActivity extends Activity {
         page.setWebViewClient(new WebViewClient(){
             public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest request){
                 if((ORIGIN+"/sair").equals(request.getUrl().toString()))finish();
+                else if(request.isForMainFrame() && (ORIGIN+"/trocar-perfil-demo").equals(request.getUrl().toString()))
+                    trocar.performClick();
                 return true;
             }
             public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){

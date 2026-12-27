@@ -1719,6 +1719,10 @@ window.iniciarAppSeguro = async function() {
         if (usuarioAtual?.id !== usuarioId) return;
         if (resultado.error) throw resultado.error;
         if (window.suiriTeste && resultado.data?.empresa_id!==empresaTeste) throw new Error('Perfil de teste sem vínculo.');
+        if (!resultado.data?.empresa_id && window.suiriGlobal?.ativo && !usuarioAtual.user_metadata?.suiri_cnpj) {
+            window.suiriGlobal.abrir(usuarioAtual);
+            return;
+        }
         if (!resultado.data?.empresa_id) {
             const meta = usuarioAtual.user_metadata || {};
             if (!meta.suiri_cnpj) throw new Error('Sua conta ainda não está vinculada a uma empresa. Use “Vincular minha conta” abaixo para informar o CNPJ.');
@@ -1770,6 +1774,7 @@ window.iniciarAppSeguro = async function() {
     window.suiriOfflineLocal?.validarConta(usuarioId, empresaAtualId);
     window.suiriOfflineLocal?.redeRestaurada();
     window.suiriCentral?.limpar();
+    window.suiriIdiomas?.entrar(usuarioAtual);
     window.suiriAparencia?.entrar(usuarioAtual);
     window.atualizarVisibilidadePonto?.();
     suiriAtualizarAcoes();
@@ -1783,6 +1788,7 @@ window.iniciarAppSeguro = async function() {
     await Promise.all([window.carregarDadosEmpresa(), window.suiriSegmentos?.carregarSetores(), window.suiriNavegacao?.carregar(),
         window.suiriConfiguracoes?.carregarCargos()]);
 
+    window.suiriGlobal?.regiao(empresaAtualId);
     // FILTRO MULTI-EMPRESA PRIVADO
     let queryPerfis = cliente.from('perfis').select('*').order('nome');
     if (empresaAtualId) {
@@ -2064,6 +2070,10 @@ document.addEventListener("DOMContentLoaded", () => {
                     return;
                 }
 
+                if (window.suiriGlobal?.ativo) {
+                    await window.suiriGlobal.cadastrar({email,senha,nome});
+                    return;
+                }
                 // Segura os dados na memória e abre o modal de CNPJ antes de criar no banco
                 dadosPreCadastroTemporario = { email, senha, nome, setor };
                 abrirModalValidacaoCNPJ();

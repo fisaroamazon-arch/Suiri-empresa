@@ -2,7 +2,7 @@
 const escopo = new URL(self.registration.scope);
 const versao = new URL(self.location.href).searchParams.get('v') || 'fonte';
 const prefixo = 'suiri-empresa:' + escopo.pathname + ':';
-const cacheNome = prefixo + versao + ':convivencia-1';
+const cacheNome = prefixo + versao + ':internacional-1';
 function semRede() {
     return new Response(`<!doctype html><html lang="pt-BR"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">

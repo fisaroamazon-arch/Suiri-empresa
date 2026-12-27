@@ -326,7 +326,7 @@
     function montaAbas(relatorio,modo) {
         const resumo = [
             texto(relatorio.empresa),texto(relatorio.titulo),texto(relatorio.contexto),texto('Formato',abreviacaoFormato(modo)),
-            texto('Gerado em',geradoEm(relatorio)),texto('CNPJ',relatorio.cnpj),texto('Comparação',periodoComparado(relatorio)),[],
+            texto('Gerado em',geradoEm(relatorio)),relatorio.cnpj ? texto('CNPJ',relatorio.cnpj) : [],texto('Comparação',periodoComparado(relatorio)),[],
             texto('Seção','Indicador','Período atual','Período anterior')
         ];
         const graficos = [];

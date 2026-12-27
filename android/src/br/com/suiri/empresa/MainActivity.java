@@ -702,6 +702,26 @@ public final class MainActivity extends Activity {
     }
 
     private final class NativeBridge {
+        @JavascriptInterface public void googleSignIn(String clientId, String nonce) {
+            runOnUiThread(() -> {
+                if (web.getUrl() == null || !isLocal(Uri.parse(web.getUrl())) || isFinishing()
+                    || nonce == null || !nonce.matches("[0-9a-f]{64}") || clientId == null
+                    || !clientId.matches("[0-9][a-zA-Z0-9._-]*[.]apps[.]googleusercontent[.]com")) return;
+                try {
+                    Class.forName("br.com.suiri.empresa.GoogleSuiri")
+                        .getMethod("start", Activity.class, String.class, String.class, android.webkit.ValueCallback.class)
+                        .invoke(null, MainActivity.this, clientId, nonce, (android.webkit.ValueCallback<String>) token -> {
+                            if (!isFinishing() && !isDestroyed() && web.getUrl()!=null && isLocal(Uri.parse(web.getUrl()))) {
+                                web.evaluateJavascript("window.suiriGoogleResultado?.(" + JSONObject.quote(nonce)
+                                    + "," + JSONObject.quote(token) + ")", null);
+                            }
+                        });
+                } catch (ReflectiveOperationException | LinkageError e) {
+                    web.evaluateJavascript("window.suiriGoogleResultado?.(" + JSONObject.quote(nonce) + ",null)", null);
+                }
+            });
+        }
+
         @JavascriptInterface public boolean offlineEnabled(String user, String company) {
             return offlineAccess.enabled(user, company);
         }

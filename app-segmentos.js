@@ -40,9 +40,9 @@
         preencherModelos(select, lista, 'Escolher depois');
         const codigo = String(cnae ?? '').replace(/\D/g, '');
         const sugerido = lista.find(m => m.cnaes.includes(codigo));
-        select.value = sugerido?.codigo || '';
+        select.value = '';
         el('onboarding-modelo-sugestao').textContent = sugerido
-            ? 'Modelo inicial sugerido pela atividade principal do CNPJ.'
+            ? 'Sugestão pelo CNPJ • ' + sugerido.nome + '. Confirme sua escolha.'
             : 'Para uma nova empresa, escolha um modelo inicial.';
         grupo.hidden = false;
     }

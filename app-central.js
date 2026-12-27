@@ -208,7 +208,8 @@
     }
     const criar = (tag,classe,txt) => {const n=document.createElement(tag); if(classe)n.className=classe;if(txt!=null)n.textContent=txt;return n;};
     // Evidências offline: consulta explícita e revisão, sem alterar os registros oficiais.
-    const offlineBtn=criar('button','btn-secundario','Registros offline');
+    const demonstracaoLocal=window.suiriConfig?.ambiente==='demo';
+    const offlineBtn=criar('button','btn-secundario',demonstracaoLocal?'Como funciona o modo offline':'Registros offline');
     offlineBtn.type='button';offlineBtn.id='suiri-central-offline';el('central-agora').append(offlineBtn);
     const offlineDialog=criar('dialog','');offlineDialog.id='suiri-eventos-offline';
     offlineDialog.setAttribute('aria-labelledby','suiri-eventos-offline-titulo');
@@ -230,16 +231,26 @@
     offlineDia.addEventListener('change',()=>{offlinePerfil=null;void offlineLoad();});
     offlineDia.hidden=true;
     offlineControls.append(offlineModoBtn,offlineTeam,offlineFilter,offlineDia,action('Atualizar',()=>void offlineLoad()),offlineClose);
-    offlineDialog.append(offlineTitle,offlineInfo,offlineControls,offlineStatus,offlineBody);document.body.append(offlineDialog);
+    if(demonstracaoLocal){
+        offlineTitle.textContent='Modo offline na demonstração';
+        offlineInfo.textContent='O ponto e as missões de exemplo ficam neste aparelho. A demonstração não envia registros para a empresa. Em uma conta real, os registros offline podem ser conferidos após a sincronização.';
+        offlineDialog.append(offlineTitle,offlineInfo,offlineClose);
+    }else{
+        offlineDialog.append(offlineTitle,offlineInfo,offlineControls,offlineStatus,offlineBody);
+    }
+    document.body.append(offlineDialog);
     const offlineDate=v=>Number.isFinite(Date.parse(v))?new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'medium',timeZone:'America/Sao_Paulo'}).format(new Date(v)):'Indisponível';
     const offlineLabels={ponto_entrada:'Entrada',ponto_saida:'Saída',ponto_pausa:'Pausa da jornada',ponto_retorno:'Retorno da jornada',missao_inicio:'Início da missão',missao_apoio_inicio:'Início do apoio',missao_apoio_fim:'Confirmação do apoio',missao_fim:'Conclusão da missão',missao_pausa:'Pausa da missão',missao_retorno:'Retorno da missão',subtarefa_concluir:'Subtarefa concluída'};
     const offlineStates={pendente:'Aguardando conferência',conferido:'Evidência conferida',recusado:'Evidência recusada'};
     function offlineClear(){++offlineSeq;offlineBody.replaceChildren();offlineStatus.textContent='';offlineEquipe=false;offlinePendentes=true;offlineModo='evidencias';offlinePerfil=null;if(offlineDialog.open)offlineDialog.close();}
     offlineDialog.addEventListener('close',()=>{++offlineSeq;offlineBody.replaceChildren();offlineStatus.textContent='';});
-    offlineBtn.addEventListener('click',()=>{if(!contexto())return;offlineEquipe=false;offlinePendentes=true;offlineModo='evidencias';offlinePerfil=null;offlineDia.max=dia();offlineDia.value=dia();offlineDialog.showModal();void offlineLoad();});
+    offlineBtn.addEventListener('click',()=>{
+        if(!contexto())return;
+        if(demonstracaoLocal){offlineDialog.showModal();return;}
+        offlineEquipe=false;offlinePendentes=true;offlineModo='evidencias';offlinePerfil=null;offlineDia.max=dia();offlineDia.value=dia();offlineDialog.showModal();void offlineLoad();});
     async function offlineLoad(){
         const ctx=contexto(), chamada=++offlineSeq;
-        if(!ctx||!offlineDialog.open)return;
+        if(demonstracaoLocal||!ctx||!offlineDialog.open)return;
         const admin=!!perfilAtual.is_admin;offlineEquipe=admin&&offlineEquipe;
         offlineTeam.hidden=!admin;offlineTeam.textContent=offlineEquipe?'Meus registros':'Ver equipe';
         offlineModoBtn.textContent=offlineModo==='evidencias'?'Conciliação diária':'Ver evidências';

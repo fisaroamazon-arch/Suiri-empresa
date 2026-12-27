@@ -1,6 +1,7 @@
 // A aparência é pessoal. A escolha feita fora da sessão pertence apenas à tela de entrada.
 (() => {
     'use strict';
+    const demoLocal = window.suiriConfig?.ambiente === 'demo';
     const campo = 'suiri_empresa_aparencia_v1';
     const prefixo = 'suiri:empresa:aparencia:v1:';
     const padrao = {visual:'leve', tema:'sistema', movimento:'ativo'};
@@ -65,6 +66,7 @@
         let aviso = id ? 'Preferências desta conta.' : 'Só na tela de entrada deste aparelho.';
         if (pendente) aviso = ocupado ? 'Salvando na conta…' : 'Salvo no aparelho. Sincronização pendente.';
         if (local === false && (!id || pendente)) aviso = 'Preferências mantidas apenas nesta sessão.';
+        if (demoLocal && id && local !== false) aviso = 'Preferências locais deste perfil de demonstração.';
         exibir?.(valor, aviso);
     }
 
@@ -72,7 +74,7 @@
         && !window.suiriConfirmandoTroca;
 
     async function sincronizar(estado) {
-        if (!ativa(estado) || estado.ocupado || !navigator.onLine) return;
+        if (demoLocal || !ativa(estado) || estado.ocupado || !navigator.onLine) return;
         const {valor, pendente} = estado;
         estado.ocupado = true;
         const controle = new AbortController();
@@ -135,7 +137,7 @@
         const valor = validar({...atual.valor,...campos});
         if (!valor) return;
         atual.valor = valor;
-        atual.pendente = !!atual.id;
+        atual.pendente = !!atual.id && !demoLocal;
         atual.local = guardar(atual);
         renovar();
         agendar(atual);

@@ -44,7 +44,10 @@ def configurar(projeto, ambiente):
     if chave is not None and not re.fullmatch(r'sb_publishable_[a-zA-Z0-9_-]+', chave):
         raise ValueError('O aplicativo precisa de uma chave publicável do Supabase.')
     return {'ambiente': ambiente, 'supabaseUrl': url, 'supabaseKey': chave,
-            'siteAuth': site_auth, 'downloadApk': True}
+            'siteAuth': site_auth, 'downloadApk': True,
+            'cadastroGlobal': producao.get('cadastroGlobal',False) if ambiente=='producao' else os.getenv('SUIRI_CADASTRO_GLOBAL')=='1',
+            'quiosqueServidor': producao.get('quiosqueServidor',False) if ambiente=='producao' else os.getenv('SUIRI_QUIOSQUE_SERVIDOR')=='1',
+            'googleWebClientId': producao.get('googleWebClientId','') if ambiente=='producao' else os.getenv('SUIRI_GOOGLE_WEB_CLIENT_ID','')}
 
 
 def preparar(projeto, destino, ambiente, revisao):

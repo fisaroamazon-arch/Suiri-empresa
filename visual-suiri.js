@@ -75,7 +75,20 @@
         const visual = Object.hasOwn(nomesVisuais, valor) ? valor : 'leve';
         document.documentElement.dataset.visual = visual;
         estiloAtual.textContent = nomesVisuais[visual];
+        const anteriores = [];
+        if (document.documentElement.dataset.movimento === 'ativo') {
+            for (const cena of document.querySelectorAll('.suiri-visual-ajustes [data-suiri-cena]')) {
+                if (cena.firstElementChild && cena.dataset.suiriCena !== visual && cena.getClientRects().length) {
+                    anteriores.push(cena);
+                }
+            }
+        }
         window.suiriDesenharCenas?.(visual);
+        for (const cena of anteriores) {
+            if (cena.dataset.suiriCena === visual) {
+                cena.firstElementChild?.animate?.([{opacity:.42},{opacity:1}], {duration:240,easing:'ease-out'});
+            }
+        }
         atualizarCorNavegador();
         seletoresVisuais.forEach(seletor => { seletor.checked = seletor.value === visual; });
         return visual;
