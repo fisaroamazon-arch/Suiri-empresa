@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/android-4.4.54.yml
       - downloads/4.4.54.json
+      - validacao/test-dom.mjs
 permissions:
   contents: read
 jobs:
@@ -21,7 +22,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm ci --prefix validacao --ignore-scripts --no-audit && npm test --prefix validacao
+      - run: npm ci --prefix validacao --ignore-scripts --no-audit
+      - run: npm test --prefix validacao
   compilar:
     if: github.ref_name == 'codex/play-4.4.54'
     runs-on: ubuntu-latest

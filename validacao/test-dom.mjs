@@ -13,7 +13,11 @@ async function backend(url,opts){
  if(url==='/qa/query')result=await query(req);
  else if(url==='/qa/rpc'){
   const vals=Object.values(req.params||{}).map(v=>typeof v==='object'&&v!==null?JSON.stringify(v):v);const args=Object.keys(req.params||{}).map((k,i)=>k+'=>$'+(i+1));
-  if(req.name==='suiri_modulos_v1'||req.name==='suiri_modulos_v2'){
+  // Esta base incremental começa antes da migração do mural. A suíte
+  // test-convivencia exercita o aceite real, recusas, denúncias e bloqueios.
+  if(req.name==='suiri_convivencia_v1' && req.params?.p_acao==='estado' && req.user){
+   result={data:{aceito:true},error:null};
+  }else if(req.name==='suiri_modulos_v1'||req.name==='suiri_modulos_v2'){
    const r=await como(db,req.user,'select * from public.'+req.name+'()');result={data:r.rows,error:null};
   }else{
    const r=await como(db,req.user,'select public.'+req.name+'('+args.join(',')+')as resultado',vals);result={data:r.rows[0]?.resultado,error:null};
@@ -35,6 +39,8 @@ async function abrir(user, antesDaSessao){
  win.matchMedia=regra=>regra==='(min-width: 860px)'?larguraTurno:{matches:false,addEventListener(){}};win.scrollTo=()=>{};win.HTMLElement.prototype.scrollIntoView=()=>{};win.confirm=()=>true;win.prompt=()=>null;
  win.URL.createObjectURL=()=>{calls.push({download:true});return'blob:test';};win.URL.revokeObjectURL=()=>{};win.HTMLAnchorElement.prototype.click=function(){calls.push({download:this.download});};
  win.html2pdf=()=>{let content;return{set(){return this;},from(el){content=el.textContent;return this;},save:async()=>{calls.push({pdf:content});}};};
+ // Os rótulos deste cenário são brasileiros. O teste internacional cobre a detecção automática.
+ Object.defineProperty(win.navigator,'languages',{value:['pt-BR']});
  win.TextEncoder=TextEncoder;
  win.fetch=(url,opts)=>{const p=fila.then(()=>backend(url,opts)).catch(e=>({ok:false,json:async()=>({data:null,error:{message:e.message,code:e.code||'QA'}})}));fila=p.then(()=>{});return p;};
  if(user)win.localStorage.setItem('qa_user',JSON.stringify(user));
@@ -274,7 +280,8 @@ click('#fechar-preferencias-alertas');
 assert.equal(el('notificacoes-suiri').open, true);
 assert.equal(el('notificacoes-suiri').contains(el('btn-toggle-form-aviso')), true);
 assert.equal(el('btn-toggle-form-aviso').classList.contains('suiri-sem-acesso'), false);
-win.toggleFormAviso();
+await win.toggleFormAviso();
+assert.equal(el('form-novo-aviso').classList.contains('oculto'),false);
 input('input-titulo-aviso', 'Aviso do turno QA');
 input('input-msg-aviso', 'Conferir materiais antes da abertura');
 await win.criarAviso();
