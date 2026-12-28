@@ -182,7 +182,7 @@ assert.equal(win.suiriConvites.ativo(), false);
 assert.equal(abriu, true);
 assert.equal(el('form-login').hidden, false);
 
-const painel = doc.querySelector('.suiri-convites-admin');
+const painel = doc.querySelector('#suiri-config-convites .suiri-convites-admin');
 assert.equal(painel.hidden, true);
 win.perfilAtual = {is_admin: true};
 win.empresaAtualId = 'empresa-a';
