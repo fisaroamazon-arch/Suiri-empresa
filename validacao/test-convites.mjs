@@ -41,6 +41,27 @@ for (const tipo of ['uuid', 'bigint']) {
         const terceira = await conta('colega@example.test');
         const primeiro = await rpc(admin, 'suiri_vincular_empresa', [cnpjA, 'Admin', '{"nome_fantasia":"Empresa A"}']);
         await rpc(adminB, 'suiri_vincular_empresa', [cnpjB, 'Admin B', '{"nome_fantasia":"Empresa B"}']);
+        if (tipo === 'uuid') {
+            await db.exec('create table if not exists suiri_private.cadastro_global(empresa_id uuid)');
+            await db.exec(ler('supabase/migrations/20261228002000_entrada_equipes.sql'));
+            await db.exec(ler('supabase/migrations/20261228164211_aprovar_pedidos_equipe.sql'));
+            const candidato = await conta('pedido@example.test');
+            const codigoEquipe = (await rpc(admin,'suiri_entrada_equipe_v1',['codigo'])).codigo;
+            assert.equal((await rpc(candidato,'suiri_entrada_equipe_v1',['pedir',codigoEquipe])).recebido,true);
+            assert.equal((await rpc(admin,'suiri_entrada_equipe_v1',['listar'])).pedidos[0].pessoa,candidato);
+            assert.equal((await rpc(adminB,'suiri_entrada_equipe_v1',['listar'])).pedidos.length,0);
+            await assert.rejects(rpc(adminB,'suiri_entrada_equipe_v1',['aprovar',candidato]),{code:'42501'});
+            await assert.rejects(rpc(candidato,'suiri_entrada_equipe_v1',['aprovar',candidato]),{code:'42501'});
+            assert.equal((await rpc(admin,'suiri_entrada_equipe_v1',['aprovar',candidato])).aprovado,true);
+            assert.equal((await rpc(admin,'suiri_entrada_equipe_v1',['listar'])).pedidos.length,0);
+            assert.equal((await rpc(candidato,'suiri_acesso_empresa_v1')).empresa_id,primeiro.empresa_id);
+            assert.equal((await rpc(candidato,'suiri_acesso_empresa_v1')).is_admin,false);
+            await assert.rejects(rpc(admin,'suiri_entrada_equipe_v1',['aprovar',candidato]),{code:'42501'});
+            const recusado=await conta('recusado@example.test');
+            await rpc(recusado,'suiri_entrada_equipe_v1',['pedir',codigoEquipe]);
+            assert.equal((await rpc(admin,'suiri_entrada_equipe_v1',['recusar','recusado@example.test'])).removido,true);
+            assert.equal((await rpc(admin,'suiri_entrada_equipe_v1',['listar'])).pedidos.length,0);
+        }
         const {id, token: codigo} = await rpc(admin, 'suiri_criar_convite_v1', [' Convite@Example.Test ']);
 
         await db.exec("set role anon");
@@ -177,5 +198,32 @@ win.perfilAtual = {is_admin: false};
 win.suiriConvites.atualizarAdmin();
 assert.equal(painel.hidden, true);
 assert.equal(painel.querySelector('.suiri-convite-link input[type=url][readonly]').value, '');
+// Pedidos aparecem na Equipe sem abrir a seção de convites.
+win.suiriGlobal={ativo:true};
+win.confirm=()=>true;
+const pessoa='00000000-0000-0000-0000-000000000001';
+let fila=[{pessoa,nome:'Funcionário teste',email:'pedido@example.test',criado:'2026-12-28T10:00:00Z'}];
+win.cliente.rpc=async (nome,args)=>{
+    if(nome==='suiri_entrada_equipe_v1'){
+        if(args.acao==='aprovar'){assert.equal(args.referencia,pessoa);fila=[];return {data:{aprovado:true}}}
+        return {data:{codigo:'SUI-1234-ABCDEF',pedidos:fila}};
+    }
+    return {data:[]};
+};
+win.perfilAtual={is_admin:true};
+win.suiriConvites.atualizarAdmin();
+await setImmediate();
+const pedidos=el('suiri-pedidos-equipe');
+assert.equal(pedidos.hidden,false);
+assert.match(pedidos.textContent,/pedido@example.test/);
+assert.equal(doc.querySelector('#suiri-config-convites').open,false);
+assert.equal(pedidos.previousElementSibling.id,'equipe-secoes');
+pedidos.querySelector('[data-lista-pedidos] button').click();
+await setImmediate();
+assert.match(pedidos.textContent,/Entrada aprovada/);
+assert.equal(pedidos.querySelectorAll('[data-lista-pedidos] button').length,0);
+win.perfilAtual={is_admin:false};
+win.suiriConvites.atualizarAdmin();
+assert.equal(pedidos.hidden,true);
 win.close();
 console.log('Convites no navegador: cadastro, recuperação do link, aceite e link administrativo passaram.');

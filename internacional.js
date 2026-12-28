@@ -82,13 +82,16 @@ function abrir(user){
     const zones=[...new Set(['UTC',...Object.values(regions).map(r=>r[2]),...(Intl.supportedValuesOf?.('timeZone')||[])])].sort();
     const zone=list('Fuso horário','fuso',zones.map(k=>[k,k.replaceAll('_',' ')]));
     form.append(status);
-    const send=action('Confirmar e criar','submit'),leave=action('Sair');
+    const send=action('Confirmar e criar','submit'), check=action('Verificar aprovação'),leave=action('Sair');
+    check.hidden=true;
+    check.onclick=()=>{if(!busy && current()){dialog.close();window.recarregarSessaoSuiri()}};
     let found=null,query=0,busy=false;
     const reset=()=>{found=null;query++;status.textContent='';find.disabled=false};
     function refresh(){
         reset();
         const equipe=type.value==='equipe',join=type.value==='convite'||equipe,org=type.value==='empresa',cc=country.value;
         show(referencia,equipe);
+        check.hidden=!equipe;
         show(invite,type.value==='convite');
         for(const f of [person,country,business,sectors,currency,zone])show(f,!join);
         show(custom,!join&&sectors.value==='other');
@@ -161,7 +164,7 @@ function abrir(user){
                 const {data,error}=await cliente.rpc('suiri_entrada_equipe_v1',{acao:'pedir',referencia:ref});
                 if(!current())return;
                 if(error||!data?.recebido)throw Error();
-                status.textContent=t('Se os dados corresponderem a uma empresa, o administrador receberá o pedido. Aguarde o link de convite ou fale com ele.');
+                status.textContent=t('Se os dados corresponderem a uma empresa, o administrador receberá o pedido. Após a aprovação, toque em Verificar aprovação.');
             }catch{status.textContent=t('Não foi possível enviar o pedido. Confira sua conta ou peça um convite.')}
             finally{busy=false;send.disabled=type.disabled=referencia.disabled=false}
             return;
@@ -263,3 +266,4 @@ window.suiriGlobal={ativo,abrir,cadastrar,regiao,moeda,data,instante,
     get simbolo(){return regional && regional.moeda!=='BRL'?regional.moeda:'R$'},
     get regiaoAtual(){return regional}};
 })();
+

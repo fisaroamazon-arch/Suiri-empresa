@@ -2198,3 +2198,12 @@ html{scroll-padding-top:56px}
 .suiri-codigo-empresa input[readonly]{display:block;box-sizing:border-box;width:100%;min-width:0;padding:0;margin:4px 0 0;background:transparent;border:0;box-shadow:none;color:var(--cor-texto);font:700 18px/1.5 ui-monospace,monospace;user-select:text;-webkit-user-select:text}
 .suiri-codigo-empresa .btn-secundario{flex:1 1 120px;min-height:44px;width:auto;margin:0;padding:10px}
 .suiri-codigo-empresa small{flex-basis:100%;font-size:13px;line-height:1.45}
+
+/* Pedidos de entrada: sempre visíveis no início da aba Equipe. */
+.suiri-pedidos-equipe:not([hidden]){display:grid;gap:10px;padding:16px;margin:10px 0 18px;border:1px solid var(--line);border-radius:16px;background:var(--accent-soft);text-align:left}
+.suiri-pedidos-equipe h3,.suiri-pedidos-equipe p{margin:0;overflow-wrap:anywhere}
+.suiri-pedidos-equipe [data-lista-pedidos]{display:grid;gap:12px}
+.suiri-pedidos-equipe [data-lista-pedidos]>div{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px}
+.suiri-pedidos-equipe [data-lista-pedidos]>div>div{display:flex;flex-wrap:wrap;gap:8px}
+.suiri-pedidos-equipe button{width:auto;min-height:44px;margin:0;flex:1 1 120px}
+

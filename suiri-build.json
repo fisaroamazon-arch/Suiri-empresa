@@ -1,5 +1,5 @@
 {
-  "versao": "da41580cb672-6736cb371ee8",
+  "versao": "hotfix-entrada-20261228",
   "ambiente": "producao",
   "sha256": {
     "android/android-web.css": "49cbc95098b4e09a855f4bcb434208bfbc98b872bff6bb08156025818308f63a",
@@ -10,7 +10,7 @@
     "app-central.js": "2ed44ad0a32a9d224b03047d14d9d6a69c5be85f10a33cb5f4d7fc7442c5de77",
     "app-configuracoes.js": "f0ea19004a62342220e862290210cc2e011a29793314f22b23df3dfcfd7cc055",
     "app-consumo.js": "a04b2666e2b6b40c2982db4f966e29a28c547726a84d56085a1aa68300cc64de",
-    "app-convites.js": "442fc4659a839d231ae655843731d983923d34ac6dfef73c619ffbb8cc985063",
+    "app-convites.js": "a3165ada3849cafc6f6cec9c8eeab7fa3d39774de8ca706441995fceb31672f0",
     "app-convivencia.js": "18df782054a38f0bd5fb664b3ce6b20251e2588859ce4ce76547170fdecc15b6",
     "app-core.js": "74f1fe5efe723f12bc292aba0933308e566a002be3f225c849af0d48c2da43d8",
     "app-empresa.js": "5bd13968aa7ab44d2a13f660c79f19503b428f9b838e13f1aae22b8b73ba3e8e",
@@ -51,9 +51,9 @@
     "icon-192x192.png": "8f521baefdd14254d4cd337fa58f244659992f7f7e68655a68ea06b2eb769501",
     "icon-512x512.png": "c28a86f514b6b97313a668c9bbc7314980b091462937ed6a643046d49de0a721",
     "idiomas.js": "d0644216f4d8c5a763cf44a7a0a535a53b22d5535fd48fd3afffdd7bbc3333a1",
-    "index.html": "9a61d052f13625b20ac7a255961437843c22a507f9f8bc13fe088157c31359e2",
+    "index.html": "d856377794035f6dad6d279393727852dde3b4fbd708d23f4e9fa82a80ce745f",
     "internacional.css": "b148c276082e16658cf3389af632ec573c317b6a163b1c44b4e2c930e6d1805f",
-    "internacional.js": "c7c330c463fe4e47e5c2f2580959f98685fe13785b826d259a5a5c6d0b2678e8",
+    "internacional.js": "04aaef85ca844aa27b37a7ac6d0ba7d613f79944c3597381082a86a49fba65bc",
     "login-google.js": "3c809c1d5a0ef372c5d1860b9837fdd3a996c5e4c1ef503b45e80482e8213985",
     "manifest.json": "d83ce71f4345d0d2adfb9ad28a5aca8309e2c31064482316c0ec29e4337429f8",
     "marca-suiri.png": "d77d365974156e969e7f8ee922132a6131d71dca84de9e249c88944178178b2c",
@@ -62,7 +62,7 @@
     "relatorios.css": "951da7998bbbef3c7c2030f99c2024cf9523f23c988626f71ee2eb7044cfc12b",
     "revisao-online.js": "9835963119173adad892a84a64c2aa3015a48cdbbd9035bf7a52627a7cb1fdd7",
     "style.css": "e1e0eb83f955b99b5ebf775bd62cfb25a2ea4171465239852d82cfc51a771f25",
-    "suiri-config.js": "f408693d2807e539ce7f226d3851ec7877fe08aa5e09e8b8660504d0e81e1952",
+    "suiri-config.js": "49aef354498efe982a3c90fac96466f1508dc76cbdebdf3e129df5056e9c0c4c",
     "sw.js": "3d612ac08fd85ce9d92bd8dff7e98ca64bab2c505f437d489f441733340d63a5",
     "tema/fundo-claro.webp": "c781d041f21db4ce06c43352d9450439253050bc064f910e3c9189d278e154a4",
     "tema/fundo-escuro.webp": "518a117a6af524eb1d1b560a41bf3c8a72ec9ce7c5b81129a8a68c1a64bb0c01",
@@ -79,7 +79,7 @@
     "vendor/zxing.min.js": "d7cc8f69dd70bdcf3ac00c9ae572bf2acb9f4132ba379c72df842e4db918652d",
     "vincular-familia.html": "ef12b72fee0819bdead626fdf901bcd6a50bb0c09b59e5358c7d9a4bed227dc4",
     "vincular-familia.js": "5b071481f4292c321b66330e0caac61c3dde272f8d6b93c16464a570fd523a4c",
-    "visual-suiri.css": "7cd9a1143b072548499d2924d7d1de2a50d9c58454323bbbf2fa093583472304",
+    "visual-suiri.css": "0838d02b6e63e350e37aa6902c3d411830223c65c3d8ec5346d02c2e7c3a523c",
     "visual-suiri.js": "792e78023372e58149784cd9ea435c472295089ea3ea6ee0d1cec6881a32b06c",
     "wellknown/assetlinks.json": "ce863e43e49c69b9205cd9549a03765c134de0728ca8888f79b587f54d65b864"
   }

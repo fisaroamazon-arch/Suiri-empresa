@@ -187,7 +187,19 @@
     }
 
     const pedidos = document.createElement('section');
-    gerenciar.prepend(pedidos);
+    pedidos.id='suiri-pedidos-equipe';
+    pedidos.className='suiri-convites-admin suiri-pedidos-equipe';
+    pedidos.hidden=true;
+    pedidos.innerHTML=`<h3>Solicitações de entrada</h3>
+      <p role="status" aria-live="polite"></p>
+      <button type="button" class="btn-secundario" data-atualizar-pedidos>Atualizar solicitações</button>
+      <div data-lista-pedidos></div>`;
+    el('equipe-secoes').after(pedidos);
+    const pedidoStatus=pedidos.querySelector('[role=status]');
+    const pedidoLista=pedidos.querySelector('[data-lista-pedidos]');
+    const pedidoAtualizar=pedidos.querySelector('[data-atualizar-pedidos]');
+    let pedidoConsulta=0, pedidoOcupado=false, pedidoCarregando=false, pedidoTimer=null;
+    pedidoAtualizar.onclick=()=>void atualizarPedidos(sessaoAdmin());
     // Os dois campos usam a mesma resposta autenticada e nunca persistem o
     // código no aparelho, que pode ser compartilhado por várias empresas.
     const campoCodigo = () => {
@@ -238,42 +250,80 @@
             mostrarCodigo(data.codigo);
         }catch{if(seq===sequencia && id===sessaoAdmin())mostrarCodigo('','erro')}
     }
-    async function atualizarPedidos(identidade){
-        if(!identidade || !window.suiriGlobal?.ativo)return;
-        const {data,error}=await cliente.rpc('suiri_entrada_equipe_v1',{acao:'listar'});
-        if(identidade!==sessaoAdmin())return;
-        pedidos.replaceChildren();
-        if(error || !data?.codigo)return;
-        if(/^SUI-[0-9A-F]{4}-[0-9A-F]{6}$/.test(data.codigo)){
-            sequencia++;
-            mostrarCodigo(data.codigo);
-        }
-        for(const pessoa of data.pedidos||[]){
-            const linha=document.createElement('div'), nome=document.createElement('p');
-            nome.textContent='Pedido de '+pessoa.email;
-            linha.append(nome);
-            for(const acao of ['convidar','recusar']){
-                const btn=document.createElement('button');
-                btn.type='button';btn.className='btn-secundario';
-                btn.textContent=acao==='convidar'?'Gerar convite para este e-mail':'Recusar pedido';
-                btn.onclick=async()=>{
-                    if(identidade!==sessaoAdmin())return;
-                    for(const b of pedidos.querySelectorAll('button'))b.disabled=true;
-                    limparLink();
-                    try{
-                        const r=await cliente.rpc('suiri_entrada_equipe_v1',{acao,referencia:pessoa.email});
-                        if(identidade!==sessaoAdmin())return;
-                        if(r.error||!r.data)throw Error();
-                        if(acao==='convidar')mostrarConvite(r.data);
-                        else status.textContent='Pedido recusado.';
-                        await listar();
-                    }catch{
-                        if(identidade===sessaoAdmin())status.textContent='Não foi possível processar o pedido. Atualize a lista.';
-                    }finally{for(const b of pedidos.querySelectorAll('button'))b.disabled=false}
-                };
-                linha.append(btn);
+    async function atualizarPedidos(identidade) {
+        if(!identidade || !window.suiriGlobal?.ativo || pedidoOcupado || pedidoCarregando)return;
+        const seq=++pedidoConsulta;
+        pedidoCarregando=true;
+        pedidoAtualizar.disabled=true;
+        try{
+            const {data,error}=await cliente.rpc('suiri_entrada_equipe_v1',{acao:'listar'});
+            if(seq!==pedidoConsulta || identidade!==sessaoAdmin())return;
+            if(error || !Array.isArray(data?.pedidos))throw error||Error();
+            if(/^SUI-[0-9A-F]{4}-[0-9A-F]{6}$/.test(data.codigo)){
+                sequencia++;
+                mostrarCodigo(data.codigo);
             }
-            pedidos.append(linha);
+            pedidoStatus.textContent=data.pedidos.length
+                ? data.pedidos.length+' '+(data.pedidos.length===1?'solicitação pendente':'solicitações pendentes')
+                : 'Nenhuma solicitação pendente.';
+            pedidoLista.replaceChildren();
+            for(const pessoa of data.pedidos){
+                const linha=document.createElement('div'), nome=document.createElement('p');
+                nome.textContent=(pessoa.nome ? pessoa.nome+' · ' : '')+pessoa.email;
+                linha.append(nome);
+                if(pessoa.criado){
+                    const dataPedido=document.createElement('small');
+                    dataPedido.textContent='Solicitado em '+horario.format(new Date(pessoa.criado));
+                    linha.append(dataPedido);
+                }
+                const acoes=document.createElement('div');
+                for(const acao of ['aprovar','recusar']){
+                    const btn=document.createElement('button');
+                    btn.type='button';
+                    btn.className=acao==='aprovar'?'btn-principal':'btn-secundario';
+                    btn.textContent=acao==='aprovar'?'Aprovar entrada':'Recusar pedido';
+                    btn.onclick=async()=>{
+                        if(identidade!==sessaoAdmin() || pedidoOcupado)return;
+                        if(!window.confirm((acao==='aprovar'?'Aprovar a entrada de ':'Recusar o pedido de ')+pessoa.email+'?'))return;
+                        pedidoOcupado=true;
+                        pedidoConsulta++;
+                        pedidoCarregando=false;
+                        pedidoAtualizar.disabled=true;
+                        for(const b of pedidoLista.querySelectorAll('button'))b.disabled=true;
+                        let sucesso=false;
+                        try{
+                            const r=await cliente.rpc('suiri_entrada_equipe_v1',{acao,referencia:acao==='aprovar'?pessoa.pessoa:pessoa.email});
+                            if(identidade!==sessaoAdmin())return;
+                            if(r.error || !(acao==='aprovar'?r.data?.aprovado:r.data?.removido))throw Error();
+                            sucesso=true;
+                        }catch{
+                            if(identidade===sessaoAdmin())pedidoStatus.textContent='Não foi possível processar o pedido. Atualize a lista e tente novamente.';
+                        }finally{
+                            if(identidade===sessaoAdmin()){
+                                pedidoOcupado=false;
+                                pedidoAtualizar.disabled=false;
+                                for(const b of pedidoLista.querySelectorAll('button'))b.disabled=false;
+                            }
+                        }
+                        if(sucesso && identidade===sessaoAdmin()){
+                            await atualizarPedidos(identidade);
+                            if(identidade!==sessaoAdmin())return;
+                            pedidoStatus.textContent=(acao==='aprovar'?'Entrada aprovada. A pessoa já pode acessar a empresa. ':'Pedido recusado. ')+pedidoStatus.textContent;
+                            if(acao==='aprovar')window.mostrarToast?.('Entrada aprovada. A pessoa já pode acessar a empresa.');
+                        }
+                    };
+                    acoes.append(btn);
+                }
+                linha.append(acoes);
+                pedidoLista.append(linha);
+            }
+        }catch{
+            if(seq===pedidoConsulta && identidade===sessaoAdmin())pedidoStatus.textContent='Não foi possível carregar as solicitações. Toque em Atualizar solicitações.';
+        }finally{
+            if(seq===pedidoConsulta && identidade===sessaoAdmin()){
+                pedidoCarregando=false;
+                pedidoAtualizar.disabled=false;
+            }
         }
     }
     function mostrarConvite(data){
@@ -367,6 +417,8 @@
     });
     grupoConvites.addEventListener('toggle', () => { if (grupoConvites.open) void listar(); });
 
+    window.addEventListener('focus',()=>void atualizarPedidos(sessaoAdmin()));
+    window.addEventListener('online',()=>void atualizarPedidos(sessaoAdmin()));
     window.suiriConvites = {
         ativo: () => !!token,
         cadastrar, iniciar,
@@ -383,7 +435,21 @@
                 sequencia++;
                 mostrarCodigo();
                 if(atual && window.suiriGlobal?.ativo)void buscarCodigo(atual);
-                pedidos.replaceChildren();
+                pedidoConsulta++;
+                pedidoOcupado=pedidoCarregando=false;
+                clearInterval(pedidoTimer);
+                pedidoLista.replaceChildren();
+                pedidoStatus.textContent='';
+                pedidoAtualizar.disabled=false;
+                pedidos.hidden=!atual || !window.suiriGlobal?.ativo;
+                if(atual && window.suiriGlobal?.ativo){
+                    pedidoStatus.textContent='Consultando solicitações…';
+                    void atualizarPedidos(atual);
+                    pedidoTimer=setInterval(()=>{
+                        if(atual!==sessaoAdmin()){window.suiriConvites.atualizarAdmin();return}
+                        if(!document.hidden)void atualizarPedidos(atual);
+                    },30000);
+                }
                 limparLink();
                 adminForm.reset();
                 status.textContent = '';
@@ -392,3 +458,4 @@
         }
     };
 })();
+
