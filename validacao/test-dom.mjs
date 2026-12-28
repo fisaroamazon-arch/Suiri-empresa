@@ -1828,7 +1828,7 @@ let promptUsado=false;win.prompt=()=>{promptUsado=true;throw Error('Não usar pr
 click('[data-suiri-acao="excluir-empresa"]');assert.ok(el('confirmar-exclusao-suiri').open);
 const antesInvalido=win.qaChamadas.length;
 input('exclusao-confirmacao','CNPJ-INEXISTENTE');await submit('form-exclusao-suiri');
-assert.ok(el('confirmar-exclusao-suiri').open);assert.match(el('exclusao-status').textContent,/CNPJ não confere/);
+assert.ok(el('confirmar-exclusao-suiri').open);assert.match(el('exclusao-status').textContent,/A confirmação não confere.*código ou CNPJ.*Nenhuma exclusão foi iniciada/);
 assert.equal(win.qaChamadas.length,antesInvalido);assert.equal(el('exclusao-confirmacao').getAttribute('aria-invalid'),'true');
 click('#exclusao-cancelar');assert.ok(!el('confirmar-exclusao-suiri').open);assert.equal(win.qaChamadas.length,antesInvalido);
 console.log('deletion: wrong CNPJ stays open; mismatch and cancel perform no RPC: PASS');
