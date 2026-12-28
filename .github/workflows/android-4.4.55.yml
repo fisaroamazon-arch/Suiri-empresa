@@ -5,9 +5,8 @@ on:
     paths:
       - .github/workflows/android-4.4.55.yml
       - downloads/4.4.55.json
-      - validacao/test-dom.mjs
-      - validacao/test-android-permissoes.mjs
-      - validacao/test-push-worker.mjs
+      - validacao/codigo-empresa.py
+      - validacao/turno-rapido.py
 permissions:
   contents: read
 jobs:
