@@ -1686,7 +1686,9 @@ console.log('Menu: deslize para a direita, exclusões de gesto, preferência e t
 const consultasAntesDoCadastro = consultasCnpj;
 await abrir();win.alternarModoCadastro();input('nome-cadastro','Novo funcionário');input('email',emailsTeste.novo);input('senha',crypto.randomUUID() + 'Aa!');await submit('form-login');input('input-onboarding-cnpj',cnpjFormatado);await win.confirmarValidacaoCNPJeCriarConta();
 assert.ok(!el('onboarding-empresa-encontrada').classList.contains('oculto'));
-assert.equal(el('onboarding-modelo-empresa').value, 'restaurante');
+assert.equal(el('onboarding-grupo-modelo').hidden, false);
+assert.match(el('onboarding-modelo-sugestao').textContent, /restaurante/i);
+assert.equal(el('onboarding-modelo-empresa').value, '', 'A sugestão não deve decidir pelo usuário.');
 el('onboarding-modelo-empresa').value = 'padaria';
 await win.confirmarValidacaoCNPJeCriarConta();
 await esperar(()=>win.document.querySelectorAll('#suiri-nav [data-tela-suiri]').length===3);

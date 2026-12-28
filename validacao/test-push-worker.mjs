@@ -66,9 +66,9 @@ try {
     assert.equal((await handler(new Request(destino,{method:'POST'}))).status,403);
     assert.equal(etapa.length,0);
     const recebido = await handler(new Request(destino,{method:'POST',headers:{'x-suiri-worker':ambiente.SUIRI_PUSH_WORKER_SECRET}}));
-    assert.deepEqual(await recebido.json(),{enviado:10,expirado:1,repetir:1});
+    assert.deepEqual(await recebido.json(),{enviado:9,expirado:1,rejeitado:1,repetir:1});
     assert.ok(etapa[0].endsWith('/suiri_push_lembretes_v1'));
-    assert.deepEqual(confirmacoes.map(r=>r.p_resultado).sort(),[...Array(10).fill('enviado'),'expirado','repetir']);
+    assert.deepEqual(confirmacoes.map(r=>r.p_resultado).sort(),[...Array(9).fill('enviado'),'expirado','rejeitado','repetir']);
     assert.equal(envios[0].notification,undefined);
     assert.equal(envios[0].data.sessao,lote[0].sessao);
     assert.equal(envios[0].data.categoria,'mensagem');
@@ -87,10 +87,12 @@ try {
     const pausa = envios.find(e => e.data.categoria === 'pontoRetorno');
     assert.equal(pausa.data.titulo,'Rui retornou da pausa');
     assert.equal(pausa.data.detalhe,'Às 10:15');
-    const teste = envios.find(e => e.data.categoria === 'teste');
-    assert.equal(teste.data.titulo,'Teste de push do Suíri');
-    assert.equal(teste.android.ttl,'120s');
-    assert.equal(teste.data.sessao,lote[3].sessao);
+    // A categoria legada de teste deixou de ser entregue pelo worker.
+    assert.equal(confirmacoes.find(c => c.p_id === '4').p_resultado,'rejeitado');
+    assert.ok(!envios.some(e=>e.data.categoria==='teste'));
+    assert.equal(envios.length,11);
+    assert.ok(envios.every(e=>e.android.ttl==='3600s' && e.android.priority==='high'));
+    assert.equal(tarefa.data.sessao,lote[1].sessao);
     const inteligente=envios.find(e=>e.data.categoria==='inteligente');
     assert.match(inteligente.data.titulo,/Suíri Inteligente/);
     assert.match(inteligente.data.detalhe,/Abra o Suíri/);

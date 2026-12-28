@@ -6,6 +6,8 @@ on:
       - .github/workflows/android-4.4.54.yml
       - downloads/4.4.54.json
       - validacao/test-dom.mjs
+      - validacao/test-android-permissoes.mjs
+      - validacao/test-push-worker.mjs
 permissions:
   contents: read
 jobs:
@@ -301,7 +303,7 @@ jobs:
           git commit -m 'Empacota Suíri Empresa 4.4.54 com APK oficial e manifesto conferido'
           git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
   publicar:
-    if: github.ref_name == 'main'
+    if: github.ref_name == 'main' && startsWith(github.event.head_commit.message, 'Empacota Suíri Empresa 4.4.54')
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
