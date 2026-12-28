@@ -38,6 +38,7 @@ try{
     await assert.rejects(call(legacy,'select public.suiri_vincular_empresa($1,$2,$3) v',[old.cnpj,'Alex','{}']),/convite/);
     assert.equal(await access(legacy),null);
     console.log('Vínculo antigo mantido e novo acesso restrito ao convite');
+    await db.exec(file('supabase/migrations/20261228002000_entrada_equipes.sql'));
     const a=await create(owner,{registro:'SIREN fictício'});
     const b=await create(other,{tipo:'autonomo',pais:'PT',fuso:'Europe/Lisbon',modelo:null,registro:'descartar'});
     assert.notEqual(a,b);
@@ -46,7 +47,26 @@ try{
     assert.equal((await sql('select registro_declarado from suiri_private.cadastro_global where empresa_id=$1',[b])).registro_declarado,null);
     assert.equal(await call(owner,'select count(*)::int v from public.empresas'),1);
     await assert.rejects(create(owner),/vinculada/);
-    const inv=await call(owner,'select public.suiri_criar_convite_v1($1) v',[email(staff)]);
+
+    const entrada=(id,acao,ref=null)=>call(id,'select public.suiri_entrada_equipe_v1($1,$2) v',[acao,ref]);
+    const codigo=(await entrada(owner,'listar')).codigo;
+    assert.deepEqual(await entrada(owner,'codigo'),{codigo});
+    await assert.rejects(entrada(staff,'codigo'),/administradores/);
+    assert.match(codigo,/^SUI-[A-F0-9]{4}-[A-F0-9]{6}$/);
+    assert.notEqual(codigo,(await entrada(old.id,'listar')).codigo);
+    await assert.rejects(entrada(staff,'listar'),/administradores/);
+    await assert.rejects(entrada(staff,'pedir','00000000000'),/CNPJ/);
+    await entrada(legacy,'pedir',old.cnpj);
+    assert.equal((await entrada(old.id,'listar')).pedidos.length,1);
+    await entrada(old.id,'recusar',email(legacy));
+    await entrada(staff,'pedir',codigo);
+    assert.equal(await access(staff),null);
+    assert.equal((await entrada(other,'listar')).pedidos.length,0);
+    await assert.rejects(entrada(other,'convidar',email(staff)),/indisponível/);
+    const inv=await entrada(owner,'convidar',email(staff));
+    assert.equal((await entrada(owner,'listar')).pedidos.length,0);
+    assert.equal(await access(staff),null);
+    console.log('Códigos únicos, solicitação por CNPJ ou código e autorização por convite OK');
     assert(inv.token);
     await assert.rejects(call(other,'select public.suiri_aceitar_convite_v1($1) v',[inv.token]),/e-mail/);
     await googleClaims(staff);

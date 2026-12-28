@@ -34,6 +34,11 @@
                 <input id="suiri-quiosque-senha" type="password" autocomplete="current-password" required>
                 <button type="button" id="suiri-quiosque-mostrar-senha" class="btn-secundario" aria-controls="suiri-quiosque-senha" aria-pressed="false">Mostrar senha</button>
             </div>
+            <label id="suiri-turno-opcao" class="suiri-opcao-turno" hidden>
+                <input type="checkbox" id="suiri-turno-lembrar" autocomplete="off">
+                <span>Permitir troca sem senha durante meu turno neste aparelho
+                <small>Qualquer pessoa neste quiosque poderá abrir meu perfil até a saída do ponto. Administradores e sócios sempre usam senha.</small></span>
+            </label>
             <button class="btn-principal" type="submit">Entrar</button>
             <button class="btn-secundario" type="button" id="suiri-quiosque-voltar">Voltar à equipe</button>
         </form>
@@ -64,6 +69,103 @@
     let abertura = 0;
     let trocando = false;
     let chave;
+
+    // Só a aba que recebeu a senha mantém a chave. O pacote cifrado fica no
+    // servidor, associado à sessão e ao ponto e só pode ser retirado uma vez.
+    const rapido = ['producao','homologacao'].includes(window.suiriConfig?.ambiente)
+        && !!window.crypto?.subtle && !!window.crypto?.randomUUID;
+    const prefixo = 'suiri-turno-v1:';
+    const chaveLocal = (empresa,id) => prefixo+empresa+':'+id;
+    const ler = chave => { try { return JSON.parse(sessionStorage.getItem(chave)); } catch { return null; } };
+    function escrever(chave,valor) {
+        try {
+            if(valor) sessionStorage.setItem(chave,JSON.stringify(valor));
+            else sessionStorage.removeItem(chave);
+            return true;
+        } catch { return false; }
+    }
+    const bytes = s => Uint8Array.from(atob(s), c=>c.charCodeAt(0));
+    const base64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));
+    const senhaMarcada = id => prefixo+'senha:'+id;
+    const campo = el('suiri-turno-lembrar');
+    const aviso = el('suiri-turno-opcao');
+    aviso.hidden = !rapido;
+    const entrar = el('btn-entrar');
+    if (rapido && entrar) {
+        const opcao = aviso.cloneNode(true);
+        opcao.id='suiri-turno-login';
+        opcao.querySelector('input').id='suiri-turno-inicial';
+        entrar.before(opcao);
+    }
+    const rpc = async (api,acao,destino,empresa,turno,ticket=null,carga=null) => {
+        const r=await api.rpc('suiri_troca_turno_v1',{acao,destino,empresa_id_alvo:empresa,turno,ticket,carga});
+        return r.error ? null : r.data;
+    };
+    function permitir(id,aceito,turno=null) {
+        if(rapido && id) escrever(senhaMarcada(id),aceito ? {turno} : null);
+    }
+    function limpar(id,empresa) {
+        if(!id)return;
+        permitir(id,false);
+        escrever(chaveLocal(empresa,id),null);
+    }
+    window.suiriTurno = {
+        login(id) {
+            const opt=el('suiri-turno-inicial');
+            permitir(id,!!opt?.checked);
+            if(opt) opt.checked=false;
+        },
+        encerrar:limpar,
+        prender(id,turno) {
+            const opt=ler(senhaMarcada(id));
+            if(opt && turno) permitir(id,!opt.turno || opt.turno===turno,turno);
+        },
+        sair() {
+            try { for(const k of Object.keys(sessionStorage)) if(k.startsWith(prefixo)) sessionStorage.removeItem(k); } catch {}
+        }
+    };
+    async function guardar(empresa,id) {
+        const opt=ler(senhaMarcada(id));
+        const ponto=typeof registroPontoAtual==='undefined'?null:registroPontoAtual;
+        const local=chaveLocal(empresa,id);
+        escrever(local,null);
+        if(!rapido || !opt || !ponto?.id || ponto.perfil_id!==id || ponto.empresa_id!==empresa ||
+            !ponto.horario_entrada || ponto.horario_saida || (opt.turno && opt.turno!==ponto.id) ||
+            perfilAtual?.is_admin || perfilAtual?.is_socio || perfilAtual?.suiri_livre_ponto===false) return;
+        const turno=ponto.id;
+        const sessao=(await cliente.auth.getSession()).data?.session;
+        if(!sessao?.refresh_token || sessao.user?.id!==id) return;
+        const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt']);
+        const iv=crypto.getRandomValues(new Uint8Array(12)), enc=new TextEncoder();
+        const pacote=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(local+':'+turno)},key,enc.encode(sessao.refresh_token));
+        const resposta=await rpc(cliente,'guardar',id,empresa,turno,null,base64(pacote));
+        if(resposta?.bilhete && usuarioAtual?.id===id && empresaAtualId===empresa && ler(senhaMarcada(id))) {
+            escrever(local,{bilhete:resposta.bilhete,turno,iv:base64(iv),chave:base64(await crypto.subtle.exportKey('raw',key))});
+        }
+    }
+    async function disponivel(empresa,conta) {
+        if(!rapido) return false;
+        const local=chaveLocal(empresa,conta.id), r=ler(local);
+        if(!r?.bilhete || !r.turno)return false;
+        try {
+            if((await rpc(cliente,'consultar',conta.id,empresa,r.turno,r.bilhete))?.ativo) return true;
+            escrever(local,null);
+        } catch {}
+        return false;
+    }
+    async function retomar(api,empresa,conta) {
+        const local=chaveLocal(empresa,conta.id), r=ler(local);
+        escrever(local,null);
+        if(!r?.bilhete || !r.turno)return null;
+        const dados=await rpc(cliente,'usar',conta.id,empresa,r.turno,r.bilhete);
+        if(!dados?.pacote)return null;
+        const key=await crypto.subtle.importKey('raw',bytes(r.chave),'AES-GCM',false,['decrypt']);
+        const claro=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(r.iv),
+            additionalData:new TextEncoder().encode(local+':'+r.turno)},key,bytes(dados.pacote));
+        const result=await api.auth.refreshSession({refresh_token:new TextDecoder().decode(claro)});
+        if(result.error || result.data?.user?.id!==conta.id)return null;
+        return {...result,turno:r.turno};
+    }
 
     function contas(empresa) {
         try {
@@ -132,7 +234,7 @@
             : grupoBusca.hidden ? el('fechar-quiosque') : busca).focus();
     }
 
-    function renderizarEquipe(perfis, empresa) {
+    function renderizarEquipe(perfis, empresa, autorizadas) {
         const salvas = new Map(contas(empresa).map(conta => [conta.id, conta.email]));
         const equipe = [...new Map(perfis.map(perfil => [perfil.id, perfil])).values()]
             .filter(perfil => perfil.id)
@@ -174,7 +276,8 @@
             }
             const acesso = document.createElement('small');
             acesso.className = 'suiri-quiosque-acesso';
-            acesso.textContent = (remoto() || conta.email) ? 'Pede senha' : 'Pede e-mail e senha';
+            conta.rapida = autorizadas.has(conta.id);
+            acesso.textContent = conta.rapida ? 'Turno aberto · Sem senha' : (remoto() || conta.email) ? 'Pede senha' : 'Pede e-mail e senha';
             identidade.append(acesso);
             cartao.type = 'button';
             cartao.onclick = () => {
@@ -190,6 +293,10 @@
                 repetir.hidden = true;
                 el('suiri-quiosque-nome').textContent = conta.nome;
                 foto(el('suiri-quiosque-foto'), conta);
+                if(conta.rapida) {
+                    void executarTroca(cartao,true);
+                    return;
+                }
                 painelEquipe.hidden = true;
                 outraConta.hidden = true;
                 form.hidden = false;
@@ -221,7 +328,12 @@
             if (error || !Array.isArray(data)) throw new Error('Diretório indisponível');
             const ids = new Set(data.map(perfil => perfil.id));
             salvarContas(empresa, remoto() ? [] : contas(empresa).filter(conta => ids.has(conta.id)));
-            const avatares = renderizarEquipe(data, empresa);
+            const autorizadas = new Set();
+            await Promise.all(data.filter(p=>p.id!==usuario).map(async p=>{
+                if(await disponivel(empresa,p))autorizadas.add(p.id);
+            }));
+            if(!aindaAberto() || escolhida)return;
+            const avatares = renderizarEquipe(data, empresa, autorizadas);
             status.textContent = cartoes.length ? '' : 'Nenhuma outra conta disponível na equipe.';
             await window.prepararAvataresSuiri?.(data);
             if (!aindaAberto()) return;
@@ -263,7 +375,7 @@
         if (trocando || escolhida) e.preventDefault();
         if (!trocando && escolhida) voltarEquipe(true);
     });
-    outraConta.onclick = () => { if (!trocando) window.fazerLogoff(); };
+    outraConta.onclick = () => { if (!trocando) window.confirmarSaidaContaSuiri(); };
     busca.addEventListener('input', filtrarEquipe);
     mostrarSenha.onclick = () => alterarVisibilidadeSenha(senha.type === 'password');
     repetir.onclick = carregarEquipe;
@@ -271,8 +383,12 @@
     dialogo.addEventListener('close', () => { abertura++; voltarEquipe(); });
     form.onsubmit = async evento => {
         evento.preventDefault();
+        return executarTroca(evento.submitter,false);
+    };
+    async function executarTroca(botao,semSenha) {
         if (!escolhida || trocando) return;
         if (!navigator.onLine) {
+            if(semSenha) voltarEquipe(true);
             status.textContent = 'Conecte-se à internet para entrar com esta conta.';
             return;
         }
@@ -286,14 +402,16 @@
             return;
         }
         const digitada = senha.value;
-        await suiriExecutar(evento.submitter, async () => {
+        await suiriExecutar(botao, async () => {
             trocando = true;
-            status.textContent = 'Verificando a senha…';
+            status.textContent = semSenha ? 'Conferindo o turno…' : 'Verificando a senha…';
             try {
                 const autenticador = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
                     auth:{storageKey:'suiri-quiosque-auth', persistSession:false, autoRefreshToken:false, detectSessionInUrl:false}
                 });
-                const {data, error} = await autenticar(autenticador.auth,conta,endereco,digitada);
+                const tentativa = semSenha ? await retomar(autenticador,empresa,conta)
+                    : await autenticar(autenticador.auth,conta,endereco,digitada);
+                const {data,error} = tentativa || {};
                 if (!origemAtiva()) return;
                 if (error || !data?.session || data.user?.id !== conta.id) {
                     status.textContent = 'Não foi possível entrar na conta selecionada. Confira os dados e a conexão.';
@@ -307,6 +425,9 @@
                 }
                 await window.inicializacaoSuiri;
                 if (!origemAtiva()) return;
+                try { await guardar(empresa,usuario); } catch { escrever(chaveLocal(empresa,usuario),null); }
+                if(semSenha && !(await rpc(autenticador,'confirmar',conta.id,empresa,tentativa.turno))?.ativo) return;
+                if(!origemAtiva())return;
                 window.suiriOfflineLocal?.limpar();
                 window.suiriConfirmandoTroca = true;
                 document.body.classList.add('suiri-sessao-transicao');
@@ -319,6 +440,9 @@
                     acesso = null;
                 }
                 if (!acesso?.error && acesso?.data?.user?.id === conta.id) {
+                    permitir(usuario,false);
+                    escrever(chaveLocal(empresa,conta.id),null);
+                    permitir(conta.id,semSenha || campo.checked,tentativa.turno);
                     if (!remoto()) salvarContas(empresa, [...contas(empresa).filter(item => item.id !== conta.id), {id:conta.id, email:endereco}]);
                     window.recarregarSessaoSuiri();
                     return;
@@ -340,7 +464,14 @@
                 senha.value = '';
                 alterarVisibilidadeSenha(false);
                 trocando = false;
-                if (dialogo.open) senha.focus();
+                if (semSenha && origemAtiva() && !window.suiriConfirmandoTroca) {
+                    escrever(chaveLocal(empresa,usuario),null);
+                    conta.rapida=false;
+                    botao.querySelector('.suiri-quiosque-acesso').textContent=(remoto() || conta.email)?'Pede senha':'Pede e-mail e senha';
+                    botao.disabled=false;
+                    botao.click();
+                    status.textContent='Acesso rápido indisponível. Entre com sua senha.';
+                } else if (dialogo.open) senha.focus();
             }
         });
     };

@@ -47,6 +47,13 @@ async function abrir(user, antesDaSessao){
  new vm.Script(fs.readFileSync('validacao/supabase-mock.js','utf8')).runInContext(dom.getInternalVMContext());
  for(const script of win.document.querySelectorAll('script[src]')){
   const f=script.getAttribute('src').split('?')[0];
+  // Esta base incremental ainda não possui as tabelas do cadastro global.
+  // O fluxo novo é exercitado com essas tabelas em test-homologacao-global e no Chromium.
+  if(f==='suiri-config.js'){
+    new vm.Script(fs.readFileSync(f,'utf8'),{filename:f}).runInContext(dom.getInternalVMContext());
+    win.suiriConfig=Object.freeze({...win.suiriConfig,cadastroGlobal:false});
+    continue;
+  }
   if(!f.startsWith('vendor/'))new vm.Script(fs.readFileSync(f,'utf8'),{filename:f}).runInContext(dom.getInternalVMContext());
  }
  const sessaoVisivel = antesDaSessao?.();

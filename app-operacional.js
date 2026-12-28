@@ -100,13 +100,44 @@ document.getElementById('ponto-verificar-gps')?.addEventListener('click',async (
     finally{botao.disabled=false;}
 });
 
-function confirmarOperacaoSuiri(titulo, acao, detalhe = '', itens = []) {
+function confirmarOperacaoSuiri(titulo, acao, detalhe = '', itens = [], identificar = false) {
     const dialogo = document.getElementById('confirmar-operacao-suiri');
     if (dialogo.open) return Promise.resolve(false);
+    const nome=identificar ? (perfilAtual?.nome || usuarioAtual?.user_metadata?.full_name || 'Colaborador') : '';
+    const anterior=dialogo.querySelector('.suiri-identidade-saida');
+    anterior?.remove();
     if (typeof dialogo.showModal !== 'function') {
-        return Promise.resolve(window.confirm([titulo, detalhe, ...itens].filter(Boolean).join('\n')));
+        return Promise.resolve(window.confirm([nome, titulo, detalhe, ...itens].filter(Boolean).join('\n')));
     }
 
+    dialogo.setAttribute('aria-labelledby','confirmar-operacao-titulo');
+    if(identificar) {
+        const bloco=document.createElement('div'), avatar=document.createElement('span'), pessoa=document.createElement('strong');
+        bloco.className='suiri-identidade-saida';
+        pessoa.id='suiri-saida-nome';
+        pessoa.textContent=nome;
+        avatar.setAttribute('aria-hidden','true');
+        avatar.textContent=nome.trim().split(/\s+/).slice(0,2).map(n=>Array.from(n)[0]).join('').toLocaleUpperCase() || '?';
+        bloco.append(avatar,pessoa);
+        dialogo.prepend(bloco);
+        dialogo.setAttribute('aria-labelledby','suiri-saida-nome confirmar-operacao-titulo');
+        const perfil=perfilAtual, id=usuarioAtual?.id;
+        const desenhar=()=>{
+            if(!bloco.isConnected || perfil!==perfilAtual || usuarioAtual?.id!==id) return;
+            const url=window.urlAvatarSuiri?.(perfil?.avatar_url);
+            if(!url || !/^https:\/\//i.test(url)) return false;
+            const foto=new Image();
+            foto.alt='';foto.referrerPolicy='no-referrer';
+            foto.onload=()=>{if(bloco.isConnected && usuarioAtual?.id===id)avatar.replaceChildren(foto)};
+            foto.src=url;
+            return true;
+        };
+        if(!desenhar() && perfil?.avatar_url) Promise.resolve(window.prepararAvataresSuiri?.([perfil])).then(desenhar).catch(()=>{});
+        dialogo.addEventListener('close',()=>{
+            bloco.remove();
+            dialogo.setAttribute('aria-labelledby','confirmar-operacao-titulo');
+        },{once:true});
+    }
     dialogo.querySelector('h2').textContent = titulo;
     const descricao = dialogo.querySelector('p');
     descricao.hidden = !detalhe;
@@ -211,6 +242,9 @@ window.carregarStatusPonto = async function() {
             (payload.id && payload.id === registroPontoAtual.id) ||
             (payload.entrada_operacao && payload.entrada_operacao === registroPontoAtual.suiri_operacao_id)
         ));
+        if (saidaPendente) window.suiriTurno?.encerrar(uid,empresa);
+        else if (registroPontoAtual.horario_entrada && !registroPontoAtual.horario_saida)
+            window.suiriTurno?.prender(uid,registroPontoAtual.id);
         window.atualizarVisibilidadePonto(!!saidaPendente);
         if (saidaPendente) {
             statusPonto.textContent = 'Saída salva no aparelho. Aguardando sincronização.';
@@ -307,7 +341,8 @@ async function registrarPonto(evento, saida) {
     if (!await confirmarOperacaoSuiri(
         saida ? 'Tem certeza que quer sair do turno?' : 'Tem certeza que quer entrar no turno?',
         saida ? 'Sair do turno' : 'Entrar no turno',
-        saida && descansoAberto(registro) ? 'O momento de descanso também será encerrado.' : ''
+        saida && descansoAberto(registro) ? 'O momento de descanso também será encerrado.' : '',
+        [], saida
     )) return;
     if (usuarioAtual?.id !== uid || empresaAtualId !== empresa || registroPontoAtual?.id !== registro?.id) return;
     await suiriExecutar(botao, async () => {
@@ -344,6 +379,7 @@ async function registrarPonto(evento, saida) {
             const res = await window.executarOuOffline('ponto_update', payload, () => window.enviarSaidaPonto(payload));
             if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
             if (res?.error) throw new Error('Não foi possível registrar a saída: ' + res.error.message);
+            window.suiriTurno?.encerrar(uid,empresa);
             window.somConcluirTarefa();
             window.mostrarToast(res.offline ? 'Saída salva no aparelho. Aguardando sincronização.'
                 : ehFreelance ? 'Turno encerrado. Diária submetida à aprovação.' : 'Saída registrada.');

@@ -56,8 +56,10 @@ function abrir(user){
         const b=make('button',t(key));b.type=kind;b.className=kind==='submit'?'btn-principal':'btn-secundario';form.append(b);return b;
     }
     const type=list('Como você vai usar o Suíri?','tipo',[
-        ['empresa',t('Criar uma empresa')],['autonomo',t('Trabalhar por conta própria')],['convite',t('Entrar por convite')]]);
+        ['equipe',t('Entrar em uma equipe')],['empresa',t('Criar uma empresa')],['autonomo',t('Trabalhar por conta própria')],['convite',t('Entrar por convite')]]);
     type.parentNode.firstChild.hidden=true;type.setAttribute('aria-label',title.textContent);
+    const referencia=input('Código da empresa ou CNPJ','referencia',32);
+    referencia.placeholder='SUI-XXXX-XXXXXX';
     const invite=input('Cole o link do convite','convite',600);
     const person=input('Seu nome','nome',180);
     person.value=String(user.user_metadata?.nome||user.user_metadata?.full_name||user.user_metadata?.name||'').slice(0,180);
@@ -85,8 +87,9 @@ function abrir(user){
     const reset=()=>{found=null;query++;status.textContent='';find.disabled=false};
     function refresh(){
         reset();
-        const join=type.value==='convite',org=type.value==='empresa',cc=country.value;
-        show(invite,join);
+        const equipe=type.value==='equipe',join=type.value==='convite'||equipe,org=type.value==='empresa',cc=country.value;
+        show(referencia,equipe);
+        show(invite,type.value==='convite');
         for(const f of [person,country,business,sectors,currency,zone])show(f,!join);
         show(custom,!join&&sectors.value==='other');
         show(reg,org&&!!cc);
@@ -94,6 +97,11 @@ function abrir(user){
         note.textContent=t('Somente registro empresarial. Não informe dados pessoais.');
         business.parentNode.firstChild.textContent=t(org?'Nome da empresa':'Nome profissional');
         find.hidden=!org||!['BR','FR'].includes(cc);
+        if(equipe){
+            send.textContent=t('Solicitar acesso');
+            status.textContent=t('A empresa receberá seu e-mail para aprovar sua entrada. Já tem o link? Escolha “Entrar por convite”.');
+            return;
+        }
         send.textContent=t(join?'Continuar':'Confirmar e criar');
         status.textContent=join?t('Use o convite da empresa. Você não precisa informar documentos nem escolher o ramo.'):
             !org?t('Comece com seu nome profissional, sem documento pessoal.'):'';
@@ -143,6 +151,21 @@ function abrir(user){
     dialog.onclose=()=>dialog.remove();
     form.onsubmit=async e=>{
         e.preventDefault();if(busy||!current())return;
+        if(type.value==='equipe'){
+            const ref=referencia.value.toUpperCase().replace(/[. /-]/g,'');
+            if(!/^SUI[A-F0-9]{10}$/.test(ref) && !(ref.length===14 && window.validarCNPJ(ref))){
+                status.textContent=t('Confira o código ou o CNPJ da empresa.');return;
+            }
+            busy=true;send.disabled=type.disabled=referencia.disabled=true;
+            try{
+                const {data,error}=await cliente.rpc('suiri_entrada_equipe_v1',{acao:'pedir',referencia:ref});
+                if(!current())return;
+                if(error||!data?.recebido)throw Error();
+                status.textContent=t('Se os dados corresponderem a uma empresa, o administrador receberá o pedido. Aguarde o link de convite ou fale com ele.');
+            }catch{status.textContent=t('Não foi possível enviar o pedido. Confira sua conta ou peça um convite.')}
+            finally{busy=false;send.disabled=type.disabled=referencia.disabled=false}
+            return;
+        }
         if(type.value==='convite'){
             const match=invite.value.trim().match(/(?:^|#convite=)([a-f0-9]{64})$/);
             if(!match){status.textContent=t('Abra o convite enviado pela empresa.');return}
@@ -165,7 +188,25 @@ function abrir(user){
             const {data:empresa,error}=await cliente.rpc('suiri_criar_espaco_v1',{p:data});
             if(!current())return;
             if(error||!empresa)throw Error();
-            dialog.close();window.recarregarSessaoSuiri();
+            // A criação já foi confirmada. Uma falha ao consultar o código
+            // não deve levar a uma segunda tentativa de criação.
+            let codigo;
+            try{
+                const resposta=await cliente.rpc('suiri_entrada_equipe_v1',{acao:'codigo'});
+                codigo=resposta.data?.codigo;
+            }catch{}
+            if(!current())return;
+            const continuar=()=>{dialog.close();window.recarregarSessaoSuiri()};
+            if(!/^SUI-[A-F0-9]{4}-[A-F0-9]{6}$/.test(codigo)){continuar();return}
+            title.textContent=t('Código da empresa');
+            form.replaceChildren();
+            form.onsubmit=evt=>evt.preventDefault();
+            const valor=make('strong',codigo);
+            valor.id='global-codigo';
+            form.append(valor,make('p',t('Você também encontra esse código em Convites. Cada pedido de entrada precisa da aprovação de um administrador.')));
+            const pronto=action('Continuar');
+            pronto.onclick=continuar;
+            pronto.focus();
         }catch{status.textContent=t('Confira os dados ou use um convite.')}
         finally{busy=false;controls.forEach(e=>e.disabled=false)}
     };
@@ -178,7 +219,8 @@ async function regiao(id){
     try{
         const {data,error}=await cliente.rpc('suiri_regiao_v1');
         if(error || empresaAtualId!==id)throw Error();
-        if(data===null)return; // cadastro brasileiro anterior à migração
+        el('global-info')?.remove();
+        if(data===null)return; // código de todas as empresas disponível em Convites
         if(data?.empresa_id!==id || !/^[A-Z]{3}$/.test(data.moeda))throw Error();
         new Intl.DateTimeFormat('en',{timeZone:data.fuso});
         regional=data;
@@ -192,7 +234,7 @@ async function regiao(id){
         if(!area)return;
         el('global-info')?.remove();
         const block=make('p');block.id='global-info';
-        block.textContent=[data.pais,data.moeda,data.fuso,'SUI'+id.replaceAll('-','').toUpperCase()].join(' · ');
+        block.textContent=[data.pais,data.moeda,data.fuso].join(' · ');
         area.append(block);
     }catch{regional=null;throw new Error(t('Não foi possível concluir. Tente novamente.'))}
 }

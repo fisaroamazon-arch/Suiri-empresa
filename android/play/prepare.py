@@ -25,7 +25,7 @@ def cut(path,a,b,new=''):
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
-execute('python3','android/preparar-assets.py','.',public,'--ambiente','producao','--revisao','play-4.4.54')
+execute('python3','android/preparar-assets.py','.',public,'--ambiente','producao','--revisao','play-4.4.55')
 shutil.copytree('android/res',root/'res')
 shutil.copytree('android/src',root/'src')
 shutil.copytree('android/push',root/'push')
@@ -114,7 +114,7 @@ data['sha256']={k:sha(public/k) for k in data['sha256']}
 (public/'suiri-build.json').write_text(json.dumps(data,indent=2))
 shutil.copytree(public,demo)
 for f in ['suiri-build.json','sw.js','vincular-familia.js','vincular-familia.html','vendor/supabase.js']:(demo/f).unlink()
-(demo/'suiri-config.js').write_text('window.suiriConfig=Object.freeze({ambiente:"demo",versaoApp:"4.4.54",supabaseUrl:"https://demo.invalid",supabaseKey:"demo",downloadApk:false});')
+(demo/'suiri-config.js').write_text('window.suiriConfig=Object.freeze({ambiente:"demo",versaoApp:"4.4.55",supabaseUrl:"https://demo.invalid",supabaseKey:"demo",downloadApk:false});')
 idx=demo/'index.html'
 edit(idx,'vendor/supabase.js','demo.js')
 edit(idx,'if (!window.SuiriAndroidNative && \'serviceWorker\' in navigator','if (false && \'serviceWorker\' in navigator')

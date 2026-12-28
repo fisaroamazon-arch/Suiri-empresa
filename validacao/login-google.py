@@ -37,7 +37,7 @@ with sync_playwright() as pw:
                 if path == 'suiri-config.js':
                     cfg=json.loads(Path(path).read_text().split('Object.freeze(')[1].split(');')[0])
                     assert cfg['googleWebClientId'].endswith('.apps.googleusercontent.com')
-                    cfg.update(ambiente=env,siteAuth=base,supabaseUrl='https://local.test',supabaseKey='public-test')
+                    cfg.update(cadastroGlobal=mode not in ('legado','blocked'),ambiente=env,siteAuth=base,supabaseUrl='https://local.test',supabaseKey='public-test')
                     return route.fulfill(content_type='application/javascript',body='window.suiriConfig='+json.dumps(cfg))
                 if Path(path).is_file():
                     return route.fulfill(path=path)
@@ -63,6 +63,11 @@ with sync_playwright() as pw:
                 return reply([dict(id=uid,empresa_id='org',is_admin=True)] if mode in ('blocked','allowed') else [])
             if u.path.endswith('/suiri_acesso_empresa_v1'):
                 return reply(dict(usuario_id=uid,empresa_id='org' if mode=='allowed' else 'outra',is_admin=False))
+            if u.path.endswith('/suiri_regiao_v1'):
+                return route.fulfill(headers=headers,content_type='application/json',body='null')
+            if u.path.endswith('/suiri_entrada_equipe_v1'):
+                assert req.post_data_json=={'acao':'pedir','referencia':'SUI12AB3456CD'}
+                return reply(dict(recebido=True))
             if u.path.endswith('/suiri_ver_convite_v1'):
                 return reply('Restaurante')
             return reply([])
@@ -74,7 +79,7 @@ with sync_playwright() as pw:
             },{get:(o,k)=>o[k]||(()=>false)})""")
         pg.goto(base+('#convite='+'a'*64 if mode=='invite' else ''))
         return pg,calls
-    for mode in ['web','blocked','denied','invite','native','allowed']:
+    for mode in ['web','blocked','denied','invite','native','allowed','legado']:
         pg,calls = start(mode)
         pg.wait_for_selector('#google-suiri')
         if mode=='web':
@@ -112,12 +117,22 @@ with sync_playwright() as pw:
             if mode=='invite':
                 pg.wait_for_selector('#suiri-convite-conta:visible')
                 assert not any(p.endswith('/perfis') for p,q,d in calls)
+            elif mode in ('web','native'):
+                pg.wait_for_selector('#global-referencia:visible')
+                assert pg.is_hidden('#tela-app') and pg.input_value('#global-tipo')=='equipe'
+                assert pg.is_hidden('#global-pais') and pg.is_hidden('#global-registro')
+                pg.fill('#global-referencia','SUI-12AB-3456CD')
+                pg.click('#global-suiri button[type=submit]')
+                pg.wait_for_function("document.querySelector('#global-suiri [role=status]').textContent.includes('administrador receberá')")
+                assert not any(p.endswith('/suiri_vincular_empresa') for p,q,d in calls)
+                assert pg.is_hidden('#tela-app')
             elif mode=='allowed':
                 pg.wait_for_selector('#tela-app:not(.oculto)',state='attached')
                 assert pg.evaluate("empresaAtualId==='org' && perfilAtual.is_admin===false")
             else:
                 pg.wait_for_selector('#msg-erro:visible')
                 assert pg.is_hidden('#tela-app') and pg.is_visible('#vinculo-pendente')==(mode!='blocked')
+                if mode=='legado':assert 'Conta Google conectada' in pg.inner_text('#msg-erro')
             (params,body), = [(q,d) for p,q,d in calls if p.endswith('/token')]
             if mode=='native':
                 assert params['grant_type']==['id_token'] and body['provider']=='google'

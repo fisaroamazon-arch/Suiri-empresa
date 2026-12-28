@@ -44,7 +44,7 @@ with sync_playwright() as pw:
  window.supabase.createClient=()=>({auth:{signInWithOAuth:async x=>{window.provider=x.provider;return {error:true}}}});
  cliente.auth.updateUser=async x=>({data:x});
  cliente.from=()=>({select:()=>({order:async()=>({data:[{codigo:'restaurante',nome:'Restaurante'}]}),eq:()=>({maybeSingle:async()=>({data:null})})})});
- cliente.rpc=async(n,arg)=>{if(n==='suiri_versao')return {data:4}; window.last=arg;return {data:'ok'}};
+ cliente.rpc=async(n,arg)=>{if(n==='suiri_versao')return {data:4}; if(n==='suiri_entrada_equipe_v1')return {data:{codigo:'SUI-1234-ABCDEF'}}; window.last=arg;return {data:'ok'}};
  }""")
  pg.click('#google-suiri')
  assert pg.evaluate('window.provider')=='google'
@@ -67,6 +67,9 @@ with sync_playwright() as pw:
  pg.fill('#global-negocio','Avisos')
  pg.select_option('#global-setor','restaurante')
  pg.click('#global-suiri button[type=submit]')
+ pg.wait_for_selector('#global-codigo')
+ assert pg.inner_text('#global-codigo')=='SUI-1234-ABCDEF'
+ pg.click('#global-suiri button')
  pg.wait_for_function('window.saved')
  data=pg.evaluate('window.last.p')
  assert data['modelo']=='restaurante' and data['moeda']=='EUR' and 'registro' not in data and data['negocio']=='Avisos'

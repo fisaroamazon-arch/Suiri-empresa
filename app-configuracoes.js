@@ -401,7 +401,7 @@
     const avisos = agrupar('notificacoes', 'Notificações', [notificacoes], 'configuracoes');
     const exclusaoEmpresa = cartao.querySelector('.suiri-zona-exclusao [data-suiri-admin]');
     const conta = agrupar('conta', 'Conta e aplicativo', [cartao.querySelector('.suiri-baixar-apk'),
-        cartao.querySelector('[onclick="fazerLogoff()"]'), cartao.querySelector('.suiri-zona-exclusao'),
+        cartao.querySelector('[onclick="confirmarSaidaContaSuiri()"]'), cartao.querySelector('.suiri-zona-exclusao'),
         el('fila-antiga-aviso')], 'configuracoes');
     window.suiriOfflineLocal?.montarAjustes(conta);
     agrupar('navegacao', 'Atalhos do menu', [el('suiri-ajustes-navegacao')]);

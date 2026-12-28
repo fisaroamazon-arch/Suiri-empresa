@@ -1695,6 +1695,8 @@ window.alternarModoCadastro = function() {
     document.getElementById('login-logo-titulo').textContent = modoCadastro ? 'Criar conta' : 'Acesso da equipe';
     document.getElementById('senha').autocomplete = modoCadastro ? 'new-password' : 'current-password';
     document.getElementById('link-esqueci-senha').hidden = modoCadastro;
+    const opcaoTurno=document.getElementById('suiri-turno-login');
+    if(opcaoTurno) opcaoTurno.hidden=modoCadastro;
     if (btnEntrar) btnEntrar.textContent = modoCadastro ? 'Criar Minha Conta' : 'Entrar';
     if (linkAlt) linkAlt.textContent = modoCadastro ? 'Já tem conta? Entrar' : 'Criar conta';
 };
@@ -1725,12 +1727,22 @@ window.iniciarAppSeguro = async function() {
         if (usuarioAtual?.id !== usuarioId) return;
         if (resultado.error) throw resultado.error;
         if (window.suiriTeste && resultado.data?.empresa_id!==empresaTeste) throw new Error('Perfil de teste sem vínculo.');
-        if (!resultado.data?.empresa_id && window.suiriGlobal?.ativo && !usuarioAtual.user_metadata?.suiri_cnpj) {
+        const google = usuarioAtual.identities?.some(i=>i.provider==='google') || usuarioAtual.app_metadata?.provider==='google';
+        if (!resultado.data?.empresa_id && window.suiriGlobal?.ativo && (google || !usuarioAtual.user_metadata?.suiri_cnpj)) {
             window.suiriGlobal.abrir(usuarioAtual);
             return;
         }
         if (!resultado.data?.empresa_id) {
             const meta = usuarioAtual.user_metadata || {};
+            if (google && !meta.suiri_cnpj) {
+                telaApp?.classList.add('oculto');
+                telaLogin?.classList.remove('oculto');
+                const aviso = document.getElementById('msg-erro');
+                aviso.textContent='Conta Google conectada. Abra o convite da empresa ou toque em “Vincular minha conta” para informar o CNPJ.';
+                aviso.classList.remove('oculto');
+                document.getElementById('vinculo-pendente')?.classList.remove('oculto');
+                return;
+            }
             if (!meta.suiri_cnpj) throw new Error('Sua conta ainda não está vinculada a uma empresa. Use “Vincular minha conta” abaixo para informar o CNPJ.');
             const vinculo = await cliente.rpc('suiri_vincular_empresa', {p_cnpj: meta.suiri_cnpj, p_nome: meta.nome || 'Colaborador', p_empresa: meta.suiri_empresa || {}});
             if (vinculo.error) throw vinculo.error;
@@ -1946,7 +1958,15 @@ window.recarregarSessaoSuiri = function() {
     }
 };
 
+window.confirmarSaidaContaSuiri = async function() {
+    const uid=usuarioAtual?.id, empresa=empresaAtualId;
+    if(!uid || !empresa || window.suiriConfirmandoTroca)return;
+    if(!await confirmarOperacaoSuiri('Tem certeza que quer sair da conta?', 'Sair da conta',
+        'O turno continua como está. O acesso rápido deste quiosque será apagado.',[],true))return;
+    if(uid===usuarioAtual?.id && empresa===empresaAtualId && !window.suiriConfirmandoTroca) await window.fazerLogoff();
+};
 window.fazerLogoff = async function() {
+    window.suiriTurno?.sair();
     if(window.suiriTeste)return window.suiriTeste.sair();
     window.suiriOfflineLocal?.limpar();
     window.suiriCentral?.limpar();
@@ -2012,7 +2032,9 @@ window.addEventListener('online', () => {
 if (cliente && cliente.auth) {
     cliente.auth.onAuthStateChange((event, session) => {
         if (sessaoSuiriRecarregando || window.suiriConfirmandoTroca) return;
+        if(event==='SIGNED_OUT')window.suiriTurno?.sair();
         const outroUsuario = session?.user?.id && session.user.id !== usuarioAtual?.id;
+        if(usuarioAtual && outroUsuario) window.suiriTurno?.sair();
         if (event === 'SIGNED_OUT' || (usuarioAtual && outroUsuario)) window.suiriOfflineLocal?.limpar();
         if (usuarioAtual && (event === 'SIGNED_OUT' || outroUsuario)) {
             window.recarregarSessaoSuiri();
@@ -2099,6 +2121,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     window.somErro();
                 } else {
                     usuarioAtual = data.user;
+                    window.suiriTurno?.login(data.user.id);
                     await window.iniciarApp();
                 }
                 if (btnEntrar) {

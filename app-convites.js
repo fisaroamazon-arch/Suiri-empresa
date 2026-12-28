@@ -186,9 +186,109 @@
         return perfilAtual?.is_admin && usuarioAtual && empresaAtualId != null ? usuarioAtual.id + ':' + empresaAtualId : null;
     }
 
+    const pedidos = document.createElement('section');
+    gerenciar.prepend(pedidos);
+    // Os dois campos usam a mesma resposta autenticada e nunca persistem o
+    // código no aparelho, que pode ser compartilhado por várias empresas.
+    const campoCodigo = () => {
+        const area=document.createElement('section');
+        area.className='suiri-codigo-empresa';
+        area.hidden=true;
+        area.innerHTML=`
+            <label>Código da empresa<input type="text" readonly autocomplete="off" spellcheck="false"></label>
+            <button type="button" class="btn-secundario">Copiar código</button>
+            <small role="status" aria-live="polite"></small>`;
+        const entrada=area.querySelector('input'), botao=area.querySelector('button'), aviso=area.querySelector('small');
+        botao.onclick=async()=>{
+            const id=sessaoAdmin(), valor=entrada.value;
+            if(!id || id!==identidadeAdmin)return;
+            if(!valor){void buscarCodigo(id);return}
+            try{
+                await navigator.clipboard.writeText(valor);
+                if(id===sessaoAdmin() && entrada.value===valor)aviso.textContent='Código copiado.';
+            }catch{
+                if(id!==sessaoAdmin() || entrada.value!==valor)return;
+                entrada.focus();entrada.select();entrada.setSelectionRange(0,valor.length);
+                aviso.textContent='Toque e segure para copiar o código selecionado.';
+            }
+        };
+        return {area,entrada,botao,aviso};
+    };
+    const principal=campoCodigo(), secundario=campoCodigo();
+    el('conteudo-minha-empresa').querySelector('.cartao-geral h2').after(principal.area);
+    gerenciar.prepend(secundario.area);
+    let sequencia=0;
+    function mostrarCodigo(valor='', estado=''){
+        for(const {area,entrada,botao,aviso} of [principal,secundario]){
+            area.hidden=!estado && !valor;
+            entrada.value=valor;
+            entrada.placeholder=estado==='carregando'?'Consultando…':'Indisponível';
+            botao.disabled=estado==='carregando';
+            botao.textContent=valor?'Copiar código':'Tentar novamente';
+            aviso.textContent=valor?'A equipe usa este código para solicitar acesso.':estado==='erro'?'Não foi possível carregar o código.':'';
+        }
+    }
+    async function buscarCodigo(id){
+        const seq=++sequencia;
+        mostrarCodigo('','carregando');
+        try{
+            const {data,error}=await cliente.rpc('suiri_entrada_equipe_v1',{acao:'codigo'});
+            if(seq!==sequencia || id!==sessaoAdmin())return;
+            if(error || !/^SUI-[0-9A-F]{4}-[0-9A-F]{6}$/.test(data?.codigo))throw Error();
+            mostrarCodigo(data.codigo);
+        }catch{if(seq===sequencia && id===sessaoAdmin())mostrarCodigo('','erro')}
+    }
+    async function atualizarPedidos(identidade){
+        if(!identidade || !window.suiriGlobal?.ativo)return;
+        const {data,error}=await cliente.rpc('suiri_entrada_equipe_v1',{acao:'listar'});
+        if(identidade!==sessaoAdmin())return;
+        pedidos.replaceChildren();
+        if(error || !data?.codigo)return;
+        if(/^SUI-[0-9A-F]{4}-[0-9A-F]{6}$/.test(data.codigo)){
+            sequencia++;
+            mostrarCodigo(data.codigo);
+        }
+        for(const pessoa of data.pedidos||[]){
+            const linha=document.createElement('div'), nome=document.createElement('p');
+            nome.textContent='Pedido de '+pessoa.email;
+            linha.append(nome);
+            for(const acao of ['convidar','recusar']){
+                const btn=document.createElement('button');
+                btn.type='button';btn.className='btn-secundario';
+                btn.textContent=acao==='convidar'?'Gerar convite para este e-mail':'Recusar pedido';
+                btn.onclick=async()=>{
+                    if(identidade!==sessaoAdmin())return;
+                    for(const b of pedidos.querySelectorAll('button'))b.disabled=true;
+                    limparLink();
+                    try{
+                        const r=await cliente.rpc('suiri_entrada_equipe_v1',{acao,referencia:pessoa.email});
+                        if(identidade!==sessaoAdmin())return;
+                        if(r.error||!r.data)throw Error();
+                        if(acao==='convidar')mostrarConvite(r.data);
+                        else status.textContent='Pedido recusado.';
+                        await listar();
+                    }catch{
+                        if(identidade===sessaoAdmin())status.textContent='Não foi possível processar o pedido. Atualize a lista.';
+                    }finally{for(const b of pedidos.querySelectorAll('button'))b.disabled=false}
+                };
+                linha.append(btn);
+            }
+            pedidos.append(linha);
+        }
+    }
+    function mostrarConvite(data){
+        if(!formatoToken.test(data?.token||''))throw Error('Convite indisponível.');
+        const url=enderecoSite();
+        url.hash='convite='+data.token;
+        linkCampo.value=url.href;
+        linkBox.dataset.convite=data.id;
+        linkBox.hidden=false;
+        status.textContent='Convite pronto. Envie o link à pessoa convidada por um canal privado.';
+    }
     async function listar() {
         const identidade = sessaoAdmin();
         if (!identidade) return;
+        void atualizarPedidos(identidade).catch(()=>{});
         const {data, error} = await cliente.rpc('suiri_listar_convites_v1');
         if (identidade !== sessaoAdmin()) return;
         if (error) {
@@ -246,12 +346,7 @@
                 throw new Error(error?.code === 'PGRST202' ? 'A criação de convites precisa de uma atualização no banco.'
                     : error?.message || 'Não foi possível criar o convite.');
             }
-            const url = enderecoSite();
-            url.hash = 'convite=' + data.token;
-            linkCampo.value = url.href;
-            linkBox.dataset.convite = data.id;
-            linkBox.hidden = false;
-            status.textContent = 'Convite pronto. Envie o link à pessoa convidada por um canal privado.';
+            mostrarConvite(data);
             adminForm.reset();
             await listar();
         } catch (erro) {
@@ -285,6 +380,10 @@
             gerenciar.hidden = !atual;
             if (atual !== identidadeAdmin) {
                 identidadeAdmin = atual;
+                sequencia++;
+                mostrarCodigo();
+                if(atual && window.suiriGlobal?.ativo)void buscarCodigo(atual);
+                pedidos.replaceChildren();
                 limparLink();
                 adminForm.reset();
                 status.textContent = '';

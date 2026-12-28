@@ -702,7 +702,7 @@ window.excluirContaSuiri = function(empresa) {
     suiriEl('exclusao-exemplo').textContent=empresa?'CNPJ: '+cnpj+' — pode usar a pontuação habitual.':'A frase pode ser digitada em letras maiúsculas ou minúsculas.';
     if (empresa && globalSemCnpj) {
         suiriEl('exclusao-alvo').textContent=dadosEmpresaAtual.nome_fantasia;
-        suiriEl('exclusao-instrucao').textContent='Digite o código da empresa para confirmar a exclusão.';
+        suiriEl('exclusao-instrucao').textContent='Para excluir a empresa, digite o identificador de exclusão mostrado abaixo.';
         suiriEl('exclusao-exemplo').textContent=cnpj;
     }
     suiriExclusaoStatus('',false);
@@ -712,6 +712,7 @@ window.excluirContaSuiri = function(empresa) {
 };
 
 window.retomarVinculo = async function() {
+    if (window.suiriGlobal?.ativo && usuarioAtual && !empresaAtualId) return window.suiriGlobal.abrir(usuarioAtual);
     const cnpj = prompt('Informe o CNPJ da empresa para vincular sua conta:');
     if (!cnpj) return;
     if (!window.validarCNPJ(cnpj)) return suiriErro(new Error('CNPJ inválido.'));
@@ -952,7 +953,7 @@ function suiriMontarUI() {
         <div class="suiri-visual-ajustes" id="suiri-visual">
             <div data-suiri-cena aria-hidden="true"></div>
         </div>
-        <label class="suiri-ajuste"><div><strong>Abrir menu com um gesto</strong><p>Deslize para a direita para abrir o menu e para a esquerda para fechar.</p></div><input type="checkbox" id="suiri-gestos"></label><div class="suiri-ajuste"><div><strong id="ajustes-empresa-nome">Sua empresa</strong><p id="ajustes-empresa-cnpj"></p></div><button type="button" class="btn-secundario" data-suiri-admin onclick="window.abrirModalPerfilEmpresa()">Editar empresa</button></div><section id="suiri-ranking-ajustes" data-suiri-admin hidden><label class="suiri-ajuste"><strong>Progresso e ranking da equipe</strong><input id="suiri-ranking-habilitado" type="checkbox" aria-describedby="suiri-ranking-config-status" disabled></label><p id="suiri-ranking-config-status" class="status-texto" role="status"></p></section><button type="button" class="btn-secundario" onclick="fazerLogoff()">Sair da conta</button><div class="suiri-zona-exclusao"><h3>Exclusões definitivas</h3><p>Leia a confirmação com atenção. O último administrador precisa transferir a administração antes de excluir somente sua conta.</p><button type="button" class="btn-erro" data-suiri-acao="excluir-conta">Excluir minha conta</button><div data-suiri-admin><p>Excluir a empresa remove os dados do aplicativo e as contas de todos os membros vinculados.</p><button type="button" class="btn-erro" data-suiri-acao="excluir-empresa">Excluir empresa e todos os acessos</button></div></div><p id="fila-antiga-aviso" class="oculto">Há dados de uma fila offline antiga neste aparelho. Eles foram preservados e não serão enviados automaticamente, pois não registravam o dono da conta.</p></section></main>`);
+        <label class="suiri-ajuste"><div><strong>Abrir menu com um gesto</strong><p>Deslize para a direita para abrir o menu e para a esquerda para fechar.</p></div><input type="checkbox" id="suiri-gestos"></label><div class="suiri-ajuste"><div><strong id="ajustes-empresa-nome">Sua empresa</strong><p id="ajustes-empresa-cnpj"></p></div><button type="button" class="btn-secundario" data-suiri-admin onclick="window.abrirModalPerfilEmpresa()">Editar empresa</button></div><section id="suiri-ranking-ajustes" data-suiri-admin hidden><label class="suiri-ajuste"><strong>Progresso e ranking da equipe</strong><input id="suiri-ranking-habilitado" type="checkbox" aria-describedby="suiri-ranking-config-status" disabled></label><p id="suiri-ranking-config-status" class="status-texto" role="status"></p></section><button type="button" class="btn-secundario" onclick="confirmarSaidaContaSuiri()">Sair da conta</button><div class="suiri-zona-exclusao"><h3>Exclusões definitivas</h3><p>Leia a confirmação com atenção. O último administrador precisa transferir a administração antes de excluir somente sua conta.</p><button type="button" class="btn-erro" data-suiri-acao="excluir-conta">Excluir minha conta</button><div data-suiri-admin><p>Excluir a empresa remove os dados do aplicativo e as contas de todos os membros vinculados.</p><button type="button" class="btn-erro" data-suiri-acao="excluir-empresa">Excluir empresa e todos os acessos</button></div></div><p id="fila-antiga-aviso" class="oculto">Há dados de uma fila offline antiga neste aparelho. Eles foram preservados e não serão enviados automaticamente, pois não registravam o dono da conta.</p></section></main>`);
     suiriEl('conteudo-gestao-compras-contas').insertAdjacentHTML('afterbegin',`
         <section id="comercial-suiri" class="painel-unificado-bloco">
             <div class="comercial-cabecalho">
