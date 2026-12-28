@@ -8,5 +8,5 @@ window.suiriConfig = Object.freeze({
     "quiosqueServidor": false,
     "googleWebClientId": "976827521822-j2ntkpdoc4qt460jgj96g2m1ge1m067k.apps.googleusercontent.com",
     "versaoApp": "4.4.54",
-    "versao": "8857a0e91bd1-0da987786372"
+    "versao": "5623ffc55824-26f7222fd78c"
 });
