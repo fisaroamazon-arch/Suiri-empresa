@@ -210,6 +210,10 @@ jobs:
           assert b'suiri-pedidos-equipe' in z.read('base/assets/public/app-convites.js')
           assert b'Aprovar entrada' in z.read('base/assets/public/app-convites.js')
           assert b'googleSignIn' in z.read('base/assets/public/login-google.js')
+          assert b'Acesso para testadores' in z.read('base/assets/public/experimentar.js')
+          assert b'Escolher outra conta Google' in z.read('base/assets/public/internacional.js')
+          assert b'apresentarPonto' in z.read('base/assets/public/app-operacional.js')
+          assert b'liberarTela' in z.read('base/assets/demo/demo.js')
           assert b'.apps.googleusercontent.com' not in z.read('base/assets/demo/suiri-config.js')
           assert z.read('base/assets/demo/cafe.tgz') and z.read('base/assets/public/icon-512x512.png')
           PY
