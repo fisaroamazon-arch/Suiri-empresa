@@ -25,6 +25,8 @@ export async function query(req){
  const {table,method='select',args=[],filters=[],orders=[],limit,single}=req;const params=[];const add=v=>{params.push(v);return '$'+params.length;};
  const where=[];
  for(const f of filters){
+  // INSERT e UPSERT recebem empresa_id na linha e não têm cláusula WHERE.
+  if(method==='insert'||method==='upsert')break;
   if(f.type==='or'){
    const ors=f.value.split(',').map(x=>{const [c,o,...val]=x.split('.');return escId(c)+(o==='is'?' is '+val.join('.'):' = '+add(val.join('.')));});where.push('('+ors.join(' or ')+')');
   }else if(f.type==='in')where.push(escId(f.col)+'=any('+add(f.value)+')');

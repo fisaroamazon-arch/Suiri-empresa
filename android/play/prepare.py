@@ -129,6 +129,6 @@ shutil.copy(pg/'LICENSE',demo/'pg/LICENSE.txt')
 def fragment(path,a,b=None):
     code=Path('validacao/'+path).read_text()
     return code[code.index(a):code.index(b) if b else None]
-adapter=fragment('test-db.mjs','async function como','if(process.argv')+fragment('dom-backend.mjs','const escId=').replace('export async','async')+fragment('supabase-mock.js','class Query','window.supabase=')
+adapter=fragment('dom-backend.mjs','const escId=').replace('export async','async')+fragment('supabase-mock.js','class Query','window.supabase=')
 (demo/'demo.js').write_text((play/'demo.js').read_text().replace('// ADAPTER',adapter))
 execute('node',play/'seed.mjs',demo)

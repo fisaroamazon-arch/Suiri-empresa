@@ -1805,6 +1805,8 @@ window.iniciarAppSeguro = async function() {
     window.suiriDesenharNav?.();
     document.getElementById('abertura-suiri')?.classList.add('oculto');
     telaLogin?.classList.add('oculto'); telaApp?.classList.remove('oculto');
+    // Não espere a equipe, os avatares e os relatórios para liberar o Livro Ponto.
+    if(typeof window.carregarStatusPonto === 'function') window.carregarStatusPonto();
     window.iniciarNotificacoesSuiri?.();
     document.getElementById('msg-erro')?.classList.add('oculto');
     document.getElementById('vinculo-pendente')?.classList.add('oculto');
@@ -1919,7 +1921,6 @@ window.iniciarAppSeguro = async function() {
 
     if(typeof window.carregarTarefas === 'function') window.carregarTarefas();
     if(typeof window.carregarAvisos === 'function') window.carregarAvisos();
-    if(typeof window.carregarStatusPonto === 'function') window.carregarStatusPonto();
     if(typeof window.carregarPedidosCompra === 'function') window.carregarPedidosCompra();
     if(typeof window.inicializarCardapioConsumo === 'function') window.inicializarCardapioConsumo();
     if(typeof window.verificarContasVencendoHojeGestao === 'function' && podeVerGestao) window.verificarContasVencendoHojeGestao();
@@ -2041,6 +2042,8 @@ if (cliente && cliente.auth) {
             return;
         }
         if (event === 'SIGNED_IN' && session && !window.cadastroEmAndamento) {
+            // O retorno Google já inicia a sessão depois que o SDK libera a autenticação.
+            if (window.suiriGoogle?.ocupado) return;
             if (window.suiriOfflineLocal && !navigator.onLine) return;
             usuarioAtual = session.user;
             setTimeout(() => {

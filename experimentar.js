@@ -97,8 +97,20 @@
     }
     area.replaceChildren();
     area.removeAttribute('style');
-    el('link-alternar-modo').after(area);
-    area.innerHTML='<h2>Conheça o Suíri Empresa</h2><p>Sem CNPJ ou cadastro. Use apenas dados fictícios.</p><div class="teste-perfis"></div>';
+    el('form-login').before(area);
+    const acesso=botao(area,'Acesso para testadores',()=>{
+        const aberto=acesso.getAttribute('aria-expanded')==='true';
+        acesso.setAttribute('aria-expanded',String(!aberto));
+        detalhes.hidden=aberto;
+    });
+    acesso.id='acesso-testadores';
+    acesso.setAttribute('aria-expanded','false');
+    acesso.setAttribute('aria-controls','opcoes-testadores');
+    const detalhes=document.createElement('div');
+    detalhes.id='opcoes-testadores';
+    detalhes.hidden=true;
+    area.append(detalhes);
+    detalhes.innerHTML='<h2>Conheça o Suíri Empresa</h2><p>Sem CNPJ ou cadastro. Use apenas dados fictícios.</p><div class="teste-perfis"></div>';
     const opcoes=area.querySelector('.teste-perfis');
     const status=document.createElement('p');
     status.setAttribute('role','status');
@@ -158,22 +170,22 @@
     }
     if(online){
         const ativo=localStorage.getItem(chave('convidado')+'-ativo')==='1';
-        if(ativo)botao(area,'Retomar como convidado',()=>abrir('convidado'));
+        if(ativo)botao(detalhes,'Retomar como convidado',()=>abrir('convidado'));
         else{
             const convite=document.createElement('div');
             convite.hidden=true;
             convite.innerHTML='<label for="teste-codigo">Código do administrador</label><input id="teste-codigo" spellcheck="false" autocomplete="off" maxlength="19" placeholder="0000 0000 0000 0000">';
-            botao(area,'Tenho um convite',()=>{convite.hidden=!convite.hidden;if(!convite.hidden)el('teste-codigo').focus();});
+            botao(detalhes,'Tenho um convite',()=>{convite.hidden=!convite.hidden;if(!convite.hidden)el('teste-codigo').focus();});
             botao(convite,'Entrar como convidado',()=>{
                 const c=el('teste-codigo').value.toUpperCase().replace(/[\s-]/g,'');
                 if(!/^[A-F0-9]{16}$/.test(c)){status.textContent='Confira os 16 caracteres do convite.';return;}
                 el('teste-codigo').value='';
                 abrir('convidado',c);
             });
-            area.append(convite);
+            detalhes.append(convite);
         }
-        botao(area,'Explorar demonstração local',()=>local('gestao'));
+        botao(detalhes,'Explorar demonstração local',()=>local('gestao'));
         status.textContent='A empresa online fica salva neste aparelho. A demonstração local usa outros dados.';
     }else status.textContent='A mesma empresa fica salva neste aparelho para os dois perfis. Sem sincronização ou notificações remotas.';
-    area.append(status);
+    detalhes.append(status);
 })();

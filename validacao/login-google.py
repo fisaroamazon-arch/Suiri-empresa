@@ -32,7 +32,7 @@ with sync_playwright() as pw:
         def serve(route):
             req = route.request
             u = urlsplit(req.url)
-            if u.hostname == 'localhost':
+            if u.hostname in ('localhost','alternativo.test'):
                 path = u.path.removeprefix('/Suiri-empresa/') or 'index.html'
                 if path == 'suiri-config.js':
                     cfg=json.loads(Path(path).read_text().split('Object.freeze(')[1].split(');')[0])
@@ -60,9 +60,9 @@ with sync_playwright() as pw:
             if u.path.endswith('/suiri_versao'):
                 return reply(4)
             if u.path.endswith('/perfis'):
-                return reply([dict(id=uid,empresa_id='org',is_admin=True)] if mode in ('blocked','allowed') else [])
+                return reply([dict(id=uid,empresa_id='org',is_admin=True)] if mode in ('blocked','allowed','returning') else [])
             if u.path.endswith('/suiri_acesso_empresa_v1'):
-                return reply(dict(usuario_id=uid,empresa_id='org' if mode=='allowed' else 'outra',is_admin=False))
+                return reply(dict(usuario_id=uid,empresa_id='org' if mode in ('allowed','returning') else 'outra',is_admin=False))
             if u.path.endswith('/suiri_regiao_v1'):
                 return route.fulfill(headers=headers,content_type='application/json',body='null')
             if u.path.endswith('/suiri_entrada_equipe_v1'):
@@ -73,13 +73,16 @@ with sync_playwright() as pw:
             return reply([])
         pg.route('**/*',serve)
         pg.route_web_socket('**/*', lambda ws: None)
-        if mode=='native':
+        if mode in ('native','returning'):
             pg.add_init_script("""window.SuiriAndroidNative=new Proxy({
               googleSignIn:(id,hash)=>{window.attempt={id,hash}}
             },{get:(o,k)=>o[k]||(()=>false)})""")
-        pg.goto(base+('#convite='+'a'*64 if mode=='invite' else ''))
+        pg.goto((base.replace('localhost','alternativo.test') if mode=='alias' else base)+('#convite='+'a'*64 if mode=='invite' else ''))
         return pg,calls
-    for mode in ['web','blocked','denied','invite','native','allowed','legado']:
+    for mode in ['web','alias','blocked','denied','invite','native','allowed','returning','legado']:
+        user['identities']=[dict(provider='google')]
+        if mode=='returning':
+            user['identities'].insert(0,dict(provider='email'))
         pg,calls = start(mode)
         pg.wait_for_selector('#google-suiri')
         if mode=='web':
@@ -92,7 +95,7 @@ with sync_playwright() as pw:
             pg.click('#google-suiri')
             assert 'internet' in pg.inner_text('#msg-erro') and not calls
             pg.context.set_offline(False)
-        if mode=='native':
+        if mode in ('native','returning'):
             pg.click('#google-suiri')
             pg.wait_for_function('window.attempt')
             pg.evaluate("suiriGoogleResultado('errado','ignorar')")
@@ -105,7 +108,7 @@ with sync_playwright() as pw:
             pg.evaluate('suiriGoogleResultado(attempt.hash,null)')
             pg.wait_for_selector('#msg-erro:visible')
         pg.click('#google-suiri')
-        if mode=='native':
+        if mode in ('native','returning'):
             pg.wait_for_function('window.suiriGoogleResultado !== undefined')
             pg.evaluate("suiriGoogleResultado(attempt.hash,'id-token')")
         if mode=='denied':
@@ -117,16 +120,18 @@ with sync_playwright() as pw:
             if mode=='invite':
                 pg.wait_for_selector('#suiri-convite-conta:visible')
                 assert not any(p.endswith('/perfis') for p,q,d in calls)
-            elif mode in ('web','native'):
+            elif mode in ('web','alias','native'):
                 pg.wait_for_selector('#global-referencia:visible')
                 assert pg.is_hidden('#tela-app') and pg.input_value('#global-tipo')=='equipe'
                 assert pg.is_hidden('#global-pais') and pg.is_hidden('#global-registro')
+                assert 'pessoa@example.test' in pg.inner_text('#global-suiri')
+                assert pg.get_by_text('Escolher outra conta Google').is_visible()
                 pg.fill('#global-referencia','SUI-12AB-3456CD')
                 pg.click('#global-suiri button[type=submit]')
                 pg.wait_for_function("document.querySelector('#global-suiri [role=status]').textContent.includes('administrador receberá')")
                 assert not any(p.endswith('/suiri_vincular_empresa') for p,q,d in calls)
                 assert pg.is_hidden('#tela-app')
-            elif mode=='allowed':
+            elif mode in ('allowed','returning'):
                 pg.wait_for_selector('#tela-app:not(.oculto)',state='attached')
                 assert pg.evaluate("empresaAtualId==='org' && perfilAtual.is_admin===false")
             else:
@@ -134,7 +139,7 @@ with sync_playwright() as pw:
                 assert pg.is_hidden('#tela-app') and pg.is_visible('#vinculo-pendente')==(mode!='blocked')
                 if mode=='legado':assert 'Conta Google conectada' in pg.inner_text('#msg-erro')
             (params,body), = [(q,d) for p,q,d in calls if p.endswith('/token')]
-            if mode=='native':
+            if mode in ('native','returning'):
                 assert params['grant_type']==['id_token'] and body['provider']=='google'
                 assert body['id_token']=='id-token' and pg.evaluate('attempt.id===suiriConfig.googleWebClientId')
                 assert hashlib.sha256(body['nonce'].encode()).hexdigest()==pg.evaluate('attempt.hash')
@@ -145,6 +150,14 @@ with sync_playwright() as pw:
                 assert params['grant_type']==['pkce'] and body['auth_code']=='mock'
                 assert query['code_challenge']==[b64(hashlib.sha256(body['code_verifier'].encode()).digest())]
                 assert pg.url==base and not pg.evaluate("Object.keys(sessionStorage).some(x=>x.includes('suiri-google'))")
+        if mode=='returning':
+            # A verificação de acesso também roda em segundo plano. A versão é consultada uma vez por abertura.
+            assert sum(p.endswith('/suiri_versao') for p,q,d in calls)==1
+            assert any(p.endswith('/suiri_acesso_empresa_v1') for p,q,d in calls)
+            pg.reload()
+            pg.wait_for_selector('#tela-app:not(.oculto)',state='attached')
+            assert pg.evaluate("empresaAtualId==='org' && perfilAtual.is_admin===false")
+            assert sum(p.endswith('/token') for p,q,d in calls)==1
         assert not errors,errors
         pg.close()
         print('OK',mode)

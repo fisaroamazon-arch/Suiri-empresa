@@ -41,13 +41,32 @@
     }
     await db.exec("set timezone to 'America/Sao_Paulo'");
   })();
+  // Uma transação por operação. O perfil autenticado vale apenas nesta transação.
+  async function como(banco,id,sql,params=[]){
+    return banco.transaction(tx=>executarComo(tx,id,sql,params));
+  }
+  async function executarComo(tx,id,sql,params){
+    await tx.query("select set_config('request.jwt.claim.sub',$1,true)",[id]);
+    await tx.exec('set local role authenticated');
+    return tx.query(sql,params);
+  }
   // ADAPTER
   const unavailable=async()=>({data:null,error:{message:'Recurso externo indisponível na demonstração.'}});
   let queue=Promise.resolve();
+  // O PostgreSQL da demonstração roda na mesma thread da interface.
+  // Ceder entre consultas mantém a ordem e não interrompe transações.
+  let inicioLote=performance.now();
+  async function liberarTela(){
+    if(performance.now()-inicioLote<12)return;
+    if(window.scheduler?.yield)await window.scheduler.yield();
+    else await new Promise(resolve=>setTimeout(resolve,0));
+    inicioLote=performance.now();
+  }
   const qaFetch=(path,req)=>{
     const run=async()=>{
       try {
         await ready;
+        await liberarTela();
         if(path==='adicionar'){
           const gestor=(await db.query('select empresa_id from public.perfis where id=$1 and is_admin',[user.id])).rows[0];
           if(!gestor) throw Error('Apenas a gestão pode criar perfis.');
@@ -55,15 +74,18 @@
           const n=(await db.query('select count(*) n from public.perfis')).rows[0].n;
           if(n>=16) throw Error('A demonstração já tem 16 pessoas.');
           const id=crypto.randomUUID();
-          await db.exec('begin');
-          try {
-            await db.query('insert into auth.users(id,email) values($1,$2)',[id,id+'@example.invalid']);
-            await como(db,id,'select suiri_vincular_empresa($1,$2,$3)',[empresa.cnpj,req.nome,'{}']);
-            await db.exec('commit');
-          } catch(e){await db.exec('rollback');throw e;}
+          await db.transaction(async tx=>{
+            await tx.query('insert into auth.users(id,email) values($1,$2)',[id,id+'@example.invalid']);
+            await executarComo(tx,id,'select suiri_vincular_empresa($1,$2,$3)',[empresa.cnpj,req.nome,'{}']);
+          });
+          await db.close();
           return {data:true};
         }
-        if(path==='query')return await query({...req,user:user.id});
+        if(path==='query'){
+          const resposta=await query({...req,user:user.id});
+          if(req.table==='livro_ponto' && req.method!=='select')await db.syncToFs();
+          return resposta;
+        }
         if(path!=='rpc')return unavailable();
         const entries=Object.entries(req.params||{});
         const args=entries.map(([key],i)=>escId(key)+'=> $'+(i+1)).join(',');

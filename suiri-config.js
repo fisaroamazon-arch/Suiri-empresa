@@ -8,6 +8,6 @@ window.suiriConfig = Object.freeze({
     "quiosqueServidor": false,
     "googleWebClientId": "976827521822-j2ntkpdoc4qt460jgj96g2m1ge1m067k.apps.googleusercontent.com",
     "versaoApp": "4.4.55",
-    "versao": "hotfix-entrada-20261228"
+    "versao": "google-ponto-20261230"
 });
 

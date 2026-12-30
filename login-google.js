@@ -55,7 +55,13 @@
     }
     async function web() {
         const target = new URL(cfg.siteAuth);
-        if (target.protocol !== 'https:' || target.origin !== location.origin) throw Error();
+        if (target.protocol !== 'https:') throw Error();
+        // O verificador PKCE precisa nascer na mesma origem que receberá o retorno.
+        if (target.origin !== location.origin) {
+            target.searchParams.set('entrarGoogle', '1');
+            location.assign(target.href);
+            return;
+        }
         const {data, error} = await webAuth().signInWithOAuth({
             provider: 'google', options: {
                 redirectTo: target.href, queryParams: {prompt: 'select_account'}, skipBrowserRedirect: true
@@ -72,9 +78,21 @@
         const query = url.searchParams;
         const code = query.get('code');
         const err = query.has('error') || new URLSearchParams(url.hash.slice(1)).has('error');
+        if (!code && !err && query.get('entrarGoogle') === '1'
+            && new URL(cfg.siteAuth).origin === url.origin) {
+            history.replaceState(history.state, '', url.pathname);
+            busy(true);
+            try { await web(); }
+            catch { busy(false); failure(); }
+            return false;
+        }
         if (!code && !err) return true;
         try {
-            if (!sessionStorage.getItem(verifier)) return true;
+            if (!sessionStorage.getItem(verifier)) {
+                if (!code) return true;
+                history.replaceState(history.state, '', url.pathname);
+                throw Error();
+            }
             history.replaceState(history.state, '', url.pathname);
             busy(true);
             if (err) throw Error();
@@ -108,7 +126,8 @@
             if (token === '') return; // Conta não escolhida.
             if (typeof token !== 'string') throw Error();
             const {data, error} = await cliente.auth.signInWithIdToken({provider: 'google', token, nonce});
-            if (error || !data?.session) throw Error();
+            if (error || !data?.session?.user) throw Error();
+            return data.session.user;
         } finally {
             clearTimeout(timer);
             delete window.suiriGoogleResultado;
@@ -121,11 +140,16 @@
         el('senha').value = '';
         busy(true);
         try {
-            if (native) await android();
-            else { await web(); return; }
+            if (!native) { await web(); return; }
+            const user = await android();
+            if (user && !sessaoSuiriRecarregando) {
+                usuarioAtual = user;
+                window.suiriAparencia?.preparar(user);
+                await window.iniciarApp();
+            }
         } catch { failure(); }
         busy(false);
     };
     window.addEventListener('pageshow', event => { if (event.persisted && !native) busy(false); });
-    window.suiriGoogle = {retorno, get ocupado() { return button.disabled; }};
+    window.suiriGoogle = {retorno, entrar: button.onclick, get ocupado() { return button.disabled; }};
 })();

@@ -177,7 +177,9 @@ window.atualizarVisibilidadePonto = function(saidaPendente = false) {
     document.getElementById('btn-ponto-encerrar-anterior')?.classList.toggle('oculto', !(dispensado && aberto && !saidaPendente));
 };
 
+let leituraPonto = 0;
 window.carregarStatusPonto = async function() {
+    const leitura = ++leituraPonto;
     const uid = usuarioAtual?.id;
     const empresa = empresaAtualId;
     if (!uid || !empresa) return;
@@ -189,6 +191,7 @@ window.carregarStatusPonto = async function() {
             : null
     ]);
     if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
+    if (leitura !== leituraPonto) return;
     if (typeof regra?.data?.suiri_livre_ponto === 'boolean') perfilAtual.suiri_livre_ponto = regra.data.suiri_livre_ponto;
     window.atualizarVisibilidadePonto();
     const {data: dadosServidor, error: erroPonto} = ponto;
@@ -201,6 +204,11 @@ window.carregarStatusPonto = async function() {
         if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
         if (turnoAnterior?.[0]?.horario_entrada) data = turnoAnterior;
     }
+    if (leitura !== leituraPonto) return;
+    return apresentarPonto(uid, empresa, hoje, data, erroPonto, leitura);
+};
+
+async function apresentarPonto(uid, empresa, hoje, data, erroPonto, leitura) {
     const filaPonto=window.obterFilaOffline();
     const entradaPendente=filaPonto.filter(i=>i.tipo==='ponto' && i.payload.data_registro===hoje).at(-1)?.payload;
     if(entradaPendente){
@@ -285,6 +293,7 @@ window.carregarStatusPonto = async function() {
             data_registro: hoje,
             status_turno: 'folga'
         }]);
+        if (leitura !== leituraPonto || usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
         statusPonto.innerHTML = `<span style="color:var(--cor-sucesso); font-weight:700;">Dia de Descanso (Folga Semanal Fixa)</span>`;
         registroPontoAtual = { status_turno: 'folga' };
     } else {
@@ -336,7 +345,8 @@ async function registrarPonto(evento, saida) {
     const registro = registroPontoAtual;
     if (!uid || !empresa || (saida && (registro?.perfil_id !== uid
         || String(registro.empresa_id) !== String(empresa)))) return;
-    if (!saida && perfilAtual?.suiri_livre_ponto === false) return;
+    if (botao.disabled || (!saida && (perfilAtual?.suiri_livre_ponto === false ||
+        (registro?.horario_entrada && !registro.horario_saida)))) return;
 
     if (!await confirmarOperacaoSuiri(
         saida ? 'Tem certeza que quer sair do turno?' : 'Tem certeza que quer entrar no turno?',
@@ -346,48 +356,62 @@ async function registrarPonto(evento, saida) {
     )) return;
     if (usuarioAtual?.id !== uid || empresaAtualId !== empresa || registroPontoAtual?.id !== registro?.id) return;
     await suiriExecutar(botao, async () => {
-        const atualizada = !navigator.onLine || await window.carregarDadosEmpresa();
-        if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
-        if(!atualizada) throw new Error('Não foi possível confirmar a área de ponto. Atualize a conexão e tente novamente.');
-        const localizacao = await obterLocalizacaoPonto();
-        if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
+        const texto = botao.textContent;
+        try {
+            botao.textContent = 'Verificando empresa…';
+            const atualizada = !navigator.onLine || await window.carregarDadosEmpresa();
+            if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
+            if(!atualizada) throw new Error('Não foi possível confirmar a área de ponto. Atualize a conexão e tente novamente.');
+            if (dadosEmpresaAtual?.ponto_raio_m) botao.textContent = 'Obtendo localização…';
+            const localizacao = await obterLocalizacaoPonto();
+            if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
 
-        const agora = new Date().toISOString();
-        if (!saida) {
-            const payload = {
-                perfil_id: uid,
-                empresa_id: empresa,
-                data_registro: window.dataLocal(new Date(agora)),
-                status_turno: 'presente',
-                horario_entrada: agora,
-                ...localizacao
-            };
-            const res = await window.executarOuOffline('ponto', payload, () => cliente.from('livro_ponto').insert([payload]));
+            if (registroPontoAtual?.id !== registro?.id || (!saida && perfilAtual?.suiri_livre_ponto === false)) return;
+            botao.textContent = 'Registrando ponto…';
+            const agora = new Date().toISOString();
+            let confirmado;
+            if (!saida) {
+                const payload = {
+                    perfil_id: uid,
+                    empresa_id: empresa,
+                    data_registro: window.dataLocal(new Date(agora)),
+                    status_turno: 'presente',
+                    horario_entrada: agora,
+                    ...localizacao
+                };
+                const res = await window.executarOuOffline('ponto', payload, () => cliente.from('livro_ponto').insert([payload]).select('*').single());
+                if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
+                if (res?.error) throw new Error('Não foi possível registrar a entrada: ' + res.error.message);
+                confirmado = res?.data;
+                window.somIniciarTarefa();
+                mostrarMensagemDeEntrada(payload.data_registro, res.offline);
+            } else {
+                const ehFreelance = perfilAtual?.tipo_contrato === 'freelance';
+                const payload = {
+                    id: registro.id,
+                    entrada_operacao: registro.suiri_operacao_id || null,
+                    horario_saida: agora,
+                    status_turno: ehFreelance ? 'aguardando_aprovacao_diaria' : 'presente',
+                    ...localizacao
+                };
+                const res = await window.executarOuOffline('ponto_update', payload, () => window.enviarSaidaPonto(payload));
+                if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
+                if (res?.error) throw new Error('Não foi possível registrar a saída: ' + res.error.message);
+                window.suiriTurno?.encerrar(uid,empresa);
+                window.somConcluirTarefa();
+                window.mostrarToast(res.offline ? 'Saída salva no aparelho. Aguardando sincronização.'
+                    : ehFreelance ? 'Turno encerrado. Diária submetida à aprovação.' : 'Saída registrada.');
+            }
+            document.getElementById('cartao-registro-ponto').open = false;
+            // A própria gravação já retorna o turno. Descarte leituras anteriores à confirmação.
+            if (confirmado?.id && confirmado.perfil_id === uid && String(confirmado.empresa_id) === String(empresa)
+                && confirmado.data_registro === window.dataLocal()) {
+                await apresentarPonto(uid, empresa, confirmado.data_registro, [confirmado], null, ++leituraPonto);
+            } else await window.carregarStatusPonto();
             if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
-            if (res?.error) throw new Error('Não foi possível registrar a entrada: ' + res.error.message);
-            window.somIniciarTarefa();
-            mostrarMensagemDeEntrada(payload.data_registro, res.offline);
-        } else {
-            const ehFreelance = perfilAtual?.tipo_contrato === 'freelance';
-            const payload = {
-                id: registro.id,
-                entrada_operacao: registro.suiri_operacao_id || null,
-                horario_saida: agora,
-                status_turno: ehFreelance ? 'aguardando_aprovacao_diaria' : 'presente',
-                ...localizacao
-            };
-            const res = await window.executarOuOffline('ponto_update', payload, () => window.enviarSaidaPonto(payload));
-            if (usuarioAtual?.id !== uid || empresaAtualId !== empresa) return;
-            if (res?.error) throw new Error('Não foi possível registrar a saída: ' + res.error.message);
-            window.suiriTurno?.encerrar(uid,empresa);
-            window.somConcluirTarefa();
-            window.mostrarToast(res.offline ? 'Saída salva no aparelho. Aguardando sincronização.'
-                : ehFreelance ? 'Turno encerrado. Diária submetida à aprovação.' : 'Saída registrada.');
-        }
-        document.getElementById('cartao-registro-ponto').open = false;
-        await window.carregarStatusPonto();
-        if (saida && typeof window.carregarAvisos === 'function') window.carregarAvisos();
-        if (typeof window.carregarPainelAoVivo === 'function') window.carregarPainelAoVivo();
+            if (saida && typeof window.carregarAvisos === 'function') window.carregarAvisos();
+            if (typeof suiriTelaAtual !== 'undefined' && suiriTelaAtual === 'painel') window.carregarPainelAoVivo?.();
+        } finally { botao.textContent = texto; }
     });
 }
 

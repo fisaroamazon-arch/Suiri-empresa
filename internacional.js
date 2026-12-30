@@ -55,6 +55,20 @@ function abrir(user){
     function action(key,kind='button'){
         const b=make('button',t(key));b.type=kind;b.className=kind==='submit'?'btn-principal':'btn-secundario';form.append(b);return b;
     }
+    if(window.suiriGoogle && (user.app_metadata?.provider==='google' || user.identities?.some(i=>i.provider==='google'))){
+        const aviso=make('p', 'A conta '+(user.email || 'Google')+' ainda não está vinculada a uma empresa. Já tem cadastro? Escolha o mesmo e-mail que usou no Suíri.');
+        const trocar=action('Escolher outra conta Google');
+        form.prepend(aviso);
+        trocar.onclick=async()=>{
+            if(busy || !current())return;
+            busy=true;
+            trocar.disabled=true;
+            try{
+                await window.suiriGoogle.entrar();
+                if(current() && !el('msg-erro').classList.contains('oculto')) aviso.textContent=el('msg-erro').textContent;
+            }finally{busy=false;trocar.disabled=false}
+        };
+    }
     const type=list('Como você vai usar o Suíri?','tipo',[
         ['equipe',t('Entrar em uma equipe')],['empresa',t('Criar uma empresa')],['autonomo',t('Trabalhar por conta própria')],['convite',t('Entrar por convite')]]);
     type.parentNode.firstChild.hidden=true;type.setAttribute('aria-label',title.textContent);
