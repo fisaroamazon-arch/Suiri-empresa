@@ -6,6 +6,7 @@ on:
       - .github/workflows/android-4.4.57.yml
       - validacao/codigo-empresa.py
       - validacao/test-convites.mjs
+      - validacao/test-familia.mjs
       - validacao/turno-rapido.py
 permissions:
   contents: read

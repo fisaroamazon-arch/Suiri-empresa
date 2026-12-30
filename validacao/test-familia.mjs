@@ -137,7 +137,21 @@ for(const tipo of ['uuid','bigint']){
         const semana=await trocar('sincronizar',{},hash3);
         assert.ok(!semana.dias&&!semana.financeiro&&!semana.missoes&&!semana.folgas);
         const ref=semana.semanas.find(s=>s.inicio<=datas.ontem && s.fim>=datas.ontem);
-        assert.deepEqual(Object.keys(ref).sort(),['fim','inicio','missoes_concluidas','parcial','segundos_trabalhados']);
+        // A semana de referência pode cruzar o fim do mês ou do ano.
+        const camposDaSemana=['fim','inicio','missoes_concluidas','parcial','segundos_trabalhados'];
+        const mesesDaSemana=[ref.inicio.slice(0,7),ref.fim.slice(0,7)];
+        if(mesesDaSemana[0]!==mesesDaSemana[1]){
+            camposDaSemana.push('por_mes');
+            assert.ok(Object.hasOwn(ref.por_mes,datas.ontem.slice(0,7)));
+            for(const [mes,parte] of Object.entries(ref.por_mes)){
+                assert.ok(mesesDaSemana.includes(mes));
+                assert.deepEqual(Object.keys(parte).sort(),['missoes_concluidas','segundos_trabalhados']);
+            }
+            for(const campo of ['missoes_concluidas','segundos_trabalhados']){
+                assert.equal(Object.values(ref.por_mes).reduce((n,p)=>n+(p[campo]??0),0),ref[campo]);
+            }
+        }
+        assert.deepEqual(Object.keys(ref).sort(),camposDaSemana.sort());
         assert.deepEqual([ref.segundos_trabalhados,ref.missoes_concluidas],[5400,2]);
         assert.ok(semana.semanas[0].parcial);
         assert.deepEqual((await pref(eu)).resumo_semanal,semana.semanas.slice(0,2));
