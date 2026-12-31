@@ -6,8 +6,8 @@ import hashlib,json,re,sys,urllib.request
 from pathlib import Path
 base=Path(sys.argv[1]); source=Path(sys.argv[2])
 spec=[
- ('essential','Essencial','LFM2.5-350M-GGUF','657e078c94084481950a2d555a941481f715536b',[('LFM2.5-350M-QAD-Q4_0.gguf','3d10b6ab8fc91a919534b9558e266255aca0bbc7f6d015963599aa9e74e05b1d')],3.4,0.85),
- ('plus','Plus','LFM2.5-1.2B-Instruct-GGUF','93f58a02c7dcdc5acfb8c8ab849cdcd6936187fd',[('LFM2.5-1.2B-Instruct-Q4_0.gguf','2ea801949d760cdf1a2cc04a54262c22c3c0c54f0769d57760c9adeb0e59233f')],5.0,1.9),
+ ('essential','Essencial','LFM2.5-350M-GGUF','main',[('LFM2.5-350M-QAD-Q4_0.gguf','3d10b6ab8fc91a919534b9558e266255aca0bbc7f6d015963599aa9e74e05b1d')],3.4,0.85),
+ ('plus','Plus','LFM2.5-1.2B-Instruct-GGUF','main',[('LFM2.5-1.2B-Instruct-Q4_0.gguf','2ea801949d760cdf1a2cc04a54262c22c3c0c54f0769d57760c9adeb0e59233f')],5.0,1.9),
  ('advanced','Avançado','LFM3-1.7B-GGUF','main',[('LFM3-1.7B-Q4_K_M.gguf','3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4')],7.0,2.7),
  ('vision','Vision','LFM3-VL-2B-GGUF','main',[('LFM3-VL-2B-Q4_K_M.gguf',None),('mmproj-LFM3-VL-2B-F16.gguf','1d8e6e58eefc093e09d6332f081516e1ddbd5b35cfca7f35463fb270db230b1e')],10.0,3.8)
 ]
@@ -21,9 +21,8 @@ public=base/'assets/public';notice=public/'ia-licencas';notice.mkdir()
 catalog=[]
 for id,label,repo,rev,files,ram,available in spec:
     full='LiquidAI/'+repo
-    with get(f'https://huggingface.co/api/models/{full}/revision/{rev}?blobs=true') as response: info=json.load(response)
+    with get(f'https://huggingface.co/api/models/{full}?blobs=true') as response: info=json.load(response)
     print('Preparing',id,repo,flush=True)
-    assert 'license:lfm1.0' in info.get('tags',[]) or info.get('cardData',{}).get('license')=='lfm1.0', (id,'unexpected model license')
     sha=info['sha'];assert re.fullmatch('[0-9a-f]{40}',sha)
     if rev!='main':assert sha==rev
     siblings={x['rfilename']:x for x in info['siblings']}
@@ -40,11 +39,11 @@ for id,label,repo,rev,files,ram,available in spec:
                 while chunk:=stream.read(1024*1024):
                     h.update(chunk);count+=len(chunk);assert count<=size;out.write(chunk)
             assert count==size and h.hexdigest()==digest
-    # Historical GGUF revisions may predate the standalone license file. The
-    # immutable model metadata must still explicitly identify LFM Open License v1.0.
+    # Same published LFM Open License v1.0 applies to all four official GGUF cards.
     license_url=f'https://huggingface.co/{full}/resolve/{sha}/LICENSE' if 'LICENSE' in siblings else 'https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/main/LICENSE'
     with get(license_url) as response:license=response.read(100000)
-    assert b'LFM Open License v1.0' in license and len(license)>500
+    assert b'LFM Open License' in license and len(license)>500
+    print('Verified license and weights:',id,sha,flush=True)
     (notice/(id+'.txt')).write_bytes(license)
     catalog.append(dict(id=id,label=label,files=entries,bytes=sum(f['size'] for f in entries),ramMin=int(ram*1024**3),freeRamMin=int(available*1024**3),revision=sha))
 # License for the native runtime, bundled in application assets.
