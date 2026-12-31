@@ -25,7 +25,7 @@
     <link rel="stylesheet" href="android/android-web.css?v=google-ponto-20261230">
     <link rel="stylesheet" href="convivencia.css?v=google-ponto-20261230">
     <link rel="stylesheet" href="internacional.css?v=google-ponto-20261230">
-</head>
+<link rel="stylesheet" href="app-liquid.css?v=ia-58"></head>
 <body>
     <dialog id="config-visual" aria-labelledby="config-visual-titulo"><div class="suiri-dialog-cabecalho"><h2 id="config-visual-titulo">Aparência</h2><button type="button" id="fechar-aparencia-login" aria-label="Fechar configurações">×</button></div><label class="opcao-tema" for="tema-interface"><span>Modo de cor</span><select id="tema-interface"><option value="sistema">Automático</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>
         <div class="suiri-visual-ajustes" id="visual-login">
@@ -198,7 +198,7 @@
             <button type="button" class="turno-voltar" onclick="alternarTelas('operacao')" hidden>Missão</button>
             <button type="button" data-turno="avisos">Avisos</button>
             <button type="button" data-turno="solicitacoes">Solicitações</button>
-            <button id="suiri-atualizar-dados" type="button" class="btn-atualizar-topo" aria-label="Atualizar dados agora"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg></button>
+            <button type="button" id="lia-launch" hidden aria-label="Abrir assistente Suíri IA">✦ IA</button><button id="suiri-atualizar-dados" type="button" class="btn-atualizar-topo" aria-label="Atualizar dados agora"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg></button>
         </div>
         <button type="button" id="suiri-missao-rapida" class="btn-secundario" hidden>
             <span class="suiri-missao-avatar" aria-hidden="true"></span>
@@ -941,7 +941,7 @@
                 <div id="suiri-central-visoes" class="central-visoes" hidden><button type="button" data-central-visao="empresa" aria-pressed="true">Empresa</button><button type="button" data-central-visao="pessoal" aria-pressed="false">Minha jornada</button></div>
                 <section id="suiri-inteligente" class="suiri-inteligente" hidden aria-labelledby="intel-titulo">
                     <header class="central-cabecalho"><h4 id="intel-titulo">Suíri Inteligente</h4>
-                        <p id="intel-estado" class="intel-evidencia" role="status"></p>
+                        <button type="button" class="btn-secundario" id="lia-central" hidden>Conversar com o Suíri</button><p id="intel-estado" class="intel-evidencia" role="status"></p>
                     </header>
                     <div id="intel-dados" class="intel-grid" role="group" aria-label="Filtrar por prioridade"></div>
                     <div id="intel-lista"></div>
@@ -1760,7 +1760,7 @@
             <button type="button" id="suiri-menu-ranking" data-suiri-menu-acao="ranking" aria-haspopup="dialog" aria-controls="suiri-desempenho"><span aria-hidden="true">♜</span><span>Ranking</span></button>
             <button type="button" id="suiri-menu-empresa" data-tela-suiri="empresa" aria-controls="conteudo-minha-empresa" hidden><span aria-hidden="true">▥</span><span>Minha empresa</span></button>
             <button type="button" id="suiri-menu-ajustes" data-suiri-menu-acao="configuracoes" aria-controls="suiri-menu-configuracoes" aria-expanded="false"><span aria-hidden="true">☷</span><span>Ajustes</span></button>
-            <div id="suiri-menu-configuracoes" aria-label="Seções de Ajustes" hidden></div>
+            <div id="suiri-menu-configuracoes" aria-label="Seções de Ajustes" hidden></div><button type="button" id="lia-config" hidden>Inteligência artificial</button>
             <label id="inicio-preferencia" hidden>Tela inicial<select id="inicio-tela" data-suiri-nativo></select></label>
         </div>
     </dialog>
@@ -1885,6 +1885,16 @@
         }
     </script>
     <script src="navegacao-android.js?v=google-ponto-20261230"></script>
+<dialog class="lia-dialog" id="lia-dialog" aria-labelledby="lia-title">
+<header><div><h2 id="lia-title">Suíri Inteligente</h2><p>Assistente da empresa</p></div><button type="button" id="lia-close" aria-label="Fechar">×</button></header>
+<div class="lia-body"><p class="lia-note">Consultas utilizam os dados autorizados do sistema. Conversa e interpretação de imagens são locais; resultados de IA precisam de conferência.</p>
+<label for="lia-input">Como posso ajudar?</label><textarea id="lia-input" maxlength="3000" rows="3" placeholder="Quando Maria realizou a limpeza?"></textarea>
+<div class="lia-quick"><button type="button" data-lia-example="tarefas pendentes">Missões</button><button type="button" data-lia-example="turnos abertos">Livro ponto</button><button type="button" data-lia-example="compras pendentes">Compras</button><button type="button" data-lia-example="contas a pagar">Contas</button></div>
+<button class="btn-principal" type="button" id="lia-send">Enviar</button>
+<p id="lia-result" aria-live="polite" role="status"></p><button class="btn-principal" type="button" id="lia-review" hidden>Conferir rascunho no formulário</button>
+<details><summary>Vision · analisar imagem</summary><p>Selecione uma foto. Nenhuma imagem será enviada à nuvem por este assistente.</p><input id="lia-image" type="file" accept="image/*"><button type="button" id="lia-vision-run" class="btn-secundario">Analisar imagem localmente</button><div class="lia-vision"><article><strong>Cupons fiscais</strong><small>Produtos, valores e estabelecimento.</small></article><article><strong>Contas e boletos</strong><small>Vencimentos e valores.</small></article><article><strong>Anotações</strong><small>Listas de compras e tarefas.</small></article><article><strong>Relatórios</strong><small>Tabelas e informações visuais.</small></article></div></details>
+<details id="lia-settings"><summary>Configurações da IA</summary><p id="lia-device">Consultando dispositivo…</p><label for="lia-preference">Modelo textual</label><select id="lia-preference"><option value="auto">Automático (recomendado)</option><option value="essential">Essencial</option><option value="plus">Plus</option><option value="advanced">Avançado</option><option value="off">Desligado</option></select><p class="lia-note">Essencial é a reserva econômica; Vision é independente. Baixe somente os modelos necessários em Wi-Fi. O modelo Essencial é entregue via Google Play após a instalação.</p><p id="lia-progress" role="status"></p><button id="lia-cancel" type="button" hidden>Cancelar operação</button><div id="lia-models"></div><p class="lia-note">Modelos Liquid AI, licença LFM Open License 1.0. Empresas acima do limite comercial precisam de licença paga. <a href="https://www.liquid.ai/lfm-license" target="_blank" rel="noopener">Termos da licença</a>. Interface e pesos em fase de teste.</p></details>
+</div></dialog><script src="app-liquid.js?v=ia-58"></script>
 </body>
 </html>
 

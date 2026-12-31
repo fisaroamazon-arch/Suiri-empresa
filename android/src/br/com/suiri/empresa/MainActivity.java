@@ -69,6 +69,7 @@ public final class MainActivity extends Activity {
 
     private WebView web;
     private OfflineAccess offlineAccess;
+    private LocalAi liquid;
     private FrameLayout root;
     private PermissionRequest cameraRequest;
     private GeolocationPermissions.Callback locationCallback;
@@ -87,6 +88,7 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         offlineAccess = new OfflineAccess(this);
+        liquid = new LocalAi(this);
         notifications = getSystemService(NotificationManager.class);
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel legacy = notifications.getNotificationChannel(LEGACY_CHANNEL);
@@ -149,6 +151,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onStop() {
+        if (liquid != null) liquid.clear();
         PushSession.detach(this);
         super.onStop();
         if (offlineAccess != null) offlineAccess.hideVisible();
@@ -701,7 +704,18 @@ public final class MainActivity extends Activity {
         return false;
     }
 
+    @Override protected void onDestroy() {
+        if(liquid!=null)liquid.close();
+        super.onDestroy();
+    }
     private final class NativeBridge {
+        @JavascriptInterface public String liquidStatus(){return liquid.status();}
+        @JavascriptInterface public boolean liquidAsk(String model,String prompt,String img,String id){return id!=null&&id.matches("[a-f0-9-]{36}")&&liquid.ask(model,prompt,img,id);}
+        @JavascriptInterface public boolean liquidFetch(String model,String id){return id!=null&&id.matches("[a-f0-9-]{36}")&&liquid.fetch(model,id);}
+        @JavascriptInterface public boolean liquidRemove(String model){return liquid.remove(model);}
+        @JavascriptInterface public String liquidTake(String id){return liquid.take(id);}
+        @JavascriptInterface public void liquidCancel(){liquid.cancel();}
+        @JavascriptInterface public void liquidClear(){liquid.clear();}
         @JavascriptInterface public void googleSignIn(String clientId, String nonce) {
             runOnUiThread(() -> {
                 if (web.getUrl() == null || !isLocal(Uri.parse(web.getUrl())) || isFinishing()
