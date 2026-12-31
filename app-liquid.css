@@ -66,3 +66,10 @@ html[data-tema=escuro] #lia-dialog,html[data-tema=escuro] :is(#lia-launch,#lia-c
 #lia-dialog #lia-diagnostic{font-size:14px;overflow-wrap:anywhere;background:var(--iasoft);padding:10px;border-radius:12px}
 #lia-dialog input[type=file]{max-width:100%;color:inherit}
 @media(max-width:370px){#lia-dialog .lia-tabs button{flex-direction:column;font-size:12px}#lia-dialog .lia-body{padding:15px 12px}#lia-dialog .lia-quick button{font-size:13px;padding:8px}#lia-dialog .lia-head{padding:10px 12px}}
+/* Evita o contraste intermediário da animação global ao trocar de tema. */
+#lia-dialog :is(button,textarea,select){transition:none}
+#lia-dialog textarea{resize:none;background:var(--iabg);color:var(--iaink);margin-bottom:6px}
+#lia-dialog textarea::placeholder{opacity:1}
+html[data-tema=escuro] #lia-dialog .lia-quick button{background:#203d39;color:#f4fffb;border-color:#507369}
+#lia-dialog #lia-use{color:white;background:#00674f}
+#lia-dialog .lia-tabs [aria-pressed=true]{box-shadow:0 1px 4px #051b2033,inset 0 -2px var(--ia)}

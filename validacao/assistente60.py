@@ -15,6 +15,11 @@ async def main():
   await page.evaluate("""()=>{window.usuarioAtual={id:'u'};window.perfilAtual={id:'u',empresa_id:'e',is_admin:true};window.empresaAtualId='e';window.podeSuiri=()=>true;window.suiriConfig={};window.SuiriAndroidNative={liquidClear(){},voiceStop(){},voiceTake(){return ''},voiceStatus(){return '{"phase":"idle"}'},liquidStatus(){return JSON.stringify({engine:true,free:47e9,wifi:false,online:true,ram:12e9,models:['essential','plus','advanced','vision'].map((id,i)=>({id,installed:i===0,mb:[219,730,1150,1420][i],compatible:true}))})},liquidDownload(id,key,paid){window.call=[id,paid];return true;},liquidTake(){return '{"answer":"ok"}'}}}""")
   await page.add_script_tag(path='app-liquid.js')
   await page.click('#lia-launch')
+  await page.fill('#lia-input','Leia a foto deste boleto')
+  assert 'Vision' in await page.inner_text('#lia-pick')
+  await page.click('#lia-use')
+  assert await page.is_visible('#lia-get-vision')
+  await page.click('[data-page=chat]')
   await page.fill('#lia-input','Compare dois planos de atendimento')
   await page.wait_for_timeout(200)
   await page.screenshot(path='chat60.png')
@@ -36,6 +41,7 @@ async def main():
   assert await page.evaluate('window.ops') is None
   await page.click('#lia-new-chat')
   await page.evaluate("document.documentElement.dataset.tema='escuro'")
+  await page.wait_for_timeout(500)
   await page.screenshot(path='dark60.png')
   for w in [320,360,390,768]:
    await page.set_viewport_size({'width':w,'height':740})

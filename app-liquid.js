@@ -13,6 +13,7 @@ function parse(q){
  const n=normal(raw);
  const create=raw.match(/^(?:crie|criar|adicione|delegue|prepare|cadastrar|cadastre)\s+(?:(?:uma?|a)\s+)?(?:tarefa|miss[aã]o)\s*[:\-]?\s*(.+)$/iu);
  if(create)return {type:'draft',title:create[1].trim().slice(0,160)};
+ if(/\b(foto|imagem|print|digitalize|escaneie|fotografe|fotografia)\b/.test(n)&&/\b(leia|ler|extraia|analise|transcreva|interprete|digitalize|escaneie|fotografe|nesta|desta|nessa|desse|dessa|neste|nisto|aqui)\b/.test(n)||/^(?:leia|ler|transcreva|extraia|digitalize|escaneie)\b.*\b(cupom|nota fiscal|recibo|boleto)\b/.test(n))return {type:'photo'};
  if(/^(?:oi|ola|bom dia|boa tarde|boa noite|ajuda|quem (?:e voce|voce e)|o que voce (?:faz|sabe fazer|pode fazer))$/.test(n))return {type:'help'};
  if(/\b(semana|mes|ano|anteontem|dias|periodo|segunda|terca|quarta|quinta|sexta|sabado|domingo)\b|\d{1,2}[/-]\d{1,2}/.test(n)&&/\b(ponto|contas?|caixa|compras?|pedidos?|tarefas?|missoes|missao|funcionarios?|fez|realizou|concluiu|trabalhou)\b/.test(n))return {type:'unsupported'};
  const day=/\bontem\b/.test(n)?'yesterday':/\bhoje\b/.test(n)?'today':/\bamanha\b/.test(n)?'tomorrow':null;
@@ -22,10 +23,11 @@ function parse(q){
  if(who)return {type:'history',person:who[1],task:'',day:day||'today'};
  const byTitle=raw.match(/^quem (?:fez|concluiu|realizou|executou|terminou) (?:[ao] )?(.+?)(?: (hoje|ontem))?$/iu);
  if(byTitle)return {type:'history',person:'',task:byTitle[1],day};
+ if(/^(?:quem (?:foi|inventou|descobriu|escreveu)|quantos? (?:minutos|segundos|horas|metros|quilometros|gramas|quilos|litros))\b/.test(n)&&!/\b(empresa|equipe|funcionarios?|tarefas?|missao|missoes|ponto|trabalhou|hoje|ontem)\b/.test(n))return {type:'chat'};
  if(/^(?:como|explique|me ajude a|escreva|reescreva|sugira|redija|traduza|resuma)\b/.test(n)&&!/\b(minha empresa|meus|nossos|hoje|ontem|saldo|faturamento|registro|quem|quanto|quantos)\b/.test(n))return {type:'chat'};
  if(/\b(contas?|boletos?|vencimentos?)\b/.test(n)&&!/minha conta|conta de usuario/.test(n)){
-   if(/pagas?|pagos?|quite[i]?/.test(n)&&day)return {type:'unsupported'};
-   return {type:'bills',filter:/vencid|atrasad/.test(n)?'late':/\b(pagas?|pagos?)\b/.test(n)?'paid':'pending',day};
+   if(/\b(pagas?|pagos?|quite[i]?)\b/.test(n)&&day)return {type:'unsupported'};
+   return {type:'bills',filter:/vencid|venceram|venceu|atrasad/.test(n)?'late':/\b(pagas?|pagos?)\b/.test(n)?'paid':'pending',day};
  }
  if(/\b(compras?|pedidos?|comprar)\b/.test(n))return day||/aprov/.test(n)?{type:'unsupported'}:{type:'purchases',done:/comprad|compramos/.test(n)};
  if(/\b(caixa|fechamentos?)\b/.test(n)&&!/(saldo|lucro|pix|cartao|sangria|troco|dinheiro|debito|credito)/.test(n))return {type:'cash',day:day||'today'};
@@ -54,8 +56,9 @@ function suggest(text,last,photo=false,turns=0){
  if(photo)return {id:'vision',why:'Interpreta fotos de documentos.'};
  if(!text.trim())return {id:'',why:'A sugestão aparece enquanto você escreve.'};
  const q=followIntent(text,last);
+ if(q.type==='photo')return {id:'vision',why:'Escolha uma imagem para ler com o Vision.'};
  if(q.type!=='chat')return {id:'records',why:q.type==='draft'?'Rascunho para sua confirmação.':q.type==='unsupported'?'Falta um filtro compatível. Reformule a pergunta.':q.type==='help'?'Orientação do aplicativo.':'Usa registros autorizados, sem baixar outro modelo.'};
- if(/compare|comparar|analise|planeje|estrategia|justifique|detalh|passo a passo|vantagens|diferenca|racioc/.test(normal(text))||text.length>230||turns>0)return {id:'advanced',why:'Mais contexto para comparar ou continuar a conversa.'};
+ if(/quem (foi|inventou|descobriu|escreveu)|compare|comparar|analise|planeje|estrategia|justifique|detalh|passo a passo|vantagens|diferenca|racioc/.test(normal(text))||text.length>230||turns>0)return {id:'advanced',why:'Mais contexto para comparar ou continuar a conversa.'};
  if(/resum|escrev|redij|tradu|extraia|organize|formulario|lista|revis|corrija/.test(normal(text))||text.length>65)return {id:'plus',why:'Indicado para organizar e revisar textos.'};
  return {id:'essential',why:'Opção leve para perguntas curtas.'};
 }
@@ -123,7 +126,8 @@ function focusModel(id){
 }
 function model(id){return device?.models?.find(m=>m.id===id);}
 function advice(){
- const pick=suggest($('lia-input').value,lastIntent,false,chatTurns.length);
+ const text=$('lia-input').value;
+ const pick=suggest(text,lastIntent,false,chatTurns.length-(chatTurns[chatTurns.length-1]?.q===text.trim()?1:0));
  const id=pick.id, use=$('lia-use'),m=model(id);
  $('lia-pick').textContent=!id?'Sugestão automática':id==='records'?'Suíri Empresa':'Sugestão · '+catalog[id].name;
  const planned=plan(pick,setting,device);
@@ -131,11 +135,14 @@ function advice(){
  if(catalog[id]){
    if(setting==='off')why+=' IA desativada.';
    else if(device?.economic)why+=' Economia ativa · '+device.reason+'.';
+   else if(device?.paused)why+=' Pausa · '+device.reason+'.';
+   else if(id==='vision'&&!m?.installed)why+=' Requer o Vision instalado.';
    else if(planned!==id)why+=planned?' Em uso: '+catalog[planned].name+'.':' Confira os modelos.';
  }
  $('lia-why').textContent=why;
- use.hidden=!catalog[id]||!m||planned===id;
- if(!use.hidden){use.textContent=m.installed?'Ver modelo':'Baixar';use.onclick=()=>{focusModel(id);if(!m.installed)download(id);};}
+ if(id==='vision'){use.hidden=false;use.textContent='Abrir Foto';use.onclick=()=>showPage('vision');}
+ else use.hidden=!catalog[id]||!m||planned===id;
+ if(id!=='vision'&&!use.hidden){use.textContent=m.installed?'Ver modelo':'Baixar';use.onclick=()=>{focusModel(id);if(!m.installed)download(id);};}
  $('lia-mode').textContent=device?.paused?'Pausa · '+device.reason:device?.economic?'Economia · '+device.reason:setting==='off'?'Somente consultas':setting==='auto'?'Seleção automática':'Preferência · '+catalog[setting].name;
 }
 function say(txt){
@@ -163,7 +170,8 @@ function uuid(){
  const b=crypto.getRandomValues(new Uint8Array(16));return Array.from(b,(v,i)=>([4,6,8,10].includes(i)?'-':'')+v.toString(16).padStart(2,'0')).join('');
 }
 function download(id){
- const s=session();if(!s||pending||request||queryBusy)return;
+ const s=session();if(!s||pending)return;
+ if(request||queryBusy)return notice('Aguarde a operação em andamento.');
  refresh();const m=model(id),blocked=downloadBlock(device,m);
  if(blocked){notice(blocked);$('lia-diagnostic').scrollIntoView({block:'nearest'});return;}
  const paid=!device.wifi;
@@ -204,6 +212,7 @@ async function run(){
  lastIntent=q;
  source='Suíri Empresa';
  if(q.type!=='chat')chatTurns=[];
+ if(q.type==='photo'){showPage('vision');refresh();return;}
  if(q.type==='help')return deliver('Posso consultar missões, ponto, compras, contas e caixa conforme seu acesso. Experimente “Quem está trabalhando agora?” ou “Quais contas vencem hoje?”.');
  if(q.type==='unsupported')return deliver('Não tenho uma consulta confiável para esse pedido. Tente “Quanto entrou no caixa hoje?”, “Compras pendentes” ou “Quando Maria fez limpeza?”.');
  if(q.type==='draft'){
@@ -260,8 +269,9 @@ function refresh(){
      dl.hidden=!!installed||!d.engine||!m;dl.disabled=!!d.busy;test.hidden=!installed||id==='vision';rm.hidden=!installed;
      test.disabled=!!d.busy||!!testReason;rm.disabled=!!d.busy;
    }
-   $('lia-get-vision').hidden=!!model('vision')?.installed;
-   $('lia-vision-info').textContent=model('vision')?.installed?'Vision instalado.':'Instale o Vision para analisar imagens.';
+   $('lia-get-vision').hidden=!d.engine||!!model('vision')?.installed;
+   $('lia-vision-run').disabled=!!d.busy||queryBusy||!plan({id:'vision'},setting,d);
+   $('lia-vision-info').textContent=!d.engine?d.engineDetail:!model('vision')?.installed?'Instale o Vision para analisar imagens.':setting==='off'?'Ative a IA em Modelos.':d.economic||d.paused?'Vision em pausa · '+d.reason:!model('vision').compatible?'Libere memória para usar o Vision.':'Vision · escolha uma foto do cupom, boleto ou documento.';
    $('lia-vision-run').hidden=!model('vision')?.installed;$('lia-image').hidden=!model('vision')?.installed;
    if(request&&!d.busy)finish(b);
    advice();
@@ -380,7 +390,7 @@ function setup(){
  document.addEventListener('visibilitychange',()=>{if(document.hidden){voiceStop();chatTurns=[];lastIntent=null;}});
  $('lia-cancel').onclick=()=>{bridge()?.liquidCancel();notice('Cancelamento solicitado.');};
  $('lia-preference').onchange=()=>{setting=$('lia-preference').value;localStorage.setItem('suiri-liquid-prefer',setting);notice(setting==='auto'?'Seleção por pergunta ativada.':setting==='off'?'Modelos desativados.':model(setting)?.installed?'Preferência salva.':'Baixe o modelo selecionado para conversar.');advice();};
- $('lia-vision-run').onclick=async()=>{if(queryBusy||request)return;const s=session(),n=++epoch;try{if(!s||setting==='off')return say('IA local desativada.');const img=await image($('lia-image').files[0]);if(!active(s)||n!==epoch)return;$('lia-input').value='Analisar foto';nativeAsk('vision','Leia a imagem. Transcreva os dados visíveis, produtos, valores, datas, estabelecimento e vencimento se houver. Não invente dados. Indique campos ilegíveis. Não faça lançamentos.',img,'vision');}catch(e){if(active(s))say(e.message);}};
+ $('lia-vision-run').onclick=async()=>{if(queryBusy||request)return;const s=session(),n=++epoch;try{if(!s)return;refresh();if(!plan({id:'vision'},setting,device))return;const img=await image($('lia-image').files[0]);if(!active(s)||n!==epoch)return;$('lia-input').value='Analisar foto';nativeAsk('vision','Leia a imagem. Transcreva os dados visíveis, produtos, valores, datas, estabelecimento e vencimento se houver. Não invente dados. Indique campos ilegíveis. Não faça lançamentos.',img,'vision');}catch(e){if(active(s))say(e.message);}};
  document.querySelectorAll('[data-lia-example]').forEach(b=>b.onclick=()=>{$('lia-input').value=b.dataset.liaExample;run();});
  const sync=()=>{const s=session();for(const id of ['lia-launch','lia-central','lia-config'])$(id).hidden=!s;if(s!==lastSession){lastSession=s;close();}if($('lia-dialog').open){refresh();voiceRefresh();}};sync();setInterval(sync,1000);
 }
