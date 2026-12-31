@@ -22,6 +22,8 @@ catalog=[]
 for id,label,repo,rev,files,ram,available in spec:
     full='LiquidAI/'+repo
     with get(f'https://huggingface.co/api/models/{full}/revision/{rev}?blobs=true') as response: info=json.load(response)
+    print('Preparing',id,repo,flush=True)
+    assert 'license:lfm1.0' in info.get('tags',[]) or info.get('cardData',{}).get('license')=='lfm1.0', (id,'unexpected model license')
     sha=info['sha'];assert re.fullmatch('[0-9a-f]{40}',sha)
     if rev!='main':assert sha==rev
     siblings={x['rfilename']:x for x in info['siblings']}
@@ -38,8 +40,11 @@ for id,label,repo,rev,files,ram,available in spec:
                 while chunk:=stream.read(1024*1024):
                     h.update(chunk);count+=len(chunk);assert count<=size;out.write(chunk)
             assert count==size and h.hexdigest()==digest
-    with get(f'https://huggingface.co/{full}/resolve/{sha}/LICENSE') as response:license=response.read(100000)
-    assert b'License' in license and len(license)>500
+    # Historical GGUF revisions may predate the standalone license file. The
+    # immutable model metadata must still explicitly identify LFM Open License v1.0.
+    license_url=f'https://huggingface.co/{full}/resolve/{sha}/LICENSE' if 'LICENSE' in siblings else 'https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/main/LICENSE'
+    with get(license_url) as response:license=response.read(100000)
+    assert b'LFM Open License v1.0' in license and len(license)>500
     (notice/(id+'.txt')).write_bytes(license)
     catalog.append(dict(id=id,label=label,files=entries,bytes=sum(f['size'] for f in entries),ramMin=int(ram*1024**3),freeRamMin=int(available*1024**3),revision=sha))
 # License for the native runtime, bundled in application assets.
