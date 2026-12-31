@@ -93,14 +93,93 @@ const $=id=>document.getElementById(id);
 const can=k=>!!root.podeSuiri?.(k);
 const admin=()=>{try{return perfilAtual?.is_admin===true;}catch{return false;}};
 const session=()=>{try{const id=scope(usuarioAtual?.id,empresaAtualId,perfilAtual,true);return id?id+(admin()?'|admin':'|local'):'';}catch{return '';}};
-const restricted='Sem permissão. Somente administradores podem consultar a empresa pelo assistente.';
-async function checkAdmin(s){
- if(!active(s)||!admin()||demo()||!navigator.onLine)throw Error(restricted);
- const uid=usuarioAtual.id,company=empresaAtualId;
+const restricted='Sem permissão para esta função da IA. Consulte a administração.';
+const modules={tasks:'Missões e histórico',point:'Livro ponto',purchases:'Compras',bills:'Contas',cash:'Fechamento de caixa',photo:'Fotos e documentos'};
+const areaOf=q=>({history:'tasks',draft:'tasks',help:'chat',unsupported:'chat'})[q.type]||q.type;
+let policy=null, opening=0, directoryVersion=0, people=[], checking=false, lastCheck=0;
+const permitted=area=>admin()||(policy?.session===session()&&policy.areas.includes(area));
+async function readPolicy(s){
+ if(!active(s)||demo()||!navigator.onLine)throw Error('Conecte-se para confirmar o acesso à IA.');
+ const {data,error}=await cliente.rpc('suiri_ia_acesso_v1');
+ if(error||!active(s)||!data||data.usuario_id!==usuarioAtual.id||data.empresa_id!==String(empresaAtualId)||
+    data.is_admin!==admin()||!Array.isArray(data.areas)||!data.areas.includes('chat'))throw Error(restricted);
+ return {...data,session:s};
+}
+async function checkAccess(s,area){
+ const fresh=await readPolicy(s);
+ if(!fresh.areas.includes(area)||(!admin()&&fresh.revisao!==policy?.revisao))throw Error(restricted);
+}
+function deny(text){
+ if(root.mostrarToast)root.mostrarToast(text,'info');
+ else root.alert(text);
+}
+async function recheck(){
+ const s=session(),token=opening;
+ if(checking||admin()||!$('lia-dialog').open||!policy)return;
+ checking=true;lastCheck=Date.now();
  try{
-   const r=await cliente.rpc('suiri_acesso_empresa_v1');
-   if(r.error||!active(s)||!adminMatch(r.data,uid,company))throw Error();
- }catch{throw Error('Sem permissão. Não foi possível confirmar o acesso de administrador nesta empresa.');}
+   const fresh=await readPolicy(s);
+   if(fresh.revisao!==policy?.revisao||String(fresh.areas)!==String(policy?.areas))throw Error();
+ }catch{
+   if(token===opening&&active(s)) {close();deny('O acesso à IA mudou ou não pôde ser confirmado. Abra novamente.');}
+ }finally{checking=false;}
+}
+function clearPeople(){
+ ++directoryVersion;people=[];$('lia-person').replaceChildren();$('lia-person').disabled=true;
+ $('lia-feedback').textContent='';$('lia-rights').hidden=true;$('lia-save').disabled=true;$('lia-revoke').hidden=true;
+ $('lia-enable').checked=false;for(const i of $('lia-areas').querySelectorAll('input'))i.checked=false;
+}
+function accessModal(){
+ const modal=$('lia-access'),person=$('lia-person'),enable=$('lia-enable'),save=$('lia-save'),revoke=$('lia-revoke'),feedback=$('lia-feedback');
+ const inputs=Object.entries(modules).map(([value,name])=>{
+    const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.value=value;
+    l.append(i,document.createTextNode(name));$('lia-areas').append(l);return i;
+ });
+ const current=()=>people.find(p=>p.id===person.value);
+ const showPerson=()=>{
+    const p=current();feedback.textContent='';$('lia-rights').hidden=!p;save.disabled=!p;
+    enable.checked=!!p?.areas.includes('chat');revoke.hidden=!enable.checked;
+    $('lia-options').hidden=!enable.checked;
+    inputs.forEach(i=>i.checked=!!p?.areas.includes(i.value));
+ };
+ async function update(target=null,areas=null){
+   const s=session(),v=++directoryVersion;
+   if(!s||!admin()||!modal.open)return;
+   const valid=()=>active(s)&&modal.open&&v===directoryVersion;
+   save.disabled=person.disabled=enable.disabled=revoke.disabled=true;inputs.forEach(i=>i.disabled=true);
+   feedback.textContent=target?'Salvando…':'Carregando equipe…';
+   try{
+     const r=await cliente.rpc('suiri_ia_gerir_v1',{p_empresa:String(empresaAtualId),p_usuario:target?.id??null,p_revisao:target?.revisao??null,p_areas:areas});
+     if(!valid())return;
+     if(r.error||!Array.isArray(r.data))throw r.error||Error();
+     people=r.data;
+     const labels=people.map(p=>[p.nome||'Sem nome',p.setor].filter(Boolean).join(' · '));
+     const opts=people.map((p,j)=>new Option(labels[j]+(labels.indexOf(labels[j])!==labels.lastIndexOf(labels[j])?' · '+p.id.slice(-6):'')+(p.areas.length?' · Liberado':''),p.id));
+     person.replaceChildren(new Option(people.length?'Selecione uma pessoa':'Sem outros perfis ativos',''),...opts);
+     person.value=target?.id||'';person.disabled=!people.length;showPerson();
+     if(target)feedback.textContent=areas.length?'Acesso salvo.':'Acesso revogado.';
+   }catch(e){
+     if(!valid())return;
+     clearPeople();
+     feedback.textContent=e?.code==='40001'?'Outra pessoa alterou o acesso. Feche e abra novamente.':'Não foi possível confirmar os acessos. Confira a conexão e reabra a janela.';
+   }finally{enable.disabled=revoke.disabled=false;inputs.forEach(i=>i.disabled=false);}
+ }
+ $('lia-manage').onclick=()=>{
+   if(!admin()||demo()||!session()||request||queryBusy)return;
+   voiceStop();clearPeople();modal.showModal();update();
+ };
+ person.onchange=showPerson;
+ enable.onchange=()=>{$('lia-options').hidden=!enable.checked;feedback.textContent='';};
+ $('lia-areas').onchange=()=>feedback.textContent='';
+ function apply(off){
+   const target=current();if(!target||!admin()||person.disabled)return;
+   const a=off?[]:['chat',...inputs.filter(i=>i.checked).map(i=>i.value)];
+   if(off&&target.areas.length&&!confirm('Revogar todo o acesso à IA de '+target.nome+'?'))return;
+   update(target,a);
+ }
+ save.onclick=()=>apply(!enable.checked);revoke.onclick=()=>apply(true);
+ $('lia-access-close').onclick=()=>modal.close();
+ modal.addEventListener('close',clearPeople);
 }
 const active=s=>s&&session()===s;
 const demo=()=>root.suiriConfig?.ambiente==='demo';
@@ -109,6 +188,7 @@ let epoch=0,setting='auto',request='',lastSession='',draft=null,action=null;
 try{setting=localStorage.getItem('suiri-liquid-prefer')||'auto';if(!['auto','off','essential','plus','advanced'].includes(setting))setting='auto';}catch{}
 let device=null,photo='',chatTurns=[],lastIntent=null,voiceTurn=false,voiceLoop=false,voiceWaiting=false,lastAnswer='',queryBusy=false;
 const icons={
+ people:'M15 21v-2c0-3-3-5-7-5s-7 2-7 5v2M12 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4a4 4 0 0 1 0 7M18 14q5 1 5 7',
  x:'M6 6l12 12M18 6L6 18',message:'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2ZM8 9h8M8 13h5',
  camera:'M3 7h4l2-3h6l2 3h4v13H3ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
  cpu:'M5 5h14v14H5ZM9 9h6v6H9ZM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3',
@@ -126,7 +206,7 @@ function icon(el,name,label){
 }
 let page='chat',pending=null,selected='',source='',jobNote='';
 function showPage(p){
- if(!admin()&&p==='vision')p='chat';
+ if(!permitted('photo')&&p==='vision')p='chat';
  page=p;
  for(const name of ['chat','vision','models'])$(name==='models'?'lia-settings':'lia-'+name).hidden=p!==name;
  document.querySelectorAll('[data-page]').forEach(b=>b.setAttribute('aria-pressed',String(p===b.dataset.page)));
@@ -146,9 +226,9 @@ function advice(){
  $('lia-pick').textContent=!id?'Sugestão automática':id==='records'?'Suíri Empresa':'Sugestão · '+catalog[id].name;
  const planned=plan(pick,setting,device);
  let why=pick.why;
- if(!admin()&&['records','vision'].includes(id)){
+ if(['records','vision'].includes(id)&&!permitted(areaOf(followIntent(text,lastIntent)))){
    $('lia-pick').textContent='Conversa geral';
-   $('lia-why').textContent='Sem acesso aos dados da empresa. Consultas e fotos são exclusivas de administradores.';
+   $('lia-why').textContent='Esta área não está liberada para seu perfil.';
    use.hidden=true;return;
  }
  if(catalog[id]){
@@ -231,28 +311,35 @@ async function run(){
  lastIntent=q;
  source='Suíri Empresa';
  if(q.type!=='chat')chatTurns=[];
- if(!admin()&&q.type!=='chat'){
+ if(!permitted(areaOf(q))){
    source='Conversa geral · sem acesso à empresa';
-   return deliver(q.type==='help'?'Posso ajudar a escrever e revisar textos. Não consulto dados da empresa neste perfil.':restricted);
+   return deliver(restricted);
  }
  if(q.type==='photo'){showPage('vision');refresh();return;}
- if(q.type==='help')return deliver('Posso consultar missões, ponto, compras, contas e caixa conforme seu acesso. Experimente “Quem está trabalhando agora?” ou “Quais contas vencem hoje?”.');
+ if(q.type==='help'){
+   const list=Object.keys(modules).filter(permitted).map(k=>modules[k]);
+   return deliver('Posso ajudar a escrever e revisar textos.'+(list.length?' Recursos liberados · '+list.join(', ')+'.':' Sem acesso aos registros da empresa.'));
+ }
  if(q.type==='unsupported')return deliver('Não tenho uma consulta confiável para esse pedido. Tente “Quanto entrou no caixa hoje?”, “Compras pendentes” ou “Quando Maria fez limpeza?”.');
  if(q.type==='draft'){
-   try{await checkAdmin(s);}catch(e){if(active(s)&&epoch===n)deliver(e.message);return;}
+   try{await checkAccess(s,'tasks');}catch(e){if(active(s)&&epoch===n)deliver(e.message);return;}
    if(!active(s)||epoch!==n)return;
    if(!can('tarefas'))return deliver('Sem permissão para delegar tarefas.');
    draft={title:q.title,s};$('lia-review').hidden=false;
    return deliver('Rascunho · '+q.title+'\nConfira o responsável e o horário antes de salvar.');
  }
  if(q.type==='chat'){
+   if(!admin()){
+     try{await checkAccess(s,'chat');}catch{if(active(s)&&epoch===n){close();deny(restricted);}return;}
+     if(!active(s)||epoch!==n)return;
+   }
    refresh();const chosen=plan(pick,setting,device);
    source='Conversa local';
    if(!chosen)return deliver(setting==='off'?'Ative a IA em Modelos.':device?.paused?'IA pausada · '+device.reason:!device?.engine?'A conversa local requer o app Android compatível.':device.economic?'O modo econômico precisa do Essencial disponível.':'O modelo selecionado está ausente ou sem memória suficiente. Confira a aba Modelos.');
    return nativeAsk(chosen,memoryPrompt(text,chatTurns));
  }
  queryBusy=true;say('Consultando registros autorizados…');
- try{const result=await query(q,s);await checkAdmin(s);if(active(s)&&n===epoch){voiceStop();source='Registros da empresa · '+({history:'Histórico de missões',tasks:'Missões',point:'Livro ponto',bills:'Contas',cash:'Fechamento de caixa',purchases:'Compras'})[q.type]+' · leitura silenciosa';say(result);lastAnswer='';$('lia-read').hidden=true;}}
+ try{const result=await query(q,s);await checkAccess(s,areaOf(q));if(active(s)&&n===epoch){voiceStop();source='Registros da empresa · '+({history:'Histórico de missões',tasks:'Missões',point:'Livro ponto',bills:'Contas',cash:'Fechamento de caixa',purchases:'Compras'})[q.type]+' · leitura silenciosa';say(result);lastAnswer='';$('lia-read').hidden=true;}}
  catch(e){if(active(s)&&n===epoch){source='Consulta indisponível';deliver(e.message||'Confira sua conexão.');}}
  finally{if(n===epoch)queryBusy=false;}
 }
@@ -287,7 +374,7 @@ function refresh(){
    $('lia-send').disabled=!!d.busy||queryBusy;$('lia-vision-run').disabled=!!d.busy||queryBusy;
    for(const id of Object.keys(catalog)){
      const el=$('lia-model-'+id),m=model(id),installed=m?.installed;
-     el.hidden=id==='vision'&&!admin();
+     el.hidden=id==='vision'&&!permitted('photo');
      const blocked=downloadBlock(d,m);
      const testReason=(!m?.compatible?'Memória insuficiente agora.':d.paused||d.economic&&id!=='essential'?'Proteção · '+d.reason:'');
      el.querySelector('[data-status]').textContent=(m?m.mb+' MB · ':'')+(installed?('Instalado'+(setting===id?' · Preferido':'')+(testReason?' · '+testReason:'')):blocked||'Disponível');
@@ -309,14 +396,29 @@ function voiceStop(){voiceTurn=false;voiceLoop=false;voiceWaiting=false;try{brid
 function listen(){if(!session()||!bridge()?.voiceListen||queryBusy||request)return;const d=JSON.parse(bridge().voiceStatus());if(d.phase==='listening'){bridge().voiceFinish();return;}if(d.phase!=='idle')return;voiceTurn=true;bridge().voiceListen($('lia-online').checked);$('lia-voice-state').textContent='Iniciando microfone…';}
 function voiceRefresh(){const b=bridge();if(!b?.voiceStatus){$('lia-mic').disabled=true;$('lia-read').disabled=true;$('lia-voice-state').textContent='Voz disponível no aplicativo Android.';return;}try{const d=JSON.parse(b.voiceStatus());const speaking=d.phase==='listening';if($('lia-mic').dataset.on!==String(speaking)){icon($('lia-mic'),'mic',speaking?'Concluir':'Falar');$('lia-mic').dataset.on=String(speaking);}$('lia-voice-stop').hidden=!voiceLoop&&d.phase==='idle';$('lia-mic').disabled=!!request||queryBusy||!['idle','listening'].includes(d.phase);if(d.phase==='listening')$('lia-voice-state').textContent='Ouvindo…';else if(d.phase==='speaking')$('lia-voice-state').textContent='Suíri falando…';else if(d.phase==='recognizing')$('lia-voice-state').textContent='Reconhecendo voz…';for(let i=0;i<12;i++){const raw=b.voiceTake();if(!raw)break;const e=JSON.parse(raw);if(e.type==='ready')$('lia-voice-state').textContent=e.value==='offline'?'Ouvindo no aparelho…':'Ouvindo com serviço online autorizado…';if(e.type==='transcript'){if(!session()||!$('lia-dialog').open)continue;$('lia-input').value=e.value;voiceTurn=true;run();}if(e.type==='spoken'){voiceWaiting=false;$('lia-voice-state').textContent='Resposta lida.';if(voiceLoop&&!request&&!queryBusy)listen();}if(e.type==='error'){voiceWaiting=false;voiceTurn=false;voiceLoop=false;$('lia-conversation').checked=false;$('lia-voice-state').textContent=e.value;}}}catch{$('lia-voice-state').textContent='Não foi possível acessar o serviço de voz.';}}
 function clear(){dismiss();$('lia-question').textContent='';$('lia-source').textContent='';$('lia-diagnostic').textContent='';jobNote='';source='';selected='';$('lia-thread').hidden=true;$('lia-welcome').hidden=false;++epoch;request='';draft=null;action=null;photo='';chatTurns=[];lastIntent=null;lastAnswer='';queryBusy=false;voiceStop();$('lia-online').checked=false;$('lia-read').disabled=true;$('lia-image').value='';$('lia-input').value='';$('lia-result').textContent='';$('lia-review').hidden=true;try{bridge()?.liquidClear();}catch{}}
-function close(){clear();if($('lia-dialog').open)$('lia-dialog').close();}
-function open(){if(!session())return;clear();
- const privileged=admin();
- $('lia-welcome').querySelector('h3').textContent=privileged?'O que você quer consultar?':'Conversa geral · sem acesso à empresa';
- $('lia-welcome').querySelector('.lia-quick').hidden=!privileged;
- $('lia-dialog').querySelector('[data-page=vision]').hidden=!privileged;
- $('lia-input').placeholder=privileged?'Pergunte ou dite uma tarefa…':'Peça ajuda para escrever ou revisar…';
- showPage('chat');$('lia-preference').value=setting;$('lia-dialog').showModal();refresh();voiceRefresh();}
+function close(){++opening;policy=null;if($('lia-access').open)$('lia-access').close();clearPeople();clear();if($('lia-dialog').open)$('lia-dialog').close();}
+async function open(tab='chat'){
+ const s=session(),token=++opening;if(!s)return;
+ let access=null;
+ if(!admin()){
+   try{access=await readPolicy(s);}catch(e){
+     if(active(s)&&token===opening)deny(navigator.onLine?'Acesso à IA não confirmado. Peça ao administrador para conferir Acessos da IA.':'Conecte-se para verificar o acesso à IA.');
+     return;
+   }
+ }
+ if(!active(s)||token!==opening)return;
+ clear();policy=access;lastCheck=Date.now();
+ $('lia-manage').hidden=!admin()||demo();
+ const shortcuts=[...document.querySelectorAll('[data-lia-example]')];
+ for(const button of shortcuts)button.hidden=!permitted(areaOf(parse(button.dataset.liaExample)));
+ $('lia-new').hidden=!permitted('tasks')||!can('tarefas');
+ const records=shortcuts.some(b=>!b.hidden);
+ $('lia-welcome').querySelector('h3').textContent=records?'O que você quer consultar?':'Conversa geral · sem acesso à empresa';
+ $('lia-welcome').querySelector('.lia-quick').hidden=!records;
+ $('lia-dialog').querySelector('[data-page=vision]').hidden=!permitted('photo');
+ $('lia-input').placeholder=records?'Pergunte ou fale com o Suíri…':'Peça ajuda para escrever ou revisar…';
+ showPage(tab);$('lia-preference').value=setting;$('lia-dialog').showModal();refresh();voiceRefresh();
+}
 function getRows(r){if(r.error||!Array.isArray(r.data))throw Error('Consulta não disponível. Confira a conexão e as permissões.');return r.data;}
 const dateBR=day=>day.split('-').reverse().join('/');
 const money=rows=>{if(rows.some(v=>v==null||!Number.isFinite(Number(v))))throw Error('Há valores incompletos. Consulte o relatório.');return (rows.reduce((sum,v)=>sum+Math.round(Number(v)*100),0)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});};
@@ -325,10 +427,10 @@ const limits=rows=>rows.length>12?'\nExibindo os primeiros 12. Veja a lista comp
 async function query(q,s){
  const uid=usuarioAtual.id,company=empresaAtualId;
  const allowed=()=>({tasks:can('tarefas')||can('relatorios')||can('inspecao'),history:can('tarefas')||can('relatorios')||can('inspecao'),point:can('ponto')||can('financeiro')||can('relatorios')||(q.day==='today'&&can('inspecao')),cash:can('fechar_caixa')||can('relatorios'),bills:can('contas'),purchases:can('compras')||can('relatorios')})[q.type];
- function guard(){if(!active(s)||!admin()||!allowed())throw Error('Sem permissão para esta consulta ou sessão alterada.');}
+ function guard(){if(!active(s)||!permitted(areaOf(q))||!allowed())throw Error('Sem permissão para esta consulta ou sessão alterada.');}
  guard();
  if(demo())throw Error('Entre na sua empresa para consultar registros reais.');
- await checkAdmin(s);
+ await checkAccess(s,areaOf(q));
  const auth=await cliente.auth.getUser();if(auth.error||auth.data?.user?.id!==uid)throw Error('Não consegui confirmar sua sessão. Confira a conexão.');
  guard();
  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());
@@ -398,13 +500,15 @@ async function query(q,s){
    return ({late:'Contas vencidas',pending:'Contas a pagar',paid:'Contas pagas'}[q.filter])+(q.day?' · vencimento '+dateBR(day):'')+' ('+rows.length+')\n'+(rows.length?'Total: '+money(rows.map(x=>x.valor))+'\n':'')+rows.slice(0,12).map(x=>(x.fornecedor_descricao||'Conta')+' · '+money([x.valor])+' · '+(x.data_vencimento?dateBR(x.data_vencimento):'sem vencimento')).join('\n')+limits(rows);
  }
 }
-function review(){if(!admin()||!draft||!active(draft.s)||!can('tarefas'))return;const title=draft.title;close();root.alternarTelas?.('operacao');const form=$('form-nova-tarefa');if(!form||!root.toggleFormDelegar)return;
+async function review(){if(!permitted('tasks')||!draft||!active(draft.s)||!can('tarefas'))return;
+ const original=draft;try{await checkAccess(original.s,'tasks');}catch{if(active(original.s))deny(restricted);return;}
+ if(draft!==original||!active(original.s))return;const title=draft.title;close();root.alternarTelas?.('operacao');const form=$('form-nova-tarefa');if(!form||!root.toggleFormDelegar)return;
  if(!form.classList.contains('oculto'))root.toggleFormDelegar();
  root.toggleFormDelegar();if(form.classList.contains('oculto')||form.dataset.tarefaId)return;
  $('input-tarefa').value=title;$('check-tarefa-recorrente').checked=false;$('box-horario-reinicio').classList.add('oculto');$('input-tarefa').focus();}
 async function image(file){if(!file||!file.type.startsWith('image/')||file.size>25000000)throw Error('Escolha uma imagem de até 25 MB.');const u=URL.createObjectURL(file);try{const img=new Image();img.src=u;await img.decode();const ratio=Math.min(1,1280/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*ratio));c.height=Math.max(1,Math.round(img.height*ratio));c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.85).split(',')[1];}finally{URL.revokeObjectURL(u);}}
 function setup(){
- if(!$('lia-dialog'))return;
+ if(!$('lia-dialog'))return;root.addEventListener('offline',()=>{if(!admin()||$('lia-access').open||queryBusy||!$('lia-thread').hidden)close();});
  document.querySelectorAll('#lia-dialog [data-ico]').forEach(el=>icon(el,el.dataset.ico,el.textContent));
  document.querySelectorAll('#lia-dialog [data-page]').forEach(el=>el.onclick=()=>showPage(el.dataset.page));
  $('lia-no').onclick=dismiss;$('lia-yes').onclick=()=>{const fn=pending;dismiss();fn?.();};
@@ -415,20 +519,21 @@ function setup(){
  $('lia-new').onclick=()=>{$('lia-input').value='Crie uma tarefa: ';advice();$('lia-input').focus();};
  $('lia-get-vision').onclick=()=>focusModel('vision');
  for(const [id,m] of Object.entries(catalog)){const a=document.createElement('article');a.id='lia-model-'+id;a.className='lia-model';a.innerHTML='<strong></strong><p></p><small data-status>Consultando…</small><div class="lia-row"><button type="button" data-download>Baixar</button><button type="button" data-test>Testar e ativar</button><button type="button" data-remove>Remover</button></div>';a.querySelector('strong').textContent=m.name;a.querySelector('p').textContent=m.detail;icon(a.querySelector('[data-download]'),'download','Baixar');a.querySelector('[data-download]').onclick=()=>download(id);a.querySelector('[data-remove]').onclick=()=>remove(id);a.querySelector('[data-test]').onclick=()=>nativeAsk(id,'Responda apenas: Suíri funcionando.','','test');if(id==='vision')a.querySelector('[data-test]').hidden=true;$('lia-models').append(a);}
- $('lia-launch').onclick=open;$('lia-central').onclick=open;$('lia-config').onclick=()=>{open();if($('lia-dialog').open)showPage('models');};$('lia-close').onclick=close;$('lia-dialog').addEventListener('close',clear);$('lia-send').onclick=run;$('lia-review').onclick=review;
+ accessModal();
+ $('lia-launch').onclick=$('lia-central').onclick=()=>open();$('lia-config').onclick=()=>open('models');$('lia-close').onclick=close;$('lia-dialog').addEventListener('close',()=>{if(!$('lia-dialog').open){++opening;policy=null;clear();}});$('lia-send').onclick=run;$('lia-review').onclick=review;
  $('lia-mic').onclick=listen;$('lia-voice-stop').onclick=voiceStop;$('lia-read').onclick=()=>{if(lastAnswer){voiceStop();speakAnswer(lastAnswer);}};
  $('lia-conversation').onchange=()=>{voiceLoop=$('lia-conversation').checked;if(voiceLoop){if(!request&&!queryBusy)listen();}else voiceStop();};
  $('lia-online').onchange=()=>{if($('lia-online').checked&&!confirm('Usar serviço de reconhecimento online nesta sessão? O provedor de voz do Android poderá processar o áudio. A leitura das respostas continua local.'))$('lia-online').checked=false;};
  $('lia-retry-pack').onclick=()=>{if(!bridge()?.liquidRetryPack?.())notice('Entrega Google Play indisponível. Use Baixar no Essencial.');else notice('Solicitação ao Google Play enviada.');};
- document.addEventListener('visibilitychange',()=>{if(document.hidden){voiceStop();chatTurns=[];lastIntent=null;if(queryBusy||!$('lia-thread').hidden)close();}});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){voiceStop();chatTurns=[];lastIntent=null;if(queryBusy||!$('lia-thread').hidden||$('lia-access').open)close();}});
  $('lia-cancel').onclick=()=>{bridge()?.liquidCancel();notice('Cancelamento solicitado.');};
  $('lia-preference').onchange=()=>{setting=$('lia-preference').value;localStorage.setItem('suiri-liquid-prefer',setting);notice(setting==='auto'?'Seleção por pergunta ativada.':setting==='off'?'Modelos desativados.':model(setting)?.installed?'Preferência salva.':'Baixe o modelo selecionado para conversar.');advice();};
- $('lia-vision-run').onclick=async()=>{if(queryBusy||request)return;const s=session(),n=++epoch;try{if(!s||!admin())return;await checkAdmin(s);refresh();if(!plan({id:'vision'},setting,device))return;const img=await image($('lia-image').files[0]);if(!active(s)||n!==epoch)return;$('lia-input').value='Analisar foto';nativeAsk('vision','Leia a imagem. Transcreva os dados visíveis, produtos, valores, datas, estabelecimento e vencimento se houver. Não invente dados. Indique campos ilegíveis. Não faça lançamentos.',img,'vision');}catch(e){if(active(s))say(e.message);}};
+ $('lia-vision-run').onclick=async()=>{if(queryBusy||request)return;const s=session(),n=++epoch;try{if(!s||!permitted('photo'))return;await checkAccess(s,'photo');if(n!==epoch||!active(s))return;refresh();if(!plan({id:'vision'},setting,device))return;const img=await image($('lia-image').files[0]);if(!active(s)||n!==epoch)return;$('lia-input').value='Analisar foto';nativeAsk('vision','Leia a imagem. Transcreva os dados visíveis, produtos, valores, datas, estabelecimento e vencimento se houver. Não invente dados. Indique campos ilegíveis. Não faça lançamentos.',img,'vision');}catch(e){if(active(s))say(e.message);}};
  document.querySelectorAll('[data-lia-example]').forEach(b=>b.onclick=()=>{$('lia-input').value=b.dataset.liaExample;run();});
  try{cliente.auth.onAuthStateChange((event,next)=>{
    if(event==='SIGNED_OUT'||event==='PASSWORD_RECOVERY'||next?.user?.id!==usuarioAtual?.id)close();
  });}catch{}
- const sync=()=>{const s=session();for(const id of ['lia-launch','lia-central','lia-config'])$(id).hidden=!s;if(s!==lastSession){lastSession=s;close();}if($('lia-dialog').open){refresh();voiceRefresh();}};sync();setInterval(sync,1000);
+ const sync=()=>{const s=session();for(const id of ['lia-launch','lia-central','lia-config'])$(id).hidden=!s;if(s!==lastSession){lastSession=s;close();}if($('lia-dialog').open){if(Date.now()-lastCheck>=15000)void recheck();refresh();voiceRefresh();}};sync();setInterval(sync,1000);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
 })(typeof window==='undefined'?globalThis:window);

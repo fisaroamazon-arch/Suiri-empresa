@@ -30,7 +30,27 @@ async def main():
   await page.click('#lia-yes')
   assert await page.evaluate('window.call')==['advanced',True]
   await page.click('[data-page=chat]')
-  await page.evaluate('''()=>{window.serverAdmin=true;window.cliente={rpc:async(name)=>name==='suiri_acesso_empresa_v1'?{data:{is_admin:window.serverAdmin,usuario_id:'u',empresa_id:'e'}}:{error:true},auth:{getUser:async()=>({data:{user:{id:'u'}}})},from(table){if(table!=='contas_pagar')throw Error('err');const ops=[];return {select(){return this},eq(k,v){ops.push([k,v]);return this},lt(k,v){ops.push([k,v]);return this},order(){return this},range(){window.ops=ops;return {data:[{fornecedor_descricao:'Teste',valor:'12.30',data_vencimento:'2026-01-10'}]}}}}}}''')
+  await page.evaluate('''()=>{window.serverAdmin=true;window.cliente={rpc:async(name)=>name==='suiri_ia_acesso_v1'?{data:{is_admin:window.serverAdmin,usuario_id:'u',empresa_id:'e',areas:['chat','bills','tasks']}}:{error:true},auth:{getUser:async()=>({data:{user:{id:'u'}}})},from(table){if(table!=='contas_pagar')throw Error('err');const ops=[];return {select(){return this},eq(k,v){ops.push([k,v]);return this},lt(k,v){ops.push([k,v]);return this},order(){return this},range(){window.ops=ops;return {data:[{fornecedor_descricao:'Teste',valor:'12.30',data_vencimento:'2026-01-10'}]}}}}}}''')
+  await page.evaluate('''()=>{
+    const base=cliente.rpc;window.grant=[];window.rev=null;
+    cliente.rpc=async(n,p)=>{
+     if(n==='suiri_ia_gerir_v1'){
+      if(p.p_usuario){window.grant=p.p_areas;window.rev=window.grant.length?'v':null;}
+      return {data:[{id:'f',nome:'Ana',setor:'Cozinha',areas:window.grant,revisao:window.rev}]};
+     }
+     return usuarioAtual.id==='u'?base(n):{data:{is_admin:false,usuario_id:'f',empresa_id:'e',areas:window.grant,revisao:window.rev}};
+    };
+    cliente.auth.getUser=async()=>({data:{user:usuarioAtual}});
+    window.alert=msg=>window.alerted=msg;
+   }''')
+  await page.click('#lia-manage')
+  await page.select_option('#lia-person','f')
+  await page.check('#lia-enable')
+  await page.check('#lia-areas [value=bills]')
+  await page.screenshot(path='access60.png')
+  await page.click('#lia-save')
+  await page.wait_for_function("window.grant.includes('bills')")
+  await page.click('#lia-access-close')
   await page.click('[data-lia-example*=contas]')
   assert '12,30' in await page.inner_text('#lia-result')
   assert not await page.is_visible('#lia-read')
@@ -59,10 +79,22 @@ async def main():
   await page.click('[data-page=chat]')
   await page.click('[data-lia-example*=contas]')
   assert '12,30' in await page.inner_text('#lia-result')
-  await page.evaluate('()=>{window.perfilAtual={id:"f",empresa_id:"e",is_admin:false,is_gerente:true,is_socio:true};window.usuarioAtual={id:"f"};window.ops=null;window.cliente.from=()=>{window.ops=true;throw Error()}}')
+  await page.evaluate('()=>{window.perfilAtual={id:"f",empresa_id:"e",is_admin:false,is_gerente:true,is_socio:true};window.usuarioAtual={id:"f"};window.ops=null}')
   await page.wait_for_selector('#lia-dialog',state='hidden')
   assert '12,30' not in await page.text_content('#lia-dialog')
   await page.click('#lia-launch')
+  await page.wait_for_selector('#lia-dialog[open]')
+  assert not await page.is_visible('#lia-manage')
+  assert not await page.is_visible('[data-lia-example*=caixa]')
+  await page.click('[data-lia-example*=contas]')
+  await page.wait_for_function("document.querySelector('#lia-result').textContent.includes('12,30')")
+  await page.evaluate("()=>{window.grant=['chat'];window.rev='v2';window.ops=null}")
+  await page.click('#lia-send')
+  await page.wait_for_function("document.querySelector('#lia-result').textContent.includes('Sem permissão')")
+  assert await page.evaluate('window.ops') is None
+  await page.click('#lia-close')
+  await page.click('#lia-launch')
+  await page.wait_for_selector('#lia-dialog[open]')
   assert not await page.is_visible('.lia-quick')
   assert not await page.is_visible('[data-page=vision]')
   for q in ['Contas vencidas','Ponto','Quanto entrou no caixa?','Quem fez a limpeza?','Compras pendentes','Leia a foto desse boleto','Crie uma tarefa: exemplo']:
@@ -70,6 +102,11 @@ async def main():
    await page.click('#lia-send')
    assert 'Sem permissão' in await page.inner_text('#lia-result'),q
    assert await page.evaluate('window.ops') is None
+  await page.click('#lia-close')
+  await page.evaluate("()=>{window.grant=[];window.rev=null}")
+  await page.click('#lia-launch')
+  await page.wait_for_function('window.alerted!==undefined')
+  assert not await page.is_visible('#lia-dialog')
   print('SUIRI-PRIV: perfil sem admin, servidor, troca de usuário e sete pedidos bloqueados')
   assert not errors, errors
   await b.close()

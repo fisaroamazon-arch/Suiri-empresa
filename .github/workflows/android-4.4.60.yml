@@ -10,6 +10,8 @@ on:
       - index.html
       - validacao/test-liquid.cjs
       - validacao/test-reinicio-gestao.mjs
+      - validacao/test-acesso-ia.mjs
+      - banco/ACESSO_IA_EMPRESA.sql
       - banco/REINICIO_GESTAO_MISSOES.sql
       - app-operacional.js
       - app-inteligente.js
@@ -69,7 +71,7 @@ jobs:
       SUIRI_REVISAO_URL: ${{ vars.SUIRI_REVISAO_URL }}
       SUIRI_REVISAO_PUBLICAVEL: ${{ vars.SUIRI_REVISAO_PUBLICAVEL }}
       SUIRI_APK_PACKAGE: br.com.suiri.empresa
-      SUIRI_APK_VERSION_CODE: '45050'
+      SUIRI_APK_VERSION_CODE: '45051'
       SUIRI_APK_VERSION_NAME: 4.4.60
       TZ: America/Sao_Paulo
     steps:
@@ -167,6 +169,7 @@ jobs:
           node validacao/test-calendario-empresa.mjs
           node validacao/test-liquid.cjs
           node validacao/test-reinicio-gestao.mjs
+          node validacao/test-acesso-ia.mjs
           node --check app-liquid.js
           node --check idiomas.js
           node --check internacional.js
@@ -224,7 +227,7 @@ jobs:
           import zipfile
           a='{http://schemas.android.com/apk/res/android}'
           m=parse('manifest.xml').getroot()
-          assert m.get('package')=='br.com.suiri.empresa' and m.get(a+'versionCode')=='45050' and m.get(a+'versionName')=='4.4.60'
+          assert m.get('package')=='br.com.suiri.empresa' and m.get(a+'versionCode')=='45051' and m.get(a+'versionName')=='4.4.60'
           assert m.find('uses-sdk').get(a+'targetSdkVersion')=='36' and m.find('uses-sdk').get(a+'minSdkVersion')=='24'
           app=m.find('application')
           assert app.get(a+'debuggable','false')=='false' and app.get(a+'allowBackup')=='false' and app.get(a+'usesCleartextTraffic')=='false'

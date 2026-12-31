@@ -73,3 +73,31 @@ html[data-tema=escuro] #lia-dialog,html[data-tema=escuro] :is(#lia-launch,#lia-c
 html[data-tema=escuro] #lia-dialog .lia-quick button{background:#203d39;color:#f4fffb;border-color:#507369}
 #lia-dialog #lia-use{color:white;background:#00674f}
 #lia-dialog .lia-tabs [aria-pressed=true]{box-shadow:0 1px 4px #051b2033,inset 0 -2px var(--ia)}
+
+#lia-dialog #lia-manage {padding:7px 9px;font-size:13px;gap:4px}
+#lia-access {--ia:#00674f;--iaink:#173a31;--iamuted:#4d655e;--iapaper:white;--iabg:#eef7f3;--ialine:#ccded7;max-height:90vh;max-height:90dvh;max-width:94vw;width:435px;border:0;border-radius:22px;padding:0;margin:auto;overflow:hidden;background:var(--iapaper);color:var(--iaink);font:15px/1.4 system-ui,sans-serif;text-align:left}
+#lia-access[open] {display:flex;flex-direction:column}
+#lia-access::backdrop {background:#001c1bcc}
+#lia-access [hidden] {display:none!important}
+#lia-access * {box-sizing:border-box}
+html[data-tema=escuro] #lia-access {--ia:#89e4c8;--iaink:#edfaf6;--iamuted:#b5d3ca;--iapaper:#142a29;--iabg:#203a36;--ialine:#36534e}
+#lia-access :is(header,footer){position:static;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:var(--iapaper);padding:14px 17px;margin:0;box-shadow:none;border:0;flex:none;width:auto;height:auto}
+#lia-access header {border-bottom:1px solid var(--ialine)}
+#lia-access footer {border-top:1px solid var(--ialine)}
+#lia-access .lia-perm-body{overflow:auto;padding:16px 18px;min-height:0;overscroll-behavior:contain}
+#lia-access :is(h2,h3,p,small,label,select){margin:0;color:inherit;letter-spacing:normal;font-family:inherit}
+#lia-access h2{font-size:20px}#lia-access h3{font-size:16px;margin:18px 0 4px}
+#lia-access small{font-size:13px;line-height:1.45;color:var(--iamuted);display:block}
+#lia-access label{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;min-height:44px}
+#lia-access label[for=lia-person]{min-height:22px}
+#lia-access select{width:100%;background:var(--iabg);border:1px solid var(--ialine);border-radius:12px;padding:11px;font-size:16px;margin:8px 0}
+#lia-access .lia-grant{color:var(--ia);font-weight:750}
+#lia-access input[type=checkbox]{margin:0;flex:none;width:21px;height:21px;accent-color:#007456}
+#lia-areas{margin-top:12px}#lia-areas label{border-bottom:1px solid var(--ialine);cursor:pointer}
+#lia-access button{min-height:44px;background:var(--iabg);color:var(--ia);border:0;border-radius:13px;margin:0;width:auto;padding:10px 12px;font:650 14px system-ui;cursor:pointer}
+#lia-access button:disabled{opacity:.56;cursor:default}
+#lia-access #lia-access-close{font-size:24px;line-height:1;width:44px;border-radius:50%}
+#lia-access #lia-revoke{background:#fff0ed;color:#9f3026}
+#lia-access #lia-save{margin-left:auto;background:#00674f;color:white}
+#lia-access #lia-feedback:not(:empty){padding-top:12px;font-weight:600;font-size:14px;color:var(--ia)}
+@media(max-width:400px){#lia-dialog #lia-manage svg{display:none}#lia-dialog .lia-head{gap:6px;padding-inline:10px}#lia-dialog h2{font-size:17px}#lia-dialog #lia-mode{font-size:12px}}

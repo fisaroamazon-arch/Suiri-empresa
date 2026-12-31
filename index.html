@@ -25,7 +25,7 @@
     <link rel="stylesheet" href="android/android-web.css?v=google-ponto-20261230">
     <link rel="stylesheet" href="convivencia.css?v=google-ponto-20261230">
     <link rel="stylesheet" href="internacional.css?v=google-ponto-20261230">
-<link rel="stylesheet" href="app-liquid.css?v=ia-60"></head>
+<link rel="stylesheet" href="app-liquid.css?v=ia-60-45051"></head>
 <body>
     <dialog id="config-visual" aria-labelledby="config-visual-titulo"><div class="suiri-dialog-cabecalho"><h2 id="config-visual-titulo">Aparência</h2><button type="button" id="fechar-aparencia-login" aria-label="Fechar configurações">×</button></div><label class="opcao-tema" for="tema-interface"><span>Modo de cor</span><select id="tema-interface"><option value="sistema">Automático</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>
         <div class="suiri-visual-ajustes" id="visual-login">
@@ -1889,6 +1889,7 @@
   <div class="lia-head">
     <span class="lia-mark" aria-hidden="true"><img src="icon-512x512.png" alt=""><b>IA</b></span>
     <div class="lia-name"><h2 id="lia-title">Suíri IA</h2><span id="lia-mode">Assistente da empresa</span></div>
+    <button type="button" id="lia-manage" aria-haspopup="dialog" aria-controls="lia-access" data-ico="people" hidden>Acessos</button>
     <button id="lia-close" type="button" aria-label="Fechar assistente" data-ico="x"></button>
   </div>
   <nav class="lia-tabs" aria-label="Assistente">
@@ -1937,7 +1938,27 @@
   <div id="lia-job" hidden><span id="lia-progress" role="status"></span><progress id="lia-bar" max="100"></progress><button id="lia-cancel">Cancelar</button></div>
   <div id="lia-confirm" hidden><strong id="lia-confirm-title"></strong><p id="lia-detail"></p><div class="lia-row"><button id="lia-no">Voltar</button><button class="lia-main" id="lia-yes">Confirmar</button></div></div>
 </dialog>
-<script src="app-liquid.js?v=ia-60"></script>
+<dialog id="lia-access" aria-labelledby="lia-access-title">
+  <header><div><h2 id="lia-access-title">Acessos da IA</h2><small>Administradores já têm acesso.</small></div>
+    <button type="button" id="lia-access-close" aria-label="Fechar acessos">×</button></header>
+  <div class="lia-perm-body">
+    <label for="lia-person">Pessoa da equipe</label>
+    <select id="lia-person" disabled aria-describedby="lia-feedback"></select>
+    <div id="lia-rights" hidden>
+      <label class="lia-grant"><input id="lia-enable" type="checkbox">Liberar o Suíri IA</label>
+      <small>A conversa por texto e voz funciona sem consultar a empresa.</small>
+      <div id="lia-options" hidden>
+        <h3>O que pode usar</h3>
+        <small>As consultas exigem também a permissão do módulo. Fotos usam o Vision no aparelho.</small>
+        <div id="lia-areas"></div>
+      </div>
+    </div>
+    <p id="lia-feedback" role="status" aria-live="polite"></p>
+  </div>
+  <footer><button type="button" id="lia-revoke" hidden>Revogar tudo</button>
+    <button type="button" id="lia-save" disabled>Salvar acesso</button></footer>
+</dialog>
+<script src="app-liquid.js?v=ia-60-45051"></script>
 </body>
 </html>
 
