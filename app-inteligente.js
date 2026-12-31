@@ -11,7 +11,7 @@
     const fmt=v=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}):'';
     const criar=(tag,classe,txt)=>{const e=document.createElement(tag);if(classe)e.className=classe;if(txt!=null)e.textContent=txt;return e;};
     const btn=(txt,fn)=>{const b=criar('button','btn-secundario',txt);b.type='button';b.addEventListener('click',fn);return b;};
-    const visaoPermitida=m=>m==='empresa'&&(perfilAtual?.is_admin||['tarefas','inspecao','relatorios','ponto','contas','compras','financeiro'].some(p=>window.podeSuiri?.(p)))?'empresa':'pessoal';
+    const visaoPermitida=m=>m==='empresa'&&perfilAtual?.is_admin===true?'empresa':'pessoal';
     const cache=new Map(), notificados=new Set();
     let destinoAviso=null;
     let sessao='',visao='pessoal',geracao=0,ultima=0,timer,dados=null,bloqueado=false,mostrarOcultos=false,filtro='todos';
@@ -83,7 +83,7 @@
         finally{if(chave()===s){bloqueado=false;render();}}
     }
     async function historico(){
-        if(!navigator.onLine||!sessao||chave()!==sessao)return;
+        if(perfilAtual?.is_admin!==true||!navigator.onLine||!sessao||chave()!==sessao)return;
         const s=sessao,seq=++consultaHistorico;
         const h=el('intel-historico');h.replaceChildren(criar('p','','Carregando histórico…'));h.hidden=false;
         try{
@@ -267,7 +267,7 @@
         if(guardados.length)opcoes.append(btn(mostrarOcultos?'Voltar aos ativos':'Adiados e dispensados ('+guardados.length+')',()=>escolher('todos',!mostrarOcultos)));
         const h=btn('Histórico de decisões',historico);
         h.disabled=!navigator.onLine;
-        opcoes.append(h);
+        if(perfilAtual?.is_admin===true)opcoes.append(h);
         if(dados.pode_configurar){
             const b=btn('Desativar assistente',configurar);
             b.disabled=bloqueado||!navigator.onLine;
@@ -298,6 +298,7 @@
             const r=await cliente.rpc('suiri_inteligente_listar_v1',{p_visao:v});
             if(serial!==geracao||ctx!==chave()||visao!==v)return;
             if(r.error||!r.data)throw r.error||Error();
+            if(v==='empresa'&&(r.data.pode_configurar!==true||perfilAtual?.is_admin!==true)){limpar();return;}
             const primeira=!cache.has(cacheKey());
             const abertos=new Set([...lista.querySelectorAll('.intel-contexto[open]')].map(e=>e.closest('article').dataset.alerta));
             const manterHistorico=automatica&&detalhe.open&&!el('intel-historico').hidden;

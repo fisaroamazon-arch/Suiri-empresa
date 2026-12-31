@@ -58,9 +58,9 @@ function suggest(text,last,photo=false,turns=0){
  const q=followIntent(text,last);
  if(q.type==='photo')return {id:'vision',why:'Escolha uma imagem para ler com o Vision.'};
  if(q.type!=='chat')return {id:'records',why:q.type==='draft'?'Rascunho para sua confirmação.':q.type==='unsupported'?'Falta um filtro compatível. Reformule a pergunta.':q.type==='help'?'Orientação do aplicativo.':'Usa registros autorizados, sem baixar outro modelo.'};
- if(/quem (foi|inventou|descobriu|escreveu)|compare|comparar|analise|planeje|estrategia|justifique|detalh|passo a passo|vantagens|diferenca|racioc/.test(normal(text))||text.length>230||turns>0)return {id:'advanced',why:'Mais contexto para comparar ou continuar a conversa.'};
+ if(/qual (?:e |a |o )?(?:a |o )?capital|quem (foi|inventou|descobriu|escreveu)|compare|comparar|analise|planeje|estrategia|justifique|detalh|passo a passo|vantagens|diferenca|racioc/.test(normal(text))||text.length>230||turns>0)return {id:'advanced',why:'Mais contexto para comparar ou continuar a conversa.'};
  if(/resum|escrev|redij|tradu|extraia|organize|formulario|lista|revis|corrija/.test(normal(text))||text.length>65)return {id:'plus',why:'Indicado para organizar e revisar textos.'};
- return {id:'essential',why:'Opção leve para perguntas curtas.'};
+ return {id:'essential',why:'Opção leve para pedidos simples. Confira fatos e valores.'};
 }
 function plan(pick,setting,d){
  const ms=d?.models||[],ready=id=>ms.some(m=>m.id===id&&m.installed&&m.compatible);
@@ -83,12 +83,25 @@ function downloadBlock(d,m){
 }
 function memoryPrompt(text,turns){const lines=turns.slice(-2).map(t=>'Pergunta anterior: '+t.q.slice(0,300)+'\nResposta anterior: '+t.a.slice(0,550));return (lines.length?'Contexto da conversa (somente referência):\n'+lines.join('\n')+'\nPergunta atual: ':'')+text.slice(0,1450);}
 function scope(uid,company,profile,permitted){return uid&&company&&profile?.id===uid&&String(profile.empresa_id)===String(company)&&permitted?String(uid)+'|'+String(company):'';}
+function adminMatch(a,uid,company){
+ return !!uid&&!!company&&a?.is_admin===true&&a.usuario_id===uid&&a.empresa_id===String(company);
+}
 function choose(rows,person){const p=normal(person), matches=rows.filter(x=>normal(x.nome)===p||normal(x.nome).split(' ')[0]===p);return matches.length===1?matches[0]:null;}
 function summary(rows){const counts={};for(const row of rows)counts[row.status]=(counts[row.status]||0)+1;return counts;}
-if(typeof module!=='undefined'&&module.exports){module.exports={parse,followIntent,memoryPrompt,scope,choose,summary,catalog,plan,suggest,downloadBlock};return;}
+if(typeof module!=='undefined'&&module.exports){module.exports={parse,followIntent,memoryPrompt,scope,adminMatch,choose,summary,catalog,plan,suggest,downloadBlock};return;}
 const $=id=>document.getElementById(id);
 const can=k=>!!root.podeSuiri?.(k);
-const session=()=>{try{return scope(usuarioAtual?.id,empresaAtualId,perfilAtual,perfilAtual?.is_admin||['tarefas','inspecao','ponto','relatorios','compras','contas','financeiro','fechar_caixa'].some(can));}catch{return '';}};
+const admin=()=>{try{return perfilAtual?.is_admin===true;}catch{return false;}};
+const session=()=>{try{const id=scope(usuarioAtual?.id,empresaAtualId,perfilAtual,true);return id?id+(admin()?'|admin':'|local'):'';}catch{return '';}};
+const restricted='Sem permissão. Somente administradores podem consultar a empresa pelo assistente.';
+async function checkAdmin(s){
+ if(!active(s)||!admin()||demo()||!navigator.onLine)throw Error(restricted);
+ const uid=usuarioAtual.id,company=empresaAtualId;
+ try{
+   const r=await cliente.rpc('suiri_acesso_empresa_v1');
+   if(r.error||!active(s)||!adminMatch(r.data,uid,company))throw Error();
+ }catch{throw Error('Sem permissão. Não foi possível confirmar o acesso de administrador nesta empresa.');}
+}
 const active=s=>s&&session()===s;
 const demo=()=>root.suiriConfig?.ambiente==='demo';
 const bridge=()=>!demo()?root.SuiriAndroidNative:null;
@@ -113,6 +126,7 @@ function icon(el,name,label){
 }
 let page='chat',pending=null,selected='',source='',jobNote='';
 function showPage(p){
+ if(!admin()&&p==='vision')p='chat';
  page=p;
  for(const name of ['chat','vision','models'])$(name==='models'?'lia-settings':'lia-'+name).hidden=p!==name;
  document.querySelectorAll('[data-page]').forEach(b=>b.setAttribute('aria-pressed',String(p===b.dataset.page)));
@@ -132,6 +146,11 @@ function advice(){
  $('lia-pick').textContent=!id?'Sugestão automática':id==='records'?'Suíri Empresa':'Sugestão · '+catalog[id].name;
  const planned=plan(pick,setting,device);
  let why=pick.why;
+ if(!admin()&&['records','vision'].includes(id)){
+   $('lia-pick').textContent='Conversa geral';
+   $('lia-why').textContent='Sem acesso aos dados da empresa. Consultas e fotos são exclusivas de administradores.';
+   use.hidden=true;return;
+ }
  if(catalog[id]){
    if(setting==='off')why+=' IA desativada.';
    else if(device?.economic)why+=' Economia ativa · '+device.reason+'.';
@@ -207,15 +226,21 @@ function nativeAsk(id,prompt,img='',kind='chat'){
 async function run(){
  const s=session();if(!s||request||queryBusy||pending)return;
  const text=$('lia-input').value.trim();if(!text){$('lia-input').focus();return;}
- const n=++epoch;draft=null;$('lia-review').hidden=true;lastAnswer='';$('lia-read').disabled=true;
+ const n=++epoch;draft=null;$('lia-review').hidden=true;lastAnswer='';$('lia-read').disabled=true;$('lia-read').hidden=false;
  const q=followIntent(text,lastIntent),pick=suggest(text,lastIntent,false,chatTurns.length);
  lastIntent=q;
  source='Suíri Empresa';
  if(q.type!=='chat')chatTurns=[];
+ if(!admin()&&q.type!=='chat'){
+   source='Conversa geral · sem acesso à empresa';
+   return deliver(q.type==='help'?'Posso ajudar a escrever e revisar textos. Não consulto dados da empresa neste perfil.':restricted);
+ }
  if(q.type==='photo'){showPage('vision');refresh();return;}
  if(q.type==='help')return deliver('Posso consultar missões, ponto, compras, contas e caixa conforme seu acesso. Experimente “Quem está trabalhando agora?” ou “Quais contas vencem hoje?”.');
  if(q.type==='unsupported')return deliver('Não tenho uma consulta confiável para esse pedido. Tente “Quanto entrou no caixa hoje?”, “Compras pendentes” ou “Quando Maria fez limpeza?”.');
  if(q.type==='draft'){
+   try{await checkAdmin(s);}catch(e){if(active(s)&&epoch===n)deliver(e.message);return;}
+   if(!active(s)||epoch!==n)return;
    if(!can('tarefas'))return deliver('Sem permissão para delegar tarefas.');
    draft={title:q.title,s};$('lia-review').hidden=false;
    return deliver('Rascunho · '+q.title+'\nConfira o responsável e o horário antes de salvar.');
@@ -227,7 +252,7 @@ async function run(){
    return nativeAsk(chosen,memoryPrompt(text,chatTurns));
  }
  queryBusy=true;say('Consultando registros autorizados…');
- try{const result=await query(q,s);if(active(s)&&n===epoch){source='Registros da empresa · '+({history:'Histórico de missões',tasks:'Missões',point:'Livro ponto',bills:'Contas',cash:'Fechamento de caixa',purchases:'Compras'})[q.type];deliver(result);}}
+ try{const result=await query(q,s);await checkAdmin(s);if(active(s)&&n===epoch){voiceStop();source='Registros da empresa · '+({history:'Histórico de missões',tasks:'Missões',point:'Livro ponto',bills:'Contas',cash:'Fechamento de caixa',purchases:'Compras'})[q.type]+' · leitura silenciosa';say(result);lastAnswer='';$('lia-read').hidden=true;}}
  catch(e){if(active(s)&&n===epoch){source='Consulta indisponível';deliver(e.message||'Confira sua conexão.');}}
  finally{if(n===epoch)queryBusy=false;}
 }
@@ -262,6 +287,7 @@ function refresh(){
    $('lia-send').disabled=!!d.busy||queryBusy;$('lia-vision-run').disabled=!!d.busy||queryBusy;
    for(const id of Object.keys(catalog)){
      const el=$('lia-model-'+id),m=model(id),installed=m?.installed;
+     el.hidden=id==='vision'&&!admin();
      const blocked=downloadBlock(d,m);
      const testReason=(!m?.compatible?'Memória insuficiente agora.':d.paused||d.economic&&id!=='essential'?'Proteção · '+d.reason:'');
      el.querySelector('[data-status]').textContent=(m?m.mb+' MB · ':'')+(installed?('Instalado'+(setting===id?' · Preferido':'')+(testReason?' · '+testReason:'')):blocked||'Disponível');
@@ -282,9 +308,15 @@ function deliver(txt){say(txt);lastAnswer=txt;$('lia-read').disabled=!txt;if(voi
 function voiceStop(){voiceTurn=false;voiceLoop=false;voiceWaiting=false;try{bridge()?.voiceStop();}catch{}$('lia-conversation').checked=false;$('lia-voice-state').textContent='';}
 function listen(){if(!session()||!bridge()?.voiceListen||queryBusy||request)return;const d=JSON.parse(bridge().voiceStatus());if(d.phase==='listening'){bridge().voiceFinish();return;}if(d.phase!=='idle')return;voiceTurn=true;bridge().voiceListen($('lia-online').checked);$('lia-voice-state').textContent='Iniciando microfone…';}
 function voiceRefresh(){const b=bridge();if(!b?.voiceStatus){$('lia-mic').disabled=true;$('lia-read').disabled=true;$('lia-voice-state').textContent='Voz disponível no aplicativo Android.';return;}try{const d=JSON.parse(b.voiceStatus());const speaking=d.phase==='listening';if($('lia-mic').dataset.on!==String(speaking)){icon($('lia-mic'),'mic',speaking?'Concluir':'Falar');$('lia-mic').dataset.on=String(speaking);}$('lia-voice-stop').hidden=!voiceLoop&&d.phase==='idle';$('lia-mic').disabled=!!request||queryBusy||!['idle','listening'].includes(d.phase);if(d.phase==='listening')$('lia-voice-state').textContent='Ouvindo…';else if(d.phase==='speaking')$('lia-voice-state').textContent='Suíri falando…';else if(d.phase==='recognizing')$('lia-voice-state').textContent='Reconhecendo voz…';for(let i=0;i<12;i++){const raw=b.voiceTake();if(!raw)break;const e=JSON.parse(raw);if(e.type==='ready')$('lia-voice-state').textContent=e.value==='offline'?'Ouvindo no aparelho…':'Ouvindo com serviço online autorizado…';if(e.type==='transcript'){if(!session()||!$('lia-dialog').open)continue;$('lia-input').value=e.value;voiceTurn=true;run();}if(e.type==='spoken'){voiceWaiting=false;$('lia-voice-state').textContent='Resposta lida.';if(voiceLoop&&!request&&!queryBusy)listen();}if(e.type==='error'){voiceWaiting=false;voiceTurn=false;voiceLoop=false;$('lia-conversation').checked=false;$('lia-voice-state').textContent=e.value;}}}catch{$('lia-voice-state').textContent='Não foi possível acessar o serviço de voz.';}}
-function clear(){dismiss();jobNote='';source='';selected='';$('lia-thread').hidden=true;$('lia-welcome').hidden=false;++epoch;request='';draft=null;action=null;photo='';chatTurns=[];lastIntent=null;lastAnswer='';queryBusy=false;voiceStop();$('lia-online').checked=false;$('lia-read').disabled=true;$('lia-image').value='';$('lia-input').value='';$('lia-result').textContent='';$('lia-review').hidden=true;try{bridge()?.liquidClear();}catch{}}
+function clear(){dismiss();$('lia-question').textContent='';$('lia-source').textContent='';$('lia-diagnostic').textContent='';jobNote='';source='';selected='';$('lia-thread').hidden=true;$('lia-welcome').hidden=false;++epoch;request='';draft=null;action=null;photo='';chatTurns=[];lastIntent=null;lastAnswer='';queryBusy=false;voiceStop();$('lia-online').checked=false;$('lia-read').disabled=true;$('lia-image').value='';$('lia-input').value='';$('lia-result').textContent='';$('lia-review').hidden=true;try{bridge()?.liquidClear();}catch{}}
 function close(){clear();if($('lia-dialog').open)$('lia-dialog').close();}
-function open(){if(!session())return;clear();showPage('chat');$('lia-preference').value=setting;$('lia-dialog').showModal();refresh();voiceRefresh();}
+function open(){if(!session())return;clear();
+ const privileged=admin();
+ $('lia-welcome').querySelector('h3').textContent=privileged?'O que você quer consultar?':'Conversa geral · sem acesso à empresa';
+ $('lia-welcome').querySelector('.lia-quick').hidden=!privileged;
+ $('lia-dialog').querySelector('[data-page=vision]').hidden=!privileged;
+ $('lia-input').placeholder=privileged?'Pergunte ou dite uma tarefa…':'Peça ajuda para escrever ou revisar…';
+ showPage('chat');$('lia-preference').value=setting;$('lia-dialog').showModal();refresh();voiceRefresh();}
 function getRows(r){if(r.error||!Array.isArray(r.data))throw Error('Consulta não disponível. Confira a conexão e as permissões.');return r.data;}
 const dateBR=day=>day.split('-').reverse().join('/');
 const money=rows=>{if(rows.some(v=>v==null||!Number.isFinite(Number(v))))throw Error('Há valores incompletos. Consulte o relatório.');return (rows.reduce((sum,v)=>sum+Math.round(Number(v)*100),0)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});};
@@ -293,9 +325,10 @@ const limits=rows=>rows.length>12?'\nExibindo os primeiros 12. Veja a lista comp
 async function query(q,s){
  const uid=usuarioAtual.id,company=empresaAtualId;
  const allowed=()=>({tasks:can('tarefas')||can('relatorios')||can('inspecao'),history:can('tarefas')||can('relatorios')||can('inspecao'),point:can('ponto')||can('financeiro')||can('relatorios')||(q.day==='today'&&can('inspecao')),cash:can('fechar_caixa')||can('relatorios'),bills:can('contas'),purchases:can('compras')||can('relatorios')})[q.type];
- function guard(){if(!active(s)||!allowed())throw Error('Sem permissão para esta consulta ou sessão alterada.');}
+ function guard(){if(!active(s)||!admin()||!allowed())throw Error('Sem permissão para esta consulta ou sessão alterada.');}
  guard();
  if(demo())throw Error('Entre na sua empresa para consultar registros reais.');
+ await checkAdmin(s);
  const auth=await cliente.auth.getUser();if(auth.error||auth.data?.user?.id!==uid)throw Error('Não consegui confirmar sua sessão. Confira a conexão.');
  guard();
  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());
@@ -365,7 +398,7 @@ async function query(q,s){
    return ({late:'Contas vencidas',pending:'Contas a pagar',paid:'Contas pagas'}[q.filter])+(q.day?' · vencimento '+dateBR(day):'')+' ('+rows.length+')\n'+(rows.length?'Total: '+money(rows.map(x=>x.valor))+'\n':'')+rows.slice(0,12).map(x=>(x.fornecedor_descricao||'Conta')+' · '+money([x.valor])+' · '+(x.data_vencimento?dateBR(x.data_vencimento):'sem vencimento')).join('\n')+limits(rows);
  }
 }
-function review(){if(!draft||!active(draft.s)||!can('tarefas'))return;const title=draft.title;close();root.alternarTelas?.('operacao');const form=$('form-nova-tarefa');if(!form||!root.toggleFormDelegar)return;
+function review(){if(!admin()||!draft||!active(draft.s)||!can('tarefas'))return;const title=draft.title;close();root.alternarTelas?.('operacao');const form=$('form-nova-tarefa');if(!form||!root.toggleFormDelegar)return;
  if(!form.classList.contains('oculto'))root.toggleFormDelegar();
  root.toggleFormDelegar();if(form.classList.contains('oculto')||form.dataset.tarefaId)return;
  $('input-tarefa').value=title;$('check-tarefa-recorrente').checked=false;$('box-horario-reinicio').classList.add('oculto');$('input-tarefa').focus();}
@@ -387,11 +420,14 @@ function setup(){
  $('lia-conversation').onchange=()=>{voiceLoop=$('lia-conversation').checked;if(voiceLoop){if(!request&&!queryBusy)listen();}else voiceStop();};
  $('lia-online').onchange=()=>{if($('lia-online').checked&&!confirm('Usar serviço de reconhecimento online nesta sessão? O provedor de voz do Android poderá processar o áudio. A leitura das respostas continua local.'))$('lia-online').checked=false;};
  $('lia-retry-pack').onclick=()=>{if(!bridge()?.liquidRetryPack?.())notice('Entrega Google Play indisponível. Use Baixar no Essencial.');else notice('Solicitação ao Google Play enviada.');};
- document.addEventListener('visibilitychange',()=>{if(document.hidden){voiceStop();chatTurns=[];lastIntent=null;}});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){voiceStop();chatTurns=[];lastIntent=null;if(queryBusy||!$('lia-thread').hidden)close();}});
  $('lia-cancel').onclick=()=>{bridge()?.liquidCancel();notice('Cancelamento solicitado.');};
  $('lia-preference').onchange=()=>{setting=$('lia-preference').value;localStorage.setItem('suiri-liquid-prefer',setting);notice(setting==='auto'?'Seleção por pergunta ativada.':setting==='off'?'Modelos desativados.':model(setting)?.installed?'Preferência salva.':'Baixe o modelo selecionado para conversar.');advice();};
- $('lia-vision-run').onclick=async()=>{if(queryBusy||request)return;const s=session(),n=++epoch;try{if(!s)return;refresh();if(!plan({id:'vision'},setting,device))return;const img=await image($('lia-image').files[0]);if(!active(s)||n!==epoch)return;$('lia-input').value='Analisar foto';nativeAsk('vision','Leia a imagem. Transcreva os dados visíveis, produtos, valores, datas, estabelecimento e vencimento se houver. Não invente dados. Indique campos ilegíveis. Não faça lançamentos.',img,'vision');}catch(e){if(active(s))say(e.message);}};
+ $('lia-vision-run').onclick=async()=>{if(queryBusy||request)return;const s=session(),n=++epoch;try{if(!s||!admin())return;await checkAdmin(s);refresh();if(!plan({id:'vision'},setting,device))return;const img=await image($('lia-image').files[0]);if(!active(s)||n!==epoch)return;$('lia-input').value='Analisar foto';nativeAsk('vision','Leia a imagem. Transcreva os dados visíveis, produtos, valores, datas, estabelecimento e vencimento se houver. Não invente dados. Indique campos ilegíveis. Não faça lançamentos.',img,'vision');}catch(e){if(active(s))say(e.message);}};
  document.querySelectorAll('[data-lia-example]').forEach(b=>b.onclick=()=>{$('lia-input').value=b.dataset.liaExample;run();});
+ try{cliente.auth.onAuthStateChange((event,next)=>{
+   if(event==='SIGNED_OUT'||event==='PASSWORD_RECOVERY'||next?.user?.id!==usuarioAtual?.id)close();
+ });}catch{}
  const sync=()=>{const s=session();for(const id of ['lia-launch','lia-central','lia-config'])$(id).hidden=!s;if(s!==lastSession){lastSession=s;close();}if($('lia-dialog').open){refresh();voiceRefresh();}};sync();setInterval(sync,1000);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();

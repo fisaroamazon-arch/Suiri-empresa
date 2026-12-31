@@ -9,6 +9,10 @@ on:
       - 'app-liquid.*'
       - index.html
       - validacao/test-liquid.cjs
+      - validacao/test-reinicio-gestao.mjs
+      - banco/REINICIO_GESTAO_MISSOES.sql
+      - app-operacional.js
+      - app-inteligente.js
       - validacao/assistente60.py
       - validacao/codigo-empresa.py
       - validacao/test-convites.mjs
@@ -162,6 +166,7 @@ jobs:
           node validacao/test-internacional.mjs
           node validacao/test-calendario-empresa.mjs
           node validacao/test-liquid.cjs
+          node validacao/test-reinicio-gestao.mjs
           node --check app-liquid.js
           node --check idiomas.js
           node --check internacional.js

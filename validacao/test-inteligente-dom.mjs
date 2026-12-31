@@ -22,7 +22,7 @@ assert.equal(acao,'revisar');assert.deepEqual(rotas[0],['operacao']);
 online=false;w.dispatchEvent(new w.Event('offline'));await wait(50);
 assert.match(w.document.querySelector('#intel-estado').textContent,/Offline/);
 assert.equal(btn().disabled,true);assert.match(w.document.querySelector('#intel-lista').textContent,/Prazo excedido/);
-w.usuarioAtual={id:'u-b'};w.empresaAtualId='b';w.perfilAtual={is_admin:false};w.podeSuiri=()=>false;
+w.usuarioAtual={id:'u-b'};w.empresaAtualId='b';w.perfilAtual={is_admin:false,is_gerente:true};w.podeSuiri=()=>true;
 w.suiriInteligente.carregar('empresa',true);await wait(220);
 assert.doesNotMatch(w.document.querySelector('#intel-lista').textContent,/Prazo excedido/);
 assert.match(w.document.querySelector('#intel-estado').textContent,/sem recomendações/);
@@ -43,7 +43,7 @@ const pendencias=[
 ];
 let vencida=false,operacoes=0;
 w.cliente.rpc=async(nome,p)=>{
-    if(nome==='suiri_inteligente_listar_v1')return {data:{habilitado:true,analisado_em:new Date().toISOString(),desatualizado:vencida,alertas:pendencias.map(a=>({...a}))}};
+    if(nome==='suiri_inteligente_listar_v1')return {data:{habilitado:true,pode_configurar:true,analisado_em:new Date().toISOString(),desatualizado:vencida,alertas:pendencias.map(a=>({...a}))}};
     if(nome==='suiri_inteligente_decidir_v1'){
         ++operacoes;
         pendencias.find(a=>a.id===p.p_alerta).acao=p.p_acao;

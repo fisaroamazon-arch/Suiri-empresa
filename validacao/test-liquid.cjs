@@ -53,3 +53,6 @@ assert.equal(a.suggest('Quem foi Machado de Assis?').id,'advanced');
 assert.equal(a.suggest('Analise a imagem desta conta').id,'vision');
 assert.equal(a.parse('Quais as contas a pagar hoje?').day,'today');
 assert.equal(a.parse('Quais boletos venceram?').filter,'late');
+const verified={usuario_id:'a',empresa_id:'e',is_admin:true};
+assert(a.adminMatch(verified,'a','e'));
+for(const denied of [{...verified,is_admin:false,is_gerente:true,is_socio:true},{...verified,is_admin:'true'},{...verified,empresa_id:'x'},{...verified,usuario_id:'b'},null])assert(!a.adminMatch(denied,'a','e'));

@@ -1170,17 +1170,44 @@ window.verificarReinicioTarefasRecorrentes = async function() {
     } finally {suiriReiniciando=false;}
 };
 
+const reiniciosGestao = new Set();
+function reinicioGestao(tarefa) {
+    return !!(perfilAtual?.is_admin || perfilAtual?.is_gerente || perfilAtual?.is_socio)
+        && ['em_andamento', 'concluida'].includes(tarefa?.status);
+}
 function podeReiniciarMissao(tarefa) {
-    return !!tarefa && window.podeSuiri('tarefas') && tarefa.status !== 'pendente'
-        && (tarefa.status !== 'em_andamento' || tarefa.assumido_por === usuarioAtual.id);
+    return reinicioGestao(tarefa) || (!!tarefa && window.podeSuiri('tarefas') && tarefa.status !== 'pendente'
+        && (tarefa.status !== 'em_andamento' || tarefa.assumido_por === usuarioAtual.id));
 }
 
 window.reverterTarefa = async function(id) {
     const tarefa = cacheTarefas.find(item => item.id === id);
-    if (!podeReiniciarMissao(tarefa) || !confirm("Reiniciar esta tarefa e devolver ao painel de pendentes?")) return;
-    await atualizarStatusTarefa(tarefa, {
-        status: 'pendente', assumido_por: null, ajudantes: [], hora_inicio: null, hora_fim: null
-    }, "Tarefa reiniciada e subitens desmarcados.");
+    if (!podeReiniciarMissao(tarefa) || reiniciosGestao.has(id)) return;
+    const empresa=empresaAtualId, uid=usuarioAtual?.id;
+    const gestao=reinicioGestao(tarefa);
+    if (gestao && !navigator.onLine) return window.mostrarToast('Conecte-se para confirmar o reinício da missão.', 'info');
+    const acao=tarefa.status==='concluida'?'Reabrir':'Reiniciar';
+    if (!confirm(acao+' “'+tarefa.titulo+'”? A missão voltará para Pendentes, sem responsável pela execução e com as subtarefas desmarcadas. O histórico de conclusões será mantido.')) return;
+    if (!gestao || window.suiriConfig?.ambiente==='demo') {
+        return atualizarStatusTarefa(tarefa, {
+            status: 'pendente', assumido_por: null, ajudantes: [], hora_inicio: null, hora_fim: null
+        }, 'Tarefa reiniciada e subitens desmarcados.');
+    }
+    const mesmaSessao=()=>uid===usuarioAtual?.id && empresa===empresaAtualId;
+    reiniciosGestao.add(id);
+    try {
+        const {data,error}=await cliente.rpc('suiri_reiniciar_missao_gestao_v1',{
+            p_empresa:String(empresa),p_tarefa:id,p_estado:tarefa.status,
+            p_execucao:tarefa.suiri_execucao_pontos??null,p_inicio:tarefa.hora_inicio??null,p_fim:tarefa.hora_fim??null
+        });
+        if (!mesmaSessao()) return;
+        if(error) return window.mostrarToast(error.code==='42501'?'Seu perfil não pode reiniciar esta missão.':'Não foi possível confirmar o reinício. Atualize as missões.', 'erro');
+        if(data===true) window.mostrarToast('Missão devolvida a Pendentes.');
+        else window.mostrarToast('A missão mudou. Confira o estado atual antes de tentar novamente.', 'info');
+        await window.carregarTarefas();
+    } catch {
+        if(mesmaSessao()) window.mostrarToast('Confira a conexão e atualize as missões antes de tentar de novo.', 'erro');
+    } finally {reiniciosGestao.delete(id);}
 };
 
 window.apagarTarefa = async function(id) { 
@@ -1834,9 +1861,12 @@ window.desenharTarefas = function(tarefas) {
         }
 
 
+        if (reinicioGestao(tarefa)) {
+            acoes += `<button type="button" class="btn-secundario" onclick="event.stopPropagation(); window.reverterTarefa(${tarefaJS})"><span aria-hidden="true">↻</span> ${concluida ? 'Reabrir tarefa' : 'Reiniciar tarefa'}</button>`;
+        }
         let controlesAdminHTML = '';
         if (podeGerirTarefas) {
-            const btnReverter = podeReiniciarMissao(tarefa)
+            const btnReverter = !reinicioGestao(tarefa) && podeReiniciarMissao(tarefa)
                 ? `<button type="button" class="dropdown-item" onclick="event.stopPropagation(); window.reverterTarefa('${tarefa.id}')">🔄 Reiniciar Tarefa</button>` 
                 : '';
                 

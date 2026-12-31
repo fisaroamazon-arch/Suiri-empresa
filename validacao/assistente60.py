@@ -30,15 +30,23 @@ async def main():
   await page.click('#lia-yes')
   assert await page.evaluate('window.call')==['advanced',True]
   await page.click('[data-page=chat]')
-  await page.evaluate('''()=>{window.cliente={auth:{getUser:async()=>({data:{user:{id:'u'}}})},from(table){if(table!=='contas_pagar')throw Error('err');const ops=[];return {select(){return this},eq(k,v){ops.push([k,v]);return this},lt(k,v){ops.push([k,v]);return this},order(){return this},range(){window.ops=ops;return {data:[{fornecedor_descricao:'Teste',valor:'12.30',data_vencimento:'2026-01-10'}]}}}}}}''')
+  await page.evaluate('''()=>{window.serverAdmin=true;window.cliente={rpc:async(name)=>name==='suiri_acesso_empresa_v1'?{data:{is_admin:window.serverAdmin,usuario_id:'u',empresa_id:'e'}}:{error:true},auth:{getUser:async()=>({data:{user:{id:'u'}}})},from(table){if(table!=='contas_pagar')throw Error('err');const ops=[];return {select(){return this},eq(k,v){ops.push([k,v]);return this},lt(k,v){ops.push([k,v]);return this},order(){return this},range(){window.ops=ops;return {data:[{fornecedor_descricao:'Teste',valor:'12.30',data_vencimento:'2026-01-10'}]}}}}}}''')
   await page.click('[data-lia-example*=contas]')
   assert '12,30' in await page.inner_text('#lia-result')
+  assert not await page.is_visible('#lia-read')
   ops=await page.evaluate('window.ops')
   assert ['empresa_id','e'] in ops and ['status','pendente'] in ops and any(k=='data_vencimento' for k,v in ops)
   await page.evaluate('()=>{window.podeSuiri=()=>false;window.ops=null}')
   await page.click('#lia-send')
   assert 'Sem permissão' in await page.inner_text('#lia-result')
   assert await page.evaluate('window.ops') is None
+  await page.evaluate('()=>{window.podeSuiri=()=>true;window.serverAdmin=false}')
+  await page.click('#lia-send')
+  assert 'Sem permissão' in await page.inner_text('#lia-result')
+  assert await page.evaluate('window.ops') is None
+  await page.evaluate('()=>{window.serverAdmin=true}')
+  await page.click('#lia-send')
+  assert '12,30' in await page.inner_text('#lia-result')
   await page.click('#lia-new-chat')
   await page.evaluate("document.documentElement.dataset.tema='escuro'")
   await page.wait_for_timeout(500)
@@ -48,6 +56,21 @@ async def main():
    for name in ['chat','vision','models']:
     await page.click('[data-page='+name+']')
     print(w,name,await page.evaluate("document.querySelector('.lia-body').scrollWidth-document.querySelector('.lia-body').clientWidth"))
+  await page.click('[data-page=chat]')
+  await page.click('[data-lia-example*=contas]')
+  assert '12,30' in await page.inner_text('#lia-result')
+  await page.evaluate('()=>{window.perfilAtual={id:"f",empresa_id:"e",is_admin:false,is_gerente:true,is_socio:true};window.usuarioAtual={id:"f"};window.ops=null;window.cliente.from=()=>{window.ops=true;throw Error()}}')
+  await page.wait_for_selector('#lia-dialog',state='hidden')
+  assert '12,30' not in await page.text_content('#lia-dialog')
+  await page.click('#lia-launch')
+  assert not await page.is_visible('.lia-quick')
+  assert not await page.is_visible('[data-page=vision]')
+  for q in ['Contas vencidas','Ponto','Quanto entrou no caixa?','Quem fez a limpeza?','Compras pendentes','Leia a foto desse boleto','Crie uma tarefa: exemplo']:
+   await page.fill('#lia-input',q)
+   await page.click('#lia-send')
+   assert 'Sem permissão' in await page.inner_text('#lia-result'),q
+   assert await page.evaluate('window.ops') is None
+  print('SUIRI-PRIV: perfil sem admin, servidor, troca de usuário e sete pedidos bloqueados')
   assert not errors, errors
   await b.close()
 asyncio.run(main())
