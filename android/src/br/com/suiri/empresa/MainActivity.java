@@ -70,6 +70,7 @@ public final class MainActivity extends Activity {
     private WebView web;
     private OfflineAccess offlineAccess;
     private LocalAi liquid;
+    private VoiceAssistant voice;
     private FrameLayout root;
     private PermissionRequest cameraRequest;
     private GeolocationPermissions.Callback locationCallback;
@@ -89,6 +90,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         offlineAccess = new OfflineAccess(this);
         liquid = new LocalAi(this);
+        voice = new VoiceAssistant(this);
         notifications = getSystemService(NotificationManager.class);
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel legacy = notifications.getNotificationChannel(LEGACY_CHANNEL);
@@ -152,6 +154,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStop() {
         if (liquid != null) liquid.clear();
+        if (voice != null) voice.stop();
         PushSession.detach(this);
         super.onStop();
         if (offlineAccess != null) offlineAccess.hideVisible();
@@ -456,6 +459,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if(code==VoiceAssistant.MIC_REQUEST){if(voice!=null)voice.permissionResult(has(Manifest.permission.RECORD_AUDIO));return;}
         if (permissionCall != null && code == permissionCode) {
             String id = permissionCall;
             permissionCall = null;
@@ -706,10 +710,19 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         if(liquid!=null)liquid.close();
+        if(voice!=null)voice.close();
         super.onDestroy();
     }
     private final class NativeBridge {
         @JavascriptInterface public String liquidStatus(){return liquid.status();}
+        @JavascriptInterface public String liquidLastError(){return liquid.lastError();}
+        @JavascriptInterface public boolean liquidRetryPack(){return liquid.retryPack();}
+        @JavascriptInterface public String voiceStatus(){return voice.status();}
+        @JavascriptInterface public String voiceTake(){return voice.take();}
+        @JavascriptInterface public void voiceListen(boolean online){voice.listen(online);}
+        @JavascriptInterface public void voiceFinish(){voice.finishListening();}
+        @JavascriptInterface public void voiceSpeak(String text){voice.speak(text);}
+        @JavascriptInterface public void voiceStop(){voice.stop();}
         @JavascriptInterface public boolean liquidAsk(String model,String prompt,String img,String id){return id!=null&&id.matches("[a-f0-9-]{36}")&&liquid.ask(model,prompt,img,id);}
         @JavascriptInterface public boolean liquidFetch(String model,String id){return id!=null&&id.matches("[a-f0-9-]{36}")&&liquid.fetch(model,id);}
         @JavascriptInterface public boolean liquidRemove(String model){return liquid.remove(model);}

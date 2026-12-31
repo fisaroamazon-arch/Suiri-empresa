@@ -26,11 +26,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 final class LocalAi {
     private static final String PACK="suiri_essencial";
     private static final boolean ENGINE;
+    private static final String ENGINE_DETAIL;
     static {
-        boolean ok=false;
+        boolean ok=false;String detail="Arquitetura não compatível com o motor ARM64.";
         if(Arrays.asList(Build.SUPPORTED_ABIS).contains("arm64-v8a") && android.os.Process.is64Bit()){
-            try{System.loadLibrary("suiri_ai");ok=true;}catch(Throwable ignored){}
-        } ENGINE=ok;
+            try{System.loadLibrary("suiri_ai");ok=true;detail="Motor carregado.";}catch(Throwable e){detail="Motor nativo: "+e.getClass().getSimpleName()+" — "+String.valueOf(e.getMessage()).substring(0,Math.min(300,String.valueOf(e.getMessage()).length()));}
+        } ENGINE=ok;ENGINE_DETAIL=detail;
     }
     private static native byte[] generateNative(String file,String projector,byte[] prompt,byte[] image,int threads,int tokens);
     private static native void abortNative();
@@ -45,12 +46,44 @@ final class LocalAi {
     private volatile String active="",request="",result="",failure="",served="",phase="idle";
     private volatile long progress=0,total=0;
     private volatile boolean economic=false;
+    private volatile String diagnostic="",catalogError="",packState="Consultando entrega do Google Play";
+    private volatile long packProgress=0,packTotal=0,lastPackCheck=0;
+    private com.google.android.play.core.assetpacks.AssetPackStateUpdateListener packListener;
     private final Map<String,String> verified=new HashMap<>();
     LocalAi(Activity a){
         activity=a;dir=new File(a.getNoBackupFilesDir(),"liquid-models");dir.mkdirs();
         AssetPackManager p=null;try{p=AssetPackManagerFactory.getInstance(a);}catch(Exception ignored){}packs=p;
-        try(InputStream in=a.getAssets().open("public/ia-modelos.json")){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);models=new JSONArray(out.toString("UTF-8"));}catch(Exception ignored){}
+        if(packs!=null){try{
+            packListener=state->{if(PACK.equals(state.name()))updatePack(state);};
+            packs.registerListener(packListener);refreshPack();
+        }catch(Exception ignored){packState="Estado de entrega indisponível";}}
+        try(InputStream in=a.getAssets().open("public/ia-modelos.json")){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);models=new JSONArray(out.toString("UTF-8"));if(models.length()!=4)throw new IOException("Catálogo incompleto.");}catch(Exception e){catalogError="Catálogo de modelos não disponível: "+e.getClass().getSimpleName();}
     }
+    private void updatePack(com.google.android.play.core.assetpacks.AssetPackState state){
+        packProgress=state.bytesDownloaded();packTotal=state.totalBytesToDownload();
+        switch(state.status()){
+            case 1:packState="Entrega pendente";break;
+            case 2:packState="Google Play está baixando";break;
+            case 3:packState="Google Play está preparando os arquivos";break;
+            case 4:packState="Pacote entregue";break;
+            case 5:packState="Falha na entrega Google Play ("+state.errorCode()+")";break;
+            case 6:packState="Entrega cancelada";break;
+            case 7:packState="Aguardando Wi-Fi";break;
+            case 8:packState="Pacote não instalado";break;
+            case 10:packState="Aguardando confirmação no Google Play";break;
+            default:packState="Pacote ainda não disponível";
+        }
+    }
+    private void refreshPack(){
+        long now=android.os.SystemClock.elapsedRealtime();if(packs==null||(lastPackCheck!=0&&now-lastPackCheck<5000))return;lastPackCheck=now;
+        try{packs.getPackStates(Collections.singletonList(PACK)).addOnSuccessListener(states->{com.google.android.play.core.assetpacks.AssetPackState state=states.packStates().get(PACK);if(state!=null)updatePack(state);}).addOnFailureListener(e->packState="Entrega Google Play indisponível; use Baixar Essencial.");}catch(Exception e){packState="Entrega Google Play indisponível";}
+    }
+    boolean retryPack(){
+        if(packs==null||downloaded("essential"))return false;
+        try{packs.fetch(Collections.singletonList(PACK)).addOnSuccessListener(states->{com.google.android.play.core.assetpacks.AssetPackState state=states.packStates().get(PACK);if(state!=null)updatePack(state);}).addOnFailureListener(e->packState="Falha na entrega Google Play. Baixe os dados Essencial pelo botão.");return true;}catch(Exception e){return false;}
+    }
+    String lastError(){return diagnostic;}
+    private boolean reject(String message){diagnostic=message;return false;}
     private JSONObject model(String id){for(int i=0;i<models.length();i++){JSONObject m=models.optJSONObject(i);if(m!=null&&id.equals(m.optString("id")))return m;}throw new IllegalArgumentException("Modelo inválido.");}
     private File folder(String id){return new File(dir,id);}
     private File file(String id,JSONObject f){
@@ -78,12 +111,12 @@ final class LocalAi {
     private boolean fits(JSONObject m,JSONObject d){return d.optLong("ram")>=m.optLong("ramMin")&&d.optLong("available")>=m.optLong("freeRamMin");}
     String status(){
         try{
-            JSONObject d=metrics();
+            JSONObject d=metrics();refreshPack();
             if(busy.get()&&(d.optBoolean("paused")||(d.optBoolean("economic")&&!"essential".equals(active)&&"generating".equals(phase))))cancel();
             JSONArray list=new JSONArray();
             for(int i=0;i<models.length();i++){JSONObject m=models.getJSONObject(i);String id=m.getString("id");JSONObject x=new JSONObject().put("id",id).put("label",m.getString("label")).put("mb",m.getLong("bytes")/1000000).put("installed",downloaded(id)).put("compatible",ENGINE&&fits(m,d));list.put(x);}
-            return d.put("engine",ENGINE).put("models",list).put("busy",busy.get()).put("phase",phase).put("active",active).put("progress",progress).put("total",total).toString();
-        }catch(Exception e){return "{\"engine\":false,\"models\":[]}";}
+            return d.put("engine",ENGINE).put("engineDetail",ENGINE_DETAIL).put("catalogError",catalogError).put("diagnostic",diagnostic).put("packState",packState).put("packProgress",packProgress).put("packTotal",packTotal).put("models",list).put("busy",busy.get()).put("phase",phase).put("active",active).put("progress",progress).put("total",total).toString();
+        }catch(Exception e){return "{\"engine\":false,\"engineDetail\":\"Falha ao consultar o estado do dispositivo\",\"models\":[]}";}
     }
     private void check() throws Exception{if(cancelled||Thread.currentThread().isInterrupted())throw new IOException("Operação cancelada.");JSONObject d=metrics();if(d.optBoolean("paused"))throw new IOException("IA pausada: "+d.optString("reason"));}
     private static String hex(byte[] b){StringBuilder s=new StringBuilder();for(byte v:b)s.append(String.format(Locale.ROOT,"%02x",v&255));return s.toString();}
@@ -95,8 +128,8 @@ final class LocalAi {
         verified.put(key,hash);
     }
     private boolean begin(String id,String req,String next){
-        if(!ENGINE||!busy.compareAndSet(false,true))return false;
-        cancelled=false;resetNative();active=id;request=req;result="";failure="";served="";phase=next;progress=0;total=0;return true;
+        if(!ENGINE)return reject(ENGINE_DETAIL);if(!busy.compareAndSet(false,true))return reject("Outra operação está em andamento.");
+        diagnostic="";cancelled=false;resetNative();active=id;request=req;result="";failure="";served="";phase=next;progress=0;total=0;return true;
     }
     private void end(){active="";phase="idle";busy.set(false);}
     void cancel(){cancelled=true;if(ENGINE)abortNative();}
@@ -105,7 +138,7 @@ final class LocalAi {
     }
     void clear(){cancel();result="";failure="";request="";}
     boolean fetch(String id,String req){
-        try{JSONObject m=model(id),d=metrics();if(!ENGINE||d.optBoolean("paused")||d.optBoolean("economic")||!fits(m,d)||!wifi()||d.optLong("free")<m.getLong("bytes")+300000000L||downloaded(id))return false;
+        try{JSONObject m=model(id),d=metrics();if(!ENGINE)return reject(ENGINE_DETAIL);if(d.optBoolean("paused")||d.optBoolean("economic"))return reject("Download pausado: "+d.optString("reason"));if(!wifi())return reject("Conecte-se a um Wi-Fi não tarifado.");if(d.optLong("free")<m.getLong("bytes")+300000000L)return reject("Armazenamento insuficiente para o download.");if(downloaded(id))return reject("Modelo já instalado. Remova para reinstalar.");
             if(!begin(id,req,"downloading"))return false;
             worker.execute(()->{try{
                 JSONArray fs=m.getJSONArray("files");total=m.getLong("bytes");File target=folder(id);if(!target.isDirectory()&&!target.mkdirs())throw new IOException("Armazenamento indisponível.");
@@ -143,17 +176,17 @@ final class LocalAi {
     }
     boolean ask(String preferred,String prompt,String encoded,String req){
         try{
-            if(prompt==null||prompt.trim().isEmpty()||prompt.length()>3500||encoded==null||encoded.length()>6800000)return false;
-            JSONObject d=metrics();if(d.optBoolean("paused")||"off".equals(preferred)||!ENGINE)return false;
+            if(prompt==null||prompt.trim().isEmpty()||prompt.length()>3500||encoded==null||encoded.length()>6800000)return reject("Entrada vazia ou acima do limite.");
+            JSONObject d=metrics();if(!ENGINE)return reject(ENGINE_DETAIL);if(!catalogError.isEmpty())return reject(catalogError);if(d.optBoolean("paused"))return reject("IA pausada: "+d.optString("reason"));if("off".equals(preferred))return reject("IA desativada nas configurações.");
             boolean visual=!encoded.isEmpty();String id=visual?"vision":preferred;
-            if(visual&&d.optBoolean("economic"))return false;
+            if(visual&&d.optBoolean("economic"))return reject("Vision pausado no modo econômico: "+d.optString("reason"));
             if(!visual){
                 if(d.optBoolean("economic"))id="essential";
                 else if("auto".equals(id)){id="essential";for(String candidate:new String[]{"advanced","plus"})if(downloaded(candidate)&&fits(model(candidate),d)){id=candidate;break;}}
-                if(!downloaded(id)||!fits(model(id),d))id="essential";
+                if(!downloaded(id)||!fits(model(id),d)){String fallback="essential";if(!d.optBoolean("economic")&&(!downloaded(fallback)||!fits(model(fallback),d)))for(String candidate:new String[]{"plus","advanced"})if(downloaded(candidate)&&fits(model(candidate),d)){fallback=candidate;break;}id=fallback;}
             }
             final String chosen=id;JSONObject m=model(chosen);
-            if(!downloaded(chosen)||!fits(m,d)||(!visual&&"vision".equals(chosen)))return false;
+            if(!downloaded(chosen))return reject("Modelo "+m.optString("label")+" não instalado. Abra Configurações da IA e baixe ou retome a entrega.");if(!fits(m,d))return reject("RAM livre insuficiente agora para "+m.optString("label")+". Feche outros aplicativos ou selecione um modelo menor.");if(!visual&&"vision".equals(chosen))return reject("Escolha um modelo de texto.");
             if(!begin(chosen,req,"generating"))return false;
             worker.execute(()->{try{
                 check();JSONArray files=m.getJSONArray("files");for(int i=0;i<files.length();i++){JSONObject f=files.getJSONObject(i);verify(file(chosen,f),f);}
@@ -165,5 +198,5 @@ final class LocalAi {
             }catch(Throwable e){failure=e.getMessage()==null?"Não foi possível gerar a resposta.":e.getMessage();}finally{end();}});return true;
         }catch(Exception e){return false;}
     }
-    void close(){clear();worker.shutdownNow();}
+    void close(){clear();if(packs!=null&&packListener!=null)try{packs.unregisterListener(packListener);}catch(Exception ignored){}worker.shutdownNow();}
 }

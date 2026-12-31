@@ -6,13 +6,13 @@ import hashlib,json,re,sys,urllib.request
 from pathlib import Path
 base=Path(sys.argv[1]); source=Path(sys.argv[2])
 spec=[
- ('essential','Essencial','LFM2.5-350M-GGUF','main',[('LFM2.5-350M-QAD-Q4_0.gguf','3d10b6ab8fc91a919534b9558e266255aca0bbc7f6d015963599aa9e74e05b1d')],3.4,0.85),
+ ('essential','Essencial','LFM2.5-350M-GGUF','main',[('LFM2.5-350M-QAD-Q4_0.gguf','3d10b6ab8fc91a919534b9558e266255aca0bbc7f6d015963599aa9e74e05b1d')],3.0,0.70),
  ('plus','Plus','LFM2.5-1.2B-Instruct-GGUF','main',[('LFM2.5-1.2B-Instruct-Q4_0.gguf','2ea801949d760cdf1a2cc04a54262c22c3c0c54f0769d57760c9adeb0e59233f')],5.0,1.9),
  ('advanced','Avançado','LFM3-1.7B-GGUF','main',[('LFM3-1.7B-Q4_K_M.gguf','3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4')],7.0,2.7),
  ('vision','Vision','LFM3-VL-2B-GGUF','main',[('LFM3-VL-2B-Q4_K_M.gguf',None),('mmproj-LFM3-VL-2B-F16.gguf','1d8e6e58eefc093e09d6332f081516e1ddbd5b35cfca7f35463fb270db230b1e')],10.0,3.8)
 ]
 def get(url):
-    return urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Suiri-Android-build/4.4.58'}),timeout=120)
+    return urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Suiri-Android-build/4.4.59'}),timeout=120)
 pack=base/'push/suiri_essencial'; asset=pack/'src/main/assets';asset.mkdir(parents=True)
 (pack/'build.gradle').write_text("""plugins { id 'com.android.asset-pack' }
 assetPack { packName = "suiri_essencial"; dynamicDelivery { deliveryType = "fast-follow" } }

@@ -16,4 +16,10 @@ assert.equal(a.choose([{nome:'Maria Silva'},{nome:'Maria Souza'}],'Maria'),null)
 assert.equal(a.choose([{nome:'Maria Silva',id:1},{nome:'Maria Souza',id:2}],'Maria Silva').id,1);
 assert.deepEqual(a.summary([{status:'pendente'},{status:'pendente'},{status:'concluida'}]),{pendente:2,concluida:1});
 assert.equal(Object.keys(a.catalog).length,4);
-console.log('16 verificações do assistente IA aprovadas.');
+assert.equal(a.parse('Quem ainda não terminou suas tarefas hoje?').filter,'open');
+assert.deepEqual(a.followIntent('E ontem?',a.parse('Quando Maria fez limpeza?')),{type:'history',person:'Maria',task:'limpeza',day:'yesterday'});
+assert.equal(a.followIntent('E as concluídas?',a.parse('tarefas pendentes')).filter,'concluida');
+assert.equal(a.parse('Quantos pedidos pendentes?').type,'purchases');
+assert.ok(a.memoryPrompt('Nova pergunta',[{q:'Olá',a:'Tudo bem'}]).includes('Tudo bem'));
+assert.ok(a.memoryPrompt('x'.repeat(3000),[{q:'x'.repeat(1000),a:'y'.repeat(1000)},{q:'p'.repeat(1000),a:'r'.repeat(1000)}]).length<=3500);
+console.log('Verificações de IA, intenção e continuidade aprovadas.');
