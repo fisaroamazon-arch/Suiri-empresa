@@ -23,3 +23,27 @@ assert.equal(a.parse('Quantos pedidos pendentes?').type,'purchases');
 assert.ok(a.memoryPrompt('Nova pergunta',[{q:'Olá',a:'Tudo bem'}]).includes('Tudo bem'));
 assert.ok(a.memoryPrompt('x'.repeat(3000),[{q:'x'.repeat(1000),a:'y'.repeat(1000)},{q:'p'.repeat(1000),a:'r'.repeat(1000)}]).length<=3500);
 console.log('Verificações de IA, intenção e continuidade aprovadas.');
+const models=['essential','plus','advanced','vision'].map(id=>({id,installed:true,compatible:true}));
+const phone={engine:true,ram:12e9,free:15e9,online:true,wifi:false,models};
+for(const [q,id] of [['Quais contas estão vencidas?','records'],['Quanto entrou no caixa hoje?','records'],['Quem está trabalhando agora?','records'],['Compare os dois métodos','advanced'],['Resuma este recado','plus'],['O que é uma ilha?','essential']]){
+ const suggestion=a.suggest(q);assert.equal(suggestion.id,id,q);assert.equal(a.plan(suggestion,'auto',phone),id==='records'?'':id);
+}
+assert.equal(a.suggest('',null,true).id,'vision');
+assert.equal(a.plan({id:'advanced'},'auto',{...phone,economic:true}),'essential');
+assert.equal(a.plan({id:'advanced'},'plus',phone),'plus');
+assert.equal(a.plan({id:'advanced'},'auto',{...phone,paused:true}),'');
+assert.equal(a.plan({id:'advanced'},'auto',{...phone,models:models.slice(0,2)}),'plus');
+assert.equal(a.plan({id:'vision'},'off',phone),'');
+const download={installed:false,bytes:1100000000,ramMin:7e9};
+assert.equal(a.downloadBlock(phone,download),'');
+assert.match(a.downloadBlock({...phone,online:false},download),/conexão/);
+assert.match(a.downloadBlock({...phone,free:1e9},download),/espaço/);
+assert.match(a.downloadBlock({...phone,thermal:3},download),/Proteção/);
+assert.equal(a.parse('Que horas a Maria entrou ontem?').person,'Maria');
+assert.equal(a.parse('O que o João fez ontem?').day,'yesterday');
+assert.equal(a.parse('Quem fez limpeza ontem?').task,'limpeza');
+assert.equal(a.parse('Quantos funcionários temos?').type,'unsupported');
+assert.equal(a.parse('Quanto entrou no caixa ontem?').type,'cash');
+assert.equal(a.parse('Quais contas estão vencidas?').filter,'late');
+assert.equal(a.parse('Quais contas vencem hoje?').day,'today');
+console.log('Roteamento, permissões de download, histórico e datas OK');

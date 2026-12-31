@@ -12,7 +12,7 @@ spec=[
  ('vision','Vision','LFM3-VL-2B-GGUF','main',[('LFM3-VL-2B-Q4_K_M.gguf',None),('mmproj-LFM3-VL-2B-F16.gguf','1d8e6e58eefc093e09d6332f081516e1ddbd5b35cfca7f35463fb270db230b1e')],10.0,3.8)
 ]
 def get(url):
-    return urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Suiri-Android-build/4.4.59'}),timeout=120)
+    return urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Suiri-Android-build/4.4.60'}),timeout=120)
 pack=base/'push/suiri_essencial'; asset=pack/'src/main/assets';asset.mkdir(parents=True)
 (pack/'build.gradle').write_text("""plugins { id 'com.android.asset-pack' }
 assetPack { packName = "suiri_essencial"; dynamicDelivery { deliveryType = "fast-follow" } }

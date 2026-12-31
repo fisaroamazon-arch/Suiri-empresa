@@ -724,7 +724,10 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void voiceSpeak(String text){voice.speak(text);}
         @JavascriptInterface public void voiceStop(){voice.stop();}
         @JavascriptInterface public boolean liquidAsk(String model,String prompt,String img,String id){return id!=null&&id.matches("[a-f0-9-]{36}")&&liquid.ask(model,prompt,img,id);}
-        @JavascriptInterface public boolean liquidFetch(String model,String id){return id!=null&&id.matches("[a-f0-9-]{36}")&&liquid.fetch(model,id);}
+        @JavascriptInterface public boolean liquidFetch(String model,String id){return id!=null&&id.matches("[a-f0-9-]{36}")&&liquid.fetch(model,id,false);}
+        @JavascriptInterface public boolean liquidDownload(String model,String id,boolean consent){
+            return id!=null&&id.matches("[a-f0-9-]{36}")&&liquid.fetch(model,id,consent);
+        }
         @JavascriptInterface public boolean liquidRemove(String model){return liquid.remove(model);}
         @JavascriptInterface public String liquidTake(String id){return liquid.take(id);}
         @JavascriptInterface public void liquidCancel(){liquid.cancel();}

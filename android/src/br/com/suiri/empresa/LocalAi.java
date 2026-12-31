@@ -105,7 +105,14 @@ final class LocalAi {
         boolean eco=!paused&&(heat>=2||pm.isPowerSaveMode()||(!charging&&battery>=0&&(battery<=20||economic&&battery<25)));
         economic=eco;
         if(eco)reason=heat>=2?"Aquecimento":pm.isPowerSaveMode()?"Economia de energia":"Bateria baixa";
-        return new JSONObject().put("battery",battery).put("charging",charging).put("thermal",heat).put("ram",mem.totalMem).put("available",mem.availMem).put("free",dir.getUsableSpace()).put("paused",paused).put("economic",eco).put("reason",reason).put("wifi",wifi());
+        return new JSONObject().put("battery",battery).put("charging",charging).put("thermal",heat).put("ram",mem.totalMem).put("available",mem.availMem).put("free",dir.getUsableSpace()).put("paused",paused).put("economic",eco).put("reason",reason).put("wifi",wifi()).put("online",online());
+    }
+    private boolean online(){
+        try{
+            ConnectivityManager cm=activity.getSystemService(ConnectivityManager.class);
+            NetworkCapabilities caps=cm.getNetworkCapabilities(cm.getActiveNetwork());
+            return caps!=null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        }catch(Exception e){return false;}
     }
     private boolean wifi(){try{ConnectivityManager cm=activity.getSystemService(ConnectivityManager.class);NetworkCapabilities caps=cm.getNetworkCapabilities(cm.getActiveNetwork());return caps!=null&&caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)&&!cm.isActiveNetworkMetered();}catch(Exception e){return false;}}
     private boolean fits(JSONObject m,JSONObject d){return d.optLong("ram")>=m.optLong("ramMin")&&d.optLong("available")>=m.optLong("freeRamMin");}
@@ -114,7 +121,7 @@ final class LocalAi {
             JSONObject d=metrics();refreshPack();
             if(busy.get()&&(d.optBoolean("paused")||(d.optBoolean("economic")&&!"essential".equals(active)&&"generating".equals(phase))))cancel();
             JSONArray list=new JSONArray();
-            for(int i=0;i<models.length();i++){JSONObject m=models.getJSONObject(i);String id=m.getString("id");JSONObject x=new JSONObject().put("id",id).put("label",m.getString("label")).put("mb",m.getLong("bytes")/1000000).put("installed",downloaded(id)).put("compatible",ENGINE&&fits(m,d));list.put(x);}
+            for(int i=0;i<models.length();i++){JSONObject m=models.getJSONObject(i);String id=m.getString("id");JSONObject x=new JSONObject().put("id",id).put("label",m.getString("label")).put("bytes",m.getLong("bytes")).put("mb",(m.getLong("bytes")+999999)/1000000).put("ramMin",m.getLong("ramMin")).put("freeRamMin",m.getLong("freeRamMin")).put("installed",downloaded(id)).put("compatible",ENGINE&&fits(m,d));list.put(x);}
             return d.put("engine",ENGINE).put("engineDetail",ENGINE_DETAIL).put("catalogError",catalogError).put("diagnostic",diagnostic).put("packState",packState).put("packProgress",packProgress).put("packTotal",packTotal).put("models",list).put("busy",busy.get()).put("phase",phase).put("active",active).put("progress",progress).put("total",total).toString();
         }catch(Exception e){return "{\"engine\":false,\"engineDetail\":\"Falha ao consultar o estado do dispositivo\",\"models\":[]}";}
     }
@@ -137,33 +144,41 @@ final class LocalAi {
         try{if(!id.equals(request)||busy.get())return "";String out=new JSONObject().put("answer",result).put("error",failure).put("model",served).toString();result="";failure="";request="";return out;}catch(Exception e){return "";}
     }
     void clear(){cancel();result="";failure="";request="";}
-    boolean fetch(String id,String req){
-        try{JSONObject m=model(id),d=metrics();if(!ENGINE)return reject(ENGINE_DETAIL);if(d.optBoolean("paused")||d.optBoolean("economic"))return reject("Download pausado: "+d.optString("reason"));if(!wifi())return reject("Conecte-se a um Wi-Fi não tarifado.");if(d.optLong("free")<m.getLong("bytes")+300000000L)return reject("Armazenamento insuficiente para o download.");if(downloaded(id))return reject("Modelo já instalado. Remova para reinstalar.");
+    boolean fetch(String id,String req,boolean allowMetered){
+        try{JSONObject m=model(id),d=metrics();if(!ENGINE)return reject(ENGINE_DETAIL);if(d.optBoolean("paused")||d.optInt("thermal")>=2)return reject("Download pausado: "+d.optString("reason"));
+            if(!online())return reject("Sem conexão. Confira a rede e tente novamente.");
+            if(!wifi()&&!allowMetered)return reject("A rede mudou. Confirme o uso de dados móveis ou conecte-se ao Wi-Fi.");
+            if(d.optLong("free")<m.getLong("bytes")+300000000L)return reject("Armazenamento insuficiente para o download.");if(downloaded(id))return reject("Modelo já instalado. Remova para reinstalar.");
             if(!begin(id,req,"downloading"))return false;
             worker.execute(()->{try{
                 JSONArray fs=m.getJSONArray("files");total=m.getLong("bytes");File target=folder(id);if(!target.isDirectory()&&!target.mkdirs())throw new IOException("Armazenamento indisponível.");
                 for(int i=0;i<fs.length();i++){
                     JSONObject f=fs.getJSONObject(i);File dest=new File(target,f.getString("name"));
-                    if(dest.isFile()){try{verify(dest,f);progress+=dest.length();continue;}catch(Exception e){if(!dest.delete())throw e;}}
-                    download(f,dest);
+                    if(dest.isFile()){try{verify(dest,f);progress+=dest.length();continue;}catch(Exception e){checkDownload(allowMetered);if(!dest.delete())throw e;}}
+                    download(f,dest,allowMetered);
                 }
                 result="Modelo baixado e verificado. Faça um teste antes de substituir outro modelo.";
             }catch(Exception e){failure=e.getMessage()==null?"Falha no download.":e.getMessage();}finally{end();}});return true;
         }catch(Exception e){return false;}
     }
-    private void download(JSONObject f,File dest) throws Exception{
+    private void checkDownload(boolean allowMetered) throws Exception {
+        check();
+        if(metrics().optInt("thermal")>=2)throw new IOException("Aparelho aquecido. Aguarde e tente novamente.");
+        if(!online()||(!allowMetered&&!wifi()))throw new IOException("Conexão alterada. Confirme a rede e reinicie o download.");
+    }
+    private void download(JSONObject f,File dest,boolean allowMetered) throws Exception{
         String url=f.getString("url");File partial=new File(dest.getPath()+".part");HttpURLConnection conn=null;
         try{
             for(int hops=0;hops<8;hops++){
-                URL u=new URL(url);if(!"https".equals(u.getProtocol())||u.getUserInfo()!=null)throw new IOException("Origem inválida.");
-                conn=(HttpURLConnection)u.openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(20000);conn.setReadTimeout(30000);
+                checkDownload(allowMetered);URL u=new URL(url);if(!"https".equals(u.getProtocol())||u.getUserInfo()!=null)throw new IOException("Origem inválida.");
+                conn=(HttpURLConnection)u.openConnection();conn.setInstanceFollowRedirects(false);conn.setRequestProperty("Accept-Encoding","identity");conn.setRequestProperty("User-Agent","Suiri-Empresa-Android/4.4.60");conn.setConnectTimeout(20000);conn.setReadTimeout(30000);
                 int code=conn.getResponseCode();if(code>=300&&code<400){String next=conn.getHeaderField("Location");conn.disconnect();conn=null;if(next==null)throw new IOException("Redirecionamento inválido.");url=new URL(u,next).toString();continue;}
                 if(code!=200)throw new IOException("Servidor indisponível (HTTP "+code+").");break;
             }
             if(conn==null||conn.getResponseCode()!=200)throw new IOException("Download não disponível.");
             long expected=f.getLong("size"),count=0,last=0;MessageDigest md=MessageDigest.getInstance("SHA-256");
             try(InputStream in=new BufferedInputStream(conn.getInputStream());FileOutputStream out=new FileOutputStream(partial)){
-                byte[] buffer=new byte[256*1024];int n;while((n=in.read(buffer))!=-1){if(cancelled)throw new IOException("Download cancelado.");count+=n;if(count>expected)throw new IOException("Tamanho inesperado.");if(count-last>=4*1024*1024){check();if(!wifi())throw new IOException("Wi-Fi interrompido; baixe novamente.");last=count;}md.update(buffer,0,n);out.write(buffer,0,n);progress+=n;}out.getFD().sync();
+                byte[] buffer=new byte[256*1024];int n;while((n=in.read(buffer))!=-1){if(cancelled)throw new IOException("Download cancelado.");count+=n;if(count>expected)throw new IOException("Tamanho inesperado.");if(count-last>=4*1024*1024){checkDownload(allowMetered);last=count;}md.update(buffer,0,n);out.write(buffer,0,n);progress+=n;}out.getFD().sync();
             }
             if(count!=expected||!hex(md.digest()).equals(f.getString("sha256")))throw new IOException("Integridade do download inválida.");
             if(!partial.renameTo(dest))throw new IOException("Não foi possível concluir a instalação.");
@@ -183,7 +198,7 @@ final class LocalAi {
             if(!visual){
                 if(d.optBoolean("economic"))id="essential";
                 else if("auto".equals(id)){id="essential";for(String candidate:new String[]{"advanced","plus"})if(downloaded(candidate)&&fits(model(candidate),d)){id=candidate;break;}}
-                if(!downloaded(id)||!fits(model(id),d)){String fallback="essential";if(!d.optBoolean("economic")&&(!downloaded(fallback)||!fits(model(fallback),d)))for(String candidate:new String[]{"plus","advanced"})if(downloaded(candidate)&&fits(model(candidate),d)){fallback=candidate;break;}id=fallback;}
+                if("auto".equals(preferred)&&(!downloaded(id)||!fits(model(id),d))){String fallback="essential";if(!d.optBoolean("economic")&&(!downloaded(fallback)||!fits(model(fallback),d)))for(String candidate:new String[]{"plus","advanced"})if(downloaded(candidate)&&fits(model(candidate),d)){fallback=candidate;break;}id=fallback;}
             }
             final String chosen=id;JSONObject m=model(chosen);
             if(!downloaded(chosen))return reject("Modelo "+m.optString("label")+" não instalado. Abra Configurações da IA e baixe ou retome a entrega.");if(!fits(m,d))return reject("RAM livre insuficiente agora para "+m.optString("label")+". Feche outros aplicativos ou selecione um modelo menor.");if(!visual&&"vision".equals(chosen))return reject("Escolha um modelo de texto.");
