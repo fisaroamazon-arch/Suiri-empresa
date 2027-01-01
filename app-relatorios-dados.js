@@ -116,30 +116,34 @@
         return data || [];
     }
 
-    async function buscarIds(tabela,campos,ids) {
+    async function buscarIds(tabela,campos,ids,empresaIa) {
         const unicos = [...new Set(ids.filter(Boolean))];
         const lotes = [];
         for (let i=0; i<unicos.length; i+=100) {
-            lotes.push(registros(cliente.from(tabela).select(campos).in('id',unicos.slice(i,i+100)).order('id')));
+            const base=cliente.from(tabela).select(campos);
+            if(empresaIa)base.eq('empresa_id',empresaIa);
+            lotes.push(registros(base.in('id',unicos.slice(i,i+100)).order('id')));
         }
         return (await Promise.all(lotes)).flat();
     }
 
-    function consultaData(tabela, campos, coluna, inicio, fim, pessoa, colunaPessoa) {
+    function consultaData(tabela, campos, coluna, inicio, fim, pessoa, colunaPessoa, empresaIa) {
         let consulta = cliente.from(tabela).select(campos).gte(coluna,inicio).lte(coluna,fim);
+        if (empresaIa) consulta=consulta.eq('empresa_id',empresaIa);
         if (pessoa !== 'todos' && colunaPessoa) consulta = Array.isArray(pessoa)?consulta.in(colunaPessoa,pessoa):consulta.eq(colunaPessoa,pessoa);
         return consulta.order(coluna).order('id');
     }
 
     function consultaInstante(tabela, campos, coluna, f, colunaPessoa) {
         let consulta = cliente.from(tabela).select(campos).gte(coluna,instanteDoDia(f.inicio)).lt(coluna,instanteSeguinte(f.fim));
+        if (f.empresaIa) consulta=consulta.eq('empresa_id',f.empresaIa);
         if (f.pessoa !== 'todos' && colunaPessoa) consulta = Array.isArray(f.pessoa)?consulta.in(colunaPessoa,f.pessoa):consulta.eq(colunaPessoa,f.pessoa);
         return consulta.order(coluna).order('id');
     }
 
     async function consultarPonto(f, comDescansos) {
         const campos = 'id,perfil_id,data_registro,horario_entrada,horario_saida,status_turno';
-        const consulta = selecao => consultaData('livro_ponto',selecao,'data_registro',f.inicio,f.fim,f.pessoa,'perfil_id');
+        const consulta = selecao => consultaData('livro_ponto',selecao,'data_registro',f.inicio,f.fim,f.pessoa,'perfil_id',f.empresaIa);
         if (!comDescansos) return registros(consulta(campos));
         try {
             return await registros(consulta(campos + ',suiri_descansos'));
@@ -171,15 +175,15 @@
         const inicioFinanceiro = seisMeses && inicioHistorico < inicio ? inicioHistorico : inicio;
         const tipoConsumo = precisa('financeiro') ? 'financeiro' : 'consumo';
         const lista = (tipo, tabela, campos, coluna, colunaPessoa, inicioDaConsulta = inicio) => precisa(tipo)
-            ? registros(consultaData(tabela,campos,coluna,inicioDaConsulta,fim,pessoa,colunaPessoa))
+            ? registros(consultaData(tabela,campos,coluna,inicioDaConsulta,fim,pessoa,colunaPessoa,f.empresaIa))
             : [];
 
         const [ponto,tarefas,historico,vales,consumos,caixas,pedidosComprados,pedidosCriados,contas,vendas,recebimentos] = await Promise.all([
-            precisa('frequencia') || precisa('financeiro') ? consultarPonto(f,precisa('frequencia')) : [],
+            precisa('frequencia') || (precisa('financeiro') && !f.somenteVales) ? consultarPonto(f,precisa('frequencia')) : [],
             precisa('produtividade') ? registros(consultaInstante('tarefas','id,titulo,assumido_por,ajudantes,hora_inicio,hora_fim,suiri_pausa_total_ms,suiri_pontos_inicio,suiri_pontos_fim', 'hora_fim',f).eq('status','concluida')) : [],
             precisa('produtividade') ? registros(consultaInstante('suiri_historico_tarefas','registro,concluida_em','concluida_em',f)) : [],
             lista('financeiro','vales','id,perfil_id,data_vale,valor,pago,observacao','data_vale','perfil_id',inicioFinanceiro),
-            lista(tipoConsumo,'itens_comprados','id,perfil_id,data_compra,descricao_item,valor_unitario,porcentagem_desconto,valor_final',
+            f.somenteVales ? [] : lista(tipoConsumo,'itens_comprados','id,perfil_id,data_compra,descricao_item,valor_unitario,porcentagem_desconto,valor_final',
                 'data_compra','perfil_id',tipoConsumo === 'financeiro' ? inicioFinanceiro : inicio),
             lista('fechamento_caixa','fechamento_caixa','id,responsavel_id,data_fechamento,fundo_troco,valor_dinheiro,valor_pix,valor_debito,valor_credito,sangrias,total_entradas','data_fechamento','responsavel_id'),
             lista('pedidos','pedidos_compra','id,mensagem,categoria,criado_por,criado_em,status,lido,data_comprado','data_comprado','criado_por'),
@@ -191,10 +195,10 @@
 
         const vendasPorId = new Map(vendas.map(venda=>[venda.id,venda]));
         const vendasAnteriores = await buscarIds('suiri_vendas','id,contato_id',
-            recebimentos.map(r=>r.venda_id).filter(id=>!vendasPorId.has(id)));
+            recebimentos.map(r=>r.venda_id).filter(id=>!vendasPorId.has(id)),f.empresaIa);
         for (const venda of vendasAnteriores) vendasPorId.set(venda.id,venda);
         const clientes = new Map((await buscarIds('suiri_contatos','id,nome',
-            [...vendasPorId.values()].map(venda=>venda.contato_id))).map(c=>[c.id,c.nome]));
+            [...vendasPorId.values()].map(venda=>venda.contato_id),f.empresaIa)).map(c=>[c.id,c.nome]));
         const clienteDaVenda = venda => clientes.get(venda?.contato_id) || 'Cliente não identificado';
 
         const taskMap = new Map();
@@ -325,7 +329,7 @@
         const metricas = [metrica('Vales em aberto',pendentes,'brl'),metrica('Vales quitados',quitados,'brl'),
             metrica('Consumo registrado',consumo,'brl'),metrica('Descontos do acerto',descontos,'brl')];
         let acerto;
-        const perfil = perfilPessoal || (f.pessoa === 'todos' || Array.isArray(f.pessoa) || (pessoasSetor && !pessoasSetor.has(f.pessoa))
+        const perfil = f.somenteVales ? null : perfilPessoal || (f.pessoa === 'todos' || Array.isArray(f.pessoa) || (pessoasSetor && !pessoasSetor.has(f.pessoa))
             ? null : mapaPerfis[f.pessoa]);
         if (perfil) {
             const diaria = perfil.tipo_contrato === 'freelance';
@@ -447,5 +451,5 @@
         });
     }
 
-    window.suiriRelatoriosDados = {rotulos,escopoGlobal,podeVer,pessoasDoSetor,consultar,montarRelatorio,financeiro,periodoAnterior,dia,isoDia,mes,isoMes,data,formato};
+    window.suiriRelatoriosDados = {rotulos,escopoGlobal,podeVer,pessoasDoSetor,consultar,montarRelatorio,jornada,financeiro,periodoAnterior,dia,isoDia,mes,isoMes,data,formato};
 })();

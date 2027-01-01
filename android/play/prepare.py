@@ -25,7 +25,7 @@ def cut(path,a,b,new=''):
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
-execute('python3','android/preparar-assets.py','.',public,'--ambiente','producao','--revisao','play-4.4.61')
+execute('python3','android/preparar-assets.py','.',public,'--ambiente','producao','--revisao','play-4.4.62')
 shutil.copytree('android/res',root/'res')
 shutil.copytree('android/src',root/'src')
 shutil.copytree('android/push',root/'push')
@@ -39,6 +39,17 @@ for density,dp in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi
         execute('convert',icon,'-resize',f'{size}x{size}','-gravity','center','-background','none','-extent',f'{side}x{side}','-strip',target/(name+'.png'))
 gradle=root/'push/build.gradle'
 for a,b in [('8.8.2','8.11.1'),('compileSdk 35','compileSdk 36'),('targetSdk 35','targetSdk 36')]:edit(gradle,a,b)
+# Stage base and feature as sibling modules for Play Feature Delivery.
+baseModule=root/'push/app'
+baseModule.mkdir()
+(baseModule/'build.gradle').write_text(gradle.read_text().replace(" version '8.11.1'",'')
+    .replace("compileSdk 36","compileSdk 36\n    dynamicFeatures = [':motor']")
+    .replace("['../src', 'src']", "['../../src', '../src']")
+    .replace("['../res']", "['../../res']")
+    .replace("srcFile 'AndroidManifest.xml'", "srcFile '../AndroidManifest.xml'"))
+gradle.write_text("plugins { id 'com.android.application' version '8.11.1' apply false\n id 'com.android.dynamic-feature' version '8.11.1' apply false }\n")
+with (root/'push/settings.gradle').open('a') as settings:
+    settings.write("\ninclude ':app', ':motor'\n")
 ns='http://schemas.android.com/apk/res/android'
 ET.register_namespace('android',ns)
 name='{'+ns+'}name'
@@ -46,6 +57,10 @@ manifest=ET.parse('android/AndroidManifest.xml')
 m=manifest.getroot()
 assert m.attrib.pop('package')=='br.com.suiri.empresa'
 app=m.find('application')
+app.set(name,'com.google.android.play.core.splitcompat.SplitCompatApplication')
+(root/'res/values').mkdir(parents=True,exist_ok=True)
+(root/'res/values/motor.xml').write_text('<resources><string name="motor_title">Motor opcional da Suíri IA</string></resources>')
+
 app.set('{'+ns+'}label','Suíri Empresa')
 for child in list(m):
     if child.get(name)=='android.permission.REQUEST_INSTALL_PACKAGES':m.remove(child)
@@ -114,7 +129,7 @@ data['sha256']={k:sha(public/k) for k in data['sha256']}
 (public/'suiri-build.json').write_text(json.dumps(data,indent=2))
 shutil.copytree(public,demo)
 for f in ['suiri-build.json','sw.js','vincular-familia.js','vincular-familia.html','vendor/supabase.js']:(demo/f).unlink()
-(demo/'suiri-config.js').write_text('window.suiriConfig=Object.freeze({ambiente:"demo",versaoApp:"4.4.61",supabaseUrl:"https://demo.invalid",supabaseKey:"demo",downloadApk:false});')
+(demo/'suiri-config.js').write_text('window.suiriConfig=Object.freeze({ambiente:"demo",versaoApp:"4.4.62",supabaseUrl:"https://demo.invalid",supabaseKey:"demo",downloadApk:false});')
 idx=demo/'index.html'
 edit(idx,'vendor/supabase.js','demo.js')
 edit(idx,'if (!window.SuiriAndroidNative && \'serviceWorker\' in navigator','if (false && \'serviceWorker\' in navigator')

@@ -679,5 +679,5 @@
         await salvar(planilha(relatorio,modo),nome+'.xlsx',vigente);
     }
 
-    window.suiriRelatoriosExportacao = {pdf,excel,imprimir};
+    window.suiriRelatoriosExportacao = {pdf,excel,imprimir,agruparConsumo};
 })();

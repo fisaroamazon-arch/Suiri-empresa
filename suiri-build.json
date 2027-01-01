@@ -27,8 +27,8 @@
     "app-ranking.js": "cf396038fe828259ee93c9af180d58539a00cbd43f6345d5998f03a8c7598b88",
     "app-realtime.js": "92dc3f5a4fc583cb68a3b63a7dc18db1c4f1b01c1f450da0bdadbe3cc1c2b9e4",
     "app-recompensas.js": "beece21303bacf047a17a692598c1e471026cd07157a84eab9238b9872e14408",
-    "app-relatorios-dados.js": "ac9f6c3b1ee256854b3d0877dd4a65988fde14317ed56f398593d0bc3f2b9742",
-    "app-relatorios-exportacao.js": "1467e7d451b79a6fffec80c7197dfc45c5b93211a1cb9e9643c03653c273ed65",
+    "app-relatorios-dados.js": "8802c0e9e163768044be22bb1c3dba621757fc338babba5d80247527eaca7d4c",
+    "app-relatorios-exportacao.js": "02ad9411c7ccf5c95dcabcc0c3d8aa75cf8687430ce09c5f45b6da5b5e22e832",
     "app-relatorios.js": "da8ff7378c58626bff6872b4da701e720cc4042d53431ffd098e789ebafcd30d",
     "app-segmentos.js": "2d7e36493cfde7a50e80b51149a9921fca89ed8dd615c9c71972484c9508645a",
     "app-seletores.js": "2317d12c38871fac191ad0ddea8227304b724adb591b22659478b6dbed732185",
@@ -51,7 +51,7 @@
     "icon-192x192.png": "8f521baefdd14254d4cd337fa58f244659992f7f7e68655a68ea06b2eb769501",
     "icon-512x512.png": "c28a86f514b6b97313a668c9bbc7314980b091462937ed6a643046d49de0a721",
     "idiomas.js": "d0644216f4d8c5a763cf44a7a0a535a53b22d5535fd48fd3afffdd7bbc3333a1",
-    "index.html": "e123ea7cfeb694ea453e7706ea058d74b3c63d95a9c5877113fec1f670315f3a",
+    "index.html": "9c3b488f3b9bdf8b78cfa41603f1d3d5db59ef693d92d32015d117330ac877f3",
     "internacional.css": "b148c276082e16658cf3389af632ec573c317b6a163b1c44b4e2c930e6d1805f",
     "internacional.js": "2e36c6dd5fb6d4245c9738e78cd51570074832a2e7f8ffa8e011ed87e6e6790d",
     "login-google.js": "ee6d8065d2cb75951ce72d459a26e69e8a4d5ecb2538099c2fac5b76987f5dcc",
@@ -82,7 +82,8 @@
     "visual-suiri.css": "0838d02b6e63e350e37aa6902c3d411830223c65c3d8ec5346d02c2e7c3a523c",
     "visual-suiri.js": "792e78023372e58149784cd9ea435c472295089ea3ea6ee0d1cec6881a32b06c",
     "wellknown/assetlinks.json": "ce863e43e49c69b9205cd9549a03765c134de0728ca8888f79b587f54d65b864",
-    "app-liquid.css": "55f7742c7259ced49e27cd19557c8c1f654920342034bbd463c3a3ce7945cd12",
-    "app-liquid.js": "81af1e0b3e525ec9583584cc9cb0633ca44c59fae1578e2fb222e15d8308c825"
+    "app-liquid.css": "1d665244d99dfc8b235b1be56956a59c86dff6d21b8edc70bf7df408d1b7e0c7",
+    "app-liquid.js": "e0350775444e6ac1c3435171750cac33f952218e9cfd17ef7d9714f5f1c17766",
+    "app-ia-consultas.js": "bc28b8b400ca4cfcff646eaa9d7c4115a3405fd69d639f77914b71ba7fbeb670"
   }
 }

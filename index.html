@@ -25,7 +25,7 @@
     <link rel="stylesheet" href="android/android-web.css?v=google-ponto-20261230">
     <link rel="stylesheet" href="convivencia.css?v=google-ponto-20261230">
     <link rel="stylesheet" href="internacional.css?v=google-ponto-20261230">
-<link rel="stylesheet" href="app-liquid.css?v=ia-60-45051"></head>
+<link rel="stylesheet" href="app-liquid.css?v=ia-62-45053"></head>
 <body>
     <dialog id="config-visual" aria-labelledby="config-visual-titulo"><div class="suiri-dialog-cabecalho"><h2 id="config-visual-titulo">Aparência</h2><button type="button" id="fechar-aparencia-login" aria-label="Fechar configurações">×</button></div><label class="opcao-tema" for="tema-interface"><span>Modo de cor</span><select id="tema-interface"><option value="sistema">Automático</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>
         <div class="suiri-visual-ajustes" id="visual-login">
@@ -1857,8 +1857,8 @@
     <script src="app-ranking.js?v=google-ponto-20261230"></script>
     <script src="app-notificacoes.js?v=google-ponto-20261230"></script>
     <script src="app-consumo.js?v=google-ponto-20261230"></script>
-    <script src="app-relatorios-exportacao.js?v=google-ponto-20261230"></script>
-    <script src="app-relatorios-dados.js?v=google-ponto-20261230"></script>
+    <script src="app-relatorios-exportacao.js?v=ia-62-45053"></script>
+    <script src="app-relatorios-dados.js?v=ia-62-45053"></script>
     <script src="app-visao.js?v=google-ponto-20261230"></script>
     <script src="app-relatorios.js?v=google-ponto-20261230"></script>
     <script src="cenas-trabalho.js?v=google-ponto-20261230"></script>
@@ -1891,11 +1891,13 @@
         }
     </script>
     <script src="navegacao-android.js?v=google-ponto-20261230"></script>
+<script src="app-ia-consultas.js?v=ia-62-45053"></script>
 <dialog id="lia-dialog" aria-labelledby="lia-title">
   <div class="lia-head">
     <span class="lia-mark" aria-hidden="true"><img src="icon-512x512.png" alt=""><b>IA</b></span>
     <div class="lia-name"><h2 id="lia-title">Suíri IA</h2><span id="lia-mode">Assistente da empresa</span></div>
-    <button type="button" id="lia-manage" aria-haspopup="dialog" aria-controls="lia-access" data-ico="people" hidden>Acessos</button>
+    <button id="lia-history" aria-label="Perguntas desta conversa" aria-expanded="false" data-ico="history" hidden></button>
+    <button type="button" id="lia-manage" aria-label="Acessos" aria-haspopup="dialog" aria-controls="lia-access" data-ico="people" hidden></button>
     <button id="lia-close" type="button" aria-label="Fechar assistente" data-ico="x"></button>
   </div>
   <nav class="lia-tabs" aria-label="Assistente">
@@ -1905,8 +1907,12 @@
   </nav>
   <div class="lia-body">
     <section id="lia-chat">
-      <div id="lia-welcome"><h3>O que você quer consultar?</h3>
+      <div id="lia-welcome"><div class="lia-intro"><span class="lia-mark" aria-hidden="true"><img src="icon-512x512.png" alt=""><b>IA</b></span>
+        <h3>Como posso ajudar?</h3><small id="lia-hint">Consultas da empresa funcionam sem baixar modelos.</small>
+        <button id="lia-activate" class="lia-main">Ativar IA local</button></div>
         <div class="lia-quick">
+          <button data-lia-example="Quanto cada funcionário gastou neste mês?" data-ico="receipt">Consumo</button>
+          <button data-lia-example="Quem trabalhou mais horas nesta semana?" data-ico="people">Horas</button>
           <button data-lia-example="Quais missões estão pendentes?" data-ico="check">Missões</button>
           <button data-lia-example="Quem está trabalhando agora?" data-ico="clock">Ponto</button>
           <button data-lia-example="Quais compras estão pendentes?" data-ico="cart">Compras</button>
@@ -1915,17 +1921,18 @@
           <button id="lia-new" data-ico="plus">Criar tarefa</button>
         </div>
       </div>
-      <div id="lia-thread" hidden><p id="lia-question"></p><strong id="lia-source"></strong><p id="lia-result" aria-live="polite" role="status"></p>
+      <div id="lia-thread" hidden><div id="lia-past" hidden></div><p id="lia-question"></p><strong id="lia-source"></strong><p id="lia-result" aria-live="polite" role="status"></p>
         <div class="lia-row"><button id="lia-read" data-ico="audio" disabled>Ouvir</button><button id="lia-new-chat" data-ico="plus">Nova consulta</button></div>
+        <div id="lia-export" hidden>
+          <label>Leitura<select id="lia-layout"><option value="celular">Celular</option><option value="computador">Computador</option></select></label>
+          <label>Conteúdo<select id="lia-format"><option value="resumido">Resumo</option><option value="analitico">Detalhado</option></select></label>
+          <button class="lia-main" id="lia-pdf" data-ico="download">Baixar PDF</button>
+        </div>
+        <button id="lia-bill" class="lia-main" hidden>Revisar em Contas</button>
         <button class="lia-main" id="lia-review" hidden>Conferir rascunho</button>
       </div>
-      <div class="lia-composer">
-        <textarea id="lia-input" aria-label="Sua pergunta" maxlength="1450" rows="2" placeholder="Pergunte ou dite uma tarefa…"></textarea>
-        <div class="lia-row"><button type="button" id="lia-mic" data-ico="mic">Falar</button><button type="button" id="lia-voice-stop" data-ico="stop" hidden>Parar</button><button type="button" id="lia-send" class="lia-main" data-ico="send">Enviar</button></div>
-      </div>
       <div id="lia-suggest"><span><strong id="lia-pick"></strong><small id="lia-why"></small></span><button id="lia-use" hidden>Escolher</button></div>
-      <label class="lia-toggle"><input type="checkbox" id="lia-conversation">Conversa por voz</label>
-      <small id="lia-voice-state" role="status"></small>
+      <input type="checkbox" id="lia-conversation" hidden>
       <details><summary>Opções de voz</summary><label class="lia-toggle"><input type="checkbox" id="lia-online">Permitir reconhecimento online nesta sessão</label><small>A leitura precisa de uma voz offline em português do Brasil.</small></details>
     </section>
     <section id="lia-vision" hidden>
@@ -1935,11 +1942,22 @@
       <button id="lia-vision-run" class="lia-main" data-ico="camera">Analisar foto</button>
     </section>
     <section id="lia-settings" hidden>
-      <label class="lia-prefer">Modelo de texto<select id="lia-preference"><option value="auto">Automático</option><option value="essential">Essencial</option><option value="plus">Plus</option><option value="advanced">Avançado</option><option value="off">Desligado</option></select></label>
+      <label class="lia-prefer">Modelo de texto<select id="lia-preference"><option value="auto">Automático</option><option value="essential">Essencial</option><option value="advanced">Avançado</option><option value="off">Desligado</option></select></label>
       <div id="lia-device"></div><div id="lia-diagnostic" role="status"></div>
-      <div id="lia-models"></div>
-      <details><summary>Entrega e licença</summary><p id="lia-pack"></p><button id="lia-retry-pack">Retomar Essencial pelo Google Play</button><p>Liquid AI · LFM Open License 1.0. <a href="https://www.liquid.ai/lfm-license" target="_blank" rel="noopener">Condições de uso comercial</a></p></details>
+      <p id="lia-pack"></p><button class="lia-main" id="lia-retry-pack" hidden>Instalar motor</button><div id="lia-models"></div>
+      <details><summary>Entrega e licença</summary><p>Liquid AI · LFM Open License 1.0. <a href="https://www.liquid.ai/lfm-license" target="_blank" rel="noopener">Condições de uso comercial</a></p></details>
     </section>
+  </div>
+  <div id="lia-compose">
+    <small id="lia-voice-state" role="status"></small>
+    <div class="lia-composer">
+      <button type="button" id="lia-camera" data-ico="camera" aria-label="Abrir foto"></button>
+      <textarea id="lia-input" aria-label="Sua pergunta" maxlength="1450" rows="1" placeholder="Sua pergunta…"></textarea>
+      <button type="button" id="lia-mic" data-ico="mic" aria-label="Ditar texto"></button>
+      <button type="button" id="lia-wave" data-ico="wave" aria-pressed="false" aria-label="Conversa por voz"></button>
+      <button type="button" id="lia-voice-stop" data-ico="stop" aria-label="Parar voz" hidden></button>
+      <button type="button" id="lia-send" class="lia-main" data-ico="send" aria-label="Enviar"></button>
+    </div>
   </div>
   <div id="lia-job" hidden><span id="lia-progress" role="status"></span><progress id="lia-bar" max="100"></progress><button id="lia-cancel">Cancelar</button></div>
   <div id="lia-confirm" hidden><strong id="lia-confirm-title"></strong><p id="lia-detail"></p><div class="lia-row"><button id="lia-no">Voltar</button><button class="lia-main" id="lia-yes">Confirmar</button></div></div>
@@ -1964,7 +1982,7 @@
   <footer><button type="button" id="lia-revoke" hidden>Revogar tudo</button>
     <button type="button" id="lia-save" disabled>Salvar acesso</button></footer>
 </dialog>
-<script src="app-liquid.js?v=ia-60-45051"></script>
+<script src="app-liquid.js?v=ia-62-45053"></script>
 </body>
 </html>
 

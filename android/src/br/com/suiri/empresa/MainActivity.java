@@ -716,7 +716,7 @@ public final class MainActivity extends Activity {
     private final class NativeBridge {
         @JavascriptInterface public String liquidStatus(){return liquid.status();}
         @JavascriptInterface public String liquidLastError(){return liquid.lastError();}
-        @JavascriptInterface public boolean liquidRetryPack(){return liquid.retryPack();}
+        @JavascriptInterface public boolean liquidInstallEngine(){return liquid.installEngine();}
         @JavascriptInterface public String voiceStatus(){return voice.status();}
         @JavascriptInterface public String voiceTake(){return voice.take();}
         @JavascriptInterface public void voiceListen(boolean online){voice.listen(online);}

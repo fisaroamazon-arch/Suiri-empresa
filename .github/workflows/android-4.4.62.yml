@@ -1,0 +1,331 @@
+name: Suíri Empresa • AAB IA opcional 4.4.62
+on:
+  push:
+    branches: [codex/play-4.4.62-assistente]
+    paths:
+      - .github/workflows/android-4.4.62.yml
+      - 'android/ia/**'
+      - 'android/push/**'
+      - android/play/prepare.py
+      - app-ia-consultas.js
+      - 'android/src/**'
+      - 'app-liquid.*'
+      - index.html
+      - 'app-relatorios*.js'
+      - validacao/test-relatorios-pdf.cjs
+      - validacao/relatorios-pdf.py
+      - validacao/test-liquid.cjs
+      - validacao/test-ia-relatorios.cjs
+      - validacao/test-reinicio-gestao.mjs
+      - validacao/test-acesso-ia.mjs
+      - banco/ACESSO_IA_EMPRESA.sql
+      - banco/REINICIO_GESTAO_MISSOES.sql
+      - app-operacional.js
+      - app-inteligente.js
+      - validacao/assistente60.py
+      - validacao/codigo-empresa.py
+      - validacao/test-convites.mjs
+      - validacao/test-familia.mjs
+      - validacao/turno-rapido.py
+permissions:
+  contents: read
+jobs:
+  regressao:
+    if: github.ref_name == 'codex/play-4.4.62-assistente'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        grupo: [0, 1, 2, 3]
+    env:
+      TZ: America/Sao_Paulo
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --prefix validacao --ignore-scripts --no-audit
+      - name: Executar todos os testes de regressão em quatro grupos
+        env:
+          GRUPO: ${{ matrix.grupo }}
+        run: |
+          node <<'JS'
+          const {spawnSync} = require('node:child_process')
+          const [cd, ...suite] = require('./validacao/package.json').scripts.test.split(' && ')
+          if (cd !== 'cd ..' || !suite.length || !suite.every(t => t.startsWith('node validacao/'))) throw Error('Revisar suíte')
+          suite.sort((a,b) => Number(b.endsWith('/test-dom.mjs'))-Number(a.endsWith('/test-dom.mjs')))
+          for (const [i,t] of suite.entries()) {
+            if (i % 4 !== Number(process.env.GRUPO)) continue
+            console.log('::group::'+t)
+            const result = spawnSync(process.execPath, t.split(' ').slice(1), {stdio:'inherit',timeout:180000})
+            console.log('::endgroup::')
+            if (result.status !== 0) {
+              console.log('::error::Falhou '+t)
+              process.exitCode = 1
+            }
+          }
+          JS
+  compilar:
+    if: github.ref_name == 'codex/play-4.4.62-assistente'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      SUIRI_VERSION_NAME: 4.4.62
+      SUIRI_TESTADORES_ONLINE: ${{ vars.SUIRI_TESTADORES_ONLINE }}
+      SUIRI_REVISAO_URL: ${{ vars.SUIRI_REVISAO_URL }}
+      SUIRI_REVISAO_PUBLICAVEL: ${{ vars.SUIRI_REVISAO_PUBLICAVEL }}
+      SUIRI_APK_PACKAGE: br.com.suiri.empresa
+      SUIRI_APK_VERSION_CODE: '45053'
+      SUIRI_APK_VERSION_NAME: 4.4.62
+      TZ: America/Sao_Paulo
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+          cache-disabled: true
+      - name: Validar retorno Google e permissões no navegador
+        run: |
+          python3 -m venv "$RUNNER_TEMP/google-test"
+          source "$RUNNER_TEMP/google-test/bin/activate"
+          pip install --disable-pip-version-check playwright==1.52.0
+          export CHROME_BIN="$(command -v google-chrome)"
+          python3 validacao/relatorios-pdf.py
+          python3 validacao/assistente60.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: interface-ia
+          path: '*60.png'
+          retention-days: 3
+      - name: Verificar login e demais fluxos
+        run: |
+          source "$RUNNER_TEMP/google-test/bin/activate"
+          export CHROME_BIN="$(command -v google-chrome)"
+          python3 validacao/login-google.py
+          python3 validacao/internacional.py
+          python3 validacao/turno-rapido.py
+          python3 validacao/codigo-empresa.py
+      - name: Conferir o APK de referência e preparar o SDK
+        run: |
+          echo '01e9092e4e73149704a0bd01cfed0754300f95655fd7c94bbd51ebd485d423e7  downloads/Suiri-Empresa.apk' | sha256sum -c -
+          export ANDROID_HOME="$RUNNER_TEMP/android-sdk"
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          curl -fsSL --retry 3 https://dl.google.com/android/repository/platform-36_r02.zip -o platform.zip
+          curl -fsSL --retry 3 https://dl.google.com/android/repository/build-tools_r35_linux.zip -o build-tools.zip
+          echo '37607369a28c5b640b3a7998868d45898ebcb777565a0e85f9acf36f29631d2e  platform.zip' | sha256sum -c -
+          echo 'bd3a4966912eb8b30ed0d00b0cda6b6543b949d5ffe00bea54c04c81e1561d88  build-tools.zip' | sha256sum -c -
+          unzip -q platform.zip -d "$ANDROID_HOME/platforms"
+          unzip -q build-tools.zip -d "$ANDROID_HOME/build-tools"
+          mv "$ANDROID_HOME/build-tools/android-15" "$ANDROID_HOME/build-tools/35.0.0"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify --print-certs downloads/Suiri-Empresa.apk | tee "$RUNNER_TEMP/cert"
+          grep -F 'SHA-256 digest: 04dea34b390c7bc2f91fa32dd2ffff3c1c6df77f536b283116b5a19c2f5fce1b' "$RUNNER_TEMP/cert"
+          "$tools/aapt2" dump badging downloads/Suiri-Empresa.apk | grep "^package: name='br.com.suiri.empresa' versionCode='45045' versionName='4.4.55'"
+          command -v convert || (sudo apt-get update && sudo apt-get install -y imagemagick)
+      - name: Carregar a configuração pública do Firebase Android
+        env:
+          SUIRI_FIREBASE_APP_ID: ${{ vars.SUIRI_FIREBASE_APP_ID }}
+          SUIRI_FIREBASE_PROJECT_ID: ${{ vars.SUIRI_FIREBASE_PROJECT_ID }}
+          SUIRI_FIREBASE_API_KEY: ${{ vars.SUIRI_FIREBASE_API_KEY }}
+          SUIRI_FIREBASE_SENDER_ID: ${{ vars.SUIRI_FIREBASE_SENDER_ID }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          config = json.loads(Path('android/google-services.json').read_text(encoding='utf-8'))
+          projeto = config['project_info']
+          cliente, = [cliente for cliente in config['client']
+                      if cliente['client_info']['android_client_info']['package_name'] == 'br.com.suiri.empresa']
+          padrao = {
+              'SUIRI_FIREBASE_APP_ID': cliente['client_info']['mobilesdk_app_id'],
+              'SUIRI_FIREBASE_PROJECT_ID': projeto['project_id'],
+              'SUIRI_FIREBASE_API_KEY': cliente['api_key'][0]['current_key'],
+              'SUIRI_FIREBASE_SENDER_ID': str(projeto['project_number']),
+          }
+          valores = {nome: os.environ[nome] for nome in padrao}
+          if not all(valores.values()):
+              valores = padrao
+          if any(not re.fullmatch(r'[A-Za-z0-9:_-]+', valor) for valor in valores.values()):
+              raise SystemExit('Configuração pública do Firebase inválida.')
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as arquivo:
+              for nome, valor in valores.items():
+                  print(f'{nome}={valor}', file=arquivo)
+          PY
+      - name: Gerar e validar o bundle de release
+        run: |
+          set -euo pipefail
+          npm ci --prefix validacao --ignore-scripts --no-audit
+          node validacao/test-internacional.mjs
+          node validacao/test-calendario-empresa.mjs
+          node validacao/test-liquid.cjs
+          node validacao/test-ia-relatorios.cjs
+          node validacao/test-reinicio-gestao.mjs
+          node validacao/test-acesso-ia.mjs
+          node validacao/test-relatorios-pdf.cjs
+          node --check app-liquid.js
+          node --check idiomas.js
+          node --check internacional.js
+          node --check login-google.js
+          node validacao/test-quiosque.mjs
+          base="$RUNNER_TEMP/play"
+          python3 android/play/prepare.py "$base"
+          node validacao/test-turno-rapido.mjs "$base/assets/demo"
+          node validacao/test-homologacao-global.mjs "$base/assets/demo"
+          node validacao/test-convivencia.mjs "$base/assets/demo"
+          node validacao/test-novas-tarefas.mjs "$base/assets/demo"
+          node validacao/test-revisao-play.mjs "$base/assets/demo"
+          node validacao/test-experimentar.mjs "$base/assets/demo"
+          node --check experimentar.js
+          node validacao/test-gps-cliente.mjs
+          node validacao/test-worker-push.mjs
+          node validacao/test-offline-play.mjs
+          node --check app-convivencia.js
+          node --check navegacao-android.js
+          export SUIRI_APK_MANIFEST="$base/AndroidManifest.xml" SUIRI_APK_ASSETS="$base/assets"
+          gradle -p "$base/push" --console=plain :app:compileReleaseJavaWithJavac :motor:processReleaseManifest
+          # JNI only in the optional feature. Model files stay outside the AAB.
+          llama="$RUNNER_TEMP/llama.cpp"
+          git clone --depth 1 --branch b12359 https://github.com/ggml-org/llama.cpp.git "$llama"
+          test "$(git -C "$llama" rev-parse HEAD)" = b1b770d90d94cad9e9ea5b993bdbc383a522fb28
+          python3 android/ia/prepare-models.py "$base" "$llama"
+          # Run the very same JNI generation code against verified real Essential weights on Linux.
+          cmake -S android/ia -B "$RUNNER_TEMP/ia-host" -G Ninja -DLLAMA_SOURCE="$llama" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/ia-host" --target suiri_ai --parallel 4
+          mkdir -p "$RUNNER_TEMP/smoke"
+          javac -d "$RUNNER_TEMP/smoke" android/ia/smoke/LocalAi.java
+          java -cp "$RUNNER_TEMP/smoke" br.com.suiri.empresa.LocalAi "$RUNNER_TEMP/ia-host/libsuiri_ai.so" "$base/smoke-only/LFM2.5-350M-QAD-Q4_0.gguf"
+          ndk="$(find /usr/local/lib/android/sdk/ndk -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          test -f "$ndk/build/cmake/android.toolchain.cmake"
+          cmake -S android/ia -B "$RUNNER_TEMP/ia-build" -G Ninja -DLLAMA_SOURCE="$llama" -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DANDROID_STL=c++_static -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/ia-build" --target suiri_ai --parallel 4
+          mkdir -p "$base/push/motor/src/main/jniLibs/arm64-v8a"
+          cp "$RUNNER_TEMP/ia-build/libsuiri_ai.so" "$base/push/motor/src/main/jniLibs/arm64-v8a/"
+          # Keep preexisting compatibility with 32-bit devices; no AI runtime for those ABIs.
+          printf '%s\n' 'int suiri_conventional_only(void){return 0;}' > "$RUNNER_TEMP/stub.c"
+          bin="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          for spec in 'armeabi-v7a:armv7a-linux-androideabi24' 'x86:i686-linux-android24' 'x86_64:x86_64-linux-android24'; do
+            abi="${spec%%:*}"; compiler="${spec#*:}"
+            mkdir -p "$base/push/motor/src/main/jniLibs/$abi"
+            "$bin/$compiler-clang" -shared -fPIC -Wl,-z,max-page-size=16384 "$RUNNER_TEMP/stub.c" -o "$base/push/motor/src/main/jniLibs/$abi/libsuiri_ai.so"
+          done
+          export SUIRI_APK_MANIFEST="$base/AndroidManifest.xml" SUIRI_APK_ASSETS="$base/assets"
+          gradle -p "$base/push" --no-daemon --console=plain :app:bundleRelease
+          cp "$base/push/app/build/outputs/bundle/release/"*.aab "$RUNNER_TEMP/app.aab"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o tool.jar
+          echo 'a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  tool.jar' | sha256sum -c -
+          java -jar tool.jar validate --bundle=app.aab
+          java -jar tool.jar dump manifest --bundle=app.aab > manifest.xml
+          python3 - <<'PY'
+          from xml.etree.ElementTree import parse
+          import zipfile
+          a='{http://schemas.android.com/apk/res/android}'
+          m=parse('manifest.xml').getroot()
+          assert m.get('package')=='br.com.suiri.empresa' and m.get(a+'versionCode')=='45053' and m.get(a+'versionName')=='4.4.62'
+          assert m.find('uses-sdk').get(a+'targetSdkVersion')=='36' and m.find('uses-sdk').get(a+'minSdkVersion')=='24'
+          app=m.find('application')
+          assert app.get(a+'debuggable','false')=='false' and app.get(a+'allowBackup')=='false' and app.get(a+'usesCleartextTraffic')=='false'
+          perms={p.get(a+'name') for p in m.findall('uses-permission')}
+          print(sorted(perms))
+          assert 'android.permission.RECORD_AUDIO' in perms
+          assert not any(x.endswith(('REQUEST_INSTALL_PACKAGES','ACCESS_BACKGROUND_LOCATION','READ_MEDIA_IMAGES','MANAGE_EXTERNAL_STORAGE','AD_ID')) for x in perms)
+          assert any(p.get(a+'name','').endswith('FirebasePush') and p.get(a+'exported')=='false' for p in app.findall('service'))
+          z=zipfile.ZipFile('app.aab')
+          assert not z.testzip() and not any(x.endswith(('.apk','.p12','.jks','.keystore')) for x in z.namelist())
+          assert 'motor/lib/arm64-v8a/libsuiri_ai.so' in z.namelist()
+          assert not any(n.endswith('.gguf') or (n.startswith('base/') and n.endswith('libsuiri_ai.so')) for n in z.namelist())
+          assert b'on-demand' in z.read('motor/manifest/AndroidManifest.xml')
+          import hashlib,json
+          models=json.loads(z.read('base/assets/public/ia-modelos.json'))
+          assert [m['id'] for m in models]==['essential','advanced','vision']
+          assert z.read('base/assets/public/app-ia-consultas.js')
+          assert z.read('base/assets/public/app-liquid.js')
+          assert b'relatorios-pdf-layout' in z.read('base/assets/public/index.html')
+          assert b'relatorios-pdf-layout' in z.read('base/assets/public/app-relatorios.js')
+          assert b'agruparConsumo' in z.read('base/assets/public/app-relatorios-exportacao.js')
+          for folder in ('public','demo'):
+              for name in ('idiomas.js','internacional.js','internacional.css','calendario-empresa.js','login-google.js'):
+                  assert z.read('base/assets/'+folder+'/'+name)
+          config=z.read('base/assets/public/suiri-config.js')
+          assert b'.apps.googleusercontent.com' in config and b'client_secret' not in config
+          assert b'"cadastroGlobal": true' in config
+          assert b'suiri-pedidos-equipe' in z.read('base/assets/public/app-convites.js')
+          assert b'Aprovar entrada' in z.read('base/assets/public/app-convites.js')
+          assert b'googleSignIn' in z.read('base/assets/public/login-google.js')
+          assert b'Acesso para testadores' in z.read('base/assets/public/experimentar.js')
+          assert b'Escolher outra conta Google' in z.read('base/assets/public/internacional.js')
+          assert b'apresentarPonto' in z.read('base/assets/public/app-operacional.js')
+          assert b'liberarTela' in z.read('base/assets/demo/demo.js')
+          assert b'.apps.googleusercontent.com' not in z.read('base/assets/demo/suiri-config.js')
+          assert z.read('base/assets/demo/cafe.tgz') and z.read('base/assets/public/icon-512x512.png')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pacotes-compilados
+          path: |
+            ${{ runner.temp }}/app.aab
+          retention-days: 1
+          if-no-files-found: error
+  assinar:
+    needs: [compilar, regressao]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pacotes-compilados
+      - name: Verificar ferramentas de assinatura
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://dl.google.com/android/repository/build-tools_r35_linux.zip -o tools.zip
+          echo 'bd3a4966912eb8b30ed0d00b0cda6b6543b949d5ffe00bea54c04c81e1561d88  tools.zip' | sha256sum -c -
+          unzip -q tools.zip
+      - name: Usar o certificado oficial na AAB
+        env:
+          STORE: ${{ secrets.SUIRI_SIGNING_KEYSTORE_BASE64 }}
+          SUIRI_KEYSTORE_PASSWORD: ${{ secrets.SUIRI_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/upload.p12"
+          trap 'rm -f "$key"' EXIT
+          test -n "$STORE" && test -n "$SUIRI_KEYSTORE_PASSWORD"
+          printf '%s' "$STORE" | base64 --decode > "$key"
+          unset STORE
+          expected=04dea34b390c7bc2f91fa32dd2ffff3c1c6df77f536b283116b5a19c2f5fce1b
+          keytool -exportcert -keystore "$key" -storepass:env SUIRI_KEYSTORE_PASSWORD -alias suiri-teste > cert.der
+          echo "$expected  cert.der" | sha256sum -c -
+          aab=Suiri-Empresa-4.4.62.aab
+          jarsigner -keystore "$key" -storepass:env SUIRI_KEYSTORE_PASSWORD -signedjar "$aab" app.aab suiri-teste
+          rm -f "$key"
+          unset SUIRI_KEYSTORE_PASSWORD
+          keytool -importcert -alias suiri -file cert.der -keystore trust.p12 -storepass changeit -noprompt
+          jarsigner -verify -strict -keystore trust.p12 -storepass changeit "$aab" suiri
+          unzip -tqq "$aab"
+          sha256sum "$aab" | tee SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Suiri-Empresa-4.4.62
+          path: |
+            Suiri-Empresa-4.4.62.aab
+            SHA256SUMS
+          retention-days: 7
+          if-no-files-found: error
