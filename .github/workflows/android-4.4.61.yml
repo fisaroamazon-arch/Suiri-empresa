@@ -10,6 +10,7 @@ on:
       - index.html
       - 'app-relatorios*.js'
       - validacao/test-relatorios-pdf.cjs
+      - validacao/relatorios-pdf.py
       - validacao/test-liquid.cjs
       - validacao/test-reinicio-gestao.mjs
       - validacao/test-acesso-ia.mjs
@@ -97,6 +98,7 @@ jobs:
           source "$RUNNER_TEMP/google-test/bin/activate"
           pip install --disable-pip-version-check playwright==1.52.0
           export CHROME_BIN="$(command -v google-chrome)"
+          python3 validacao/relatorios-pdf.py
           python3 validacao/assistente60.py
       - uses: actions/upload-artifact@v4
         if: always()
