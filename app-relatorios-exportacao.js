@@ -108,162 +108,406 @@
         if (vigente()) window.mostrarToast('Arquivo gerado: '+nome);
     }
 
-    async function pdf(relatorio,modo,nome,vigente) {
+    // O prefixo "2x" indica unidades. Os preços já são totais da linha.
+    function agruparConsumo(tabela) {
+        const itens = new Map(), dias = new Map();
+        const total = {qtd:0,bruto:0,final:0};
+        for (const [data,,descricao,antes,,depois] of tabela.linhas) {
+            const texto = String(descricao || '').trim().replace(/\s+/g,' ') || 'Sem descrição';
+            const prefixo = /^([1-9]\d{0,3})\s*[x×]\s+(.+)$/i.exec(texto);
+            const qtd = prefixo ? Number(prefixo[1]) : 1;
+            const nome = prefixo ? prefixo[2] : texto;
+            const chave = nome.normalize('NFC').toLocaleLowerCase('pt-BR');
+            if (!itens.has(chave)) itens.set(chave,{nome,qtd:0,bruto:0,final:0});
+            if (!dias.has(data)) dias.set(data,{data,qtd:0,bruto:0,final:0});
+            for (const grupo of [itens.get(chave),dias.get(data),total]) {
+                grupo.qtd += qtd;
+                grupo.bruto = grupo.bruto==null || antes==null ? null : grupo.bruto+Math.round(antes*100);
+                grupo.final = grupo.final==null || depois==null ? null : grupo.final+Math.round(depois*100);
+            }
+        }
+        return {
+            itens:[...itens.values()].sort((a,b)=>b.qtd-a.qtd || a.nome.localeCompare(b.nome,'pt-BR')),
+            dias:[...dias.values()].sort((a,b)=>String(a.data).localeCompare(String(b.data))),
+            total
+        };
+    }
+
+    async function pdf(relatorio,modo,nome,vigente,destino='computador') {
         if (typeof html2pdf !== 'function') throw new Error('O gerador de PDF está indisponível.');
-        // A instância de jsPDF fornecida pelo gerador já disponível é usada para texto e gráficos vetoriais.
+        const celular = destino === 'celular';
+        const paisagem = !celular && modo === 'analitico' &&
+            relatorio.secoes.some(s=>s.tabelas.some(t=>t.colunas.length>6 && t.linhas.length));
+        // A mesma unidade em todos os layouts permite medir a fonte e as quebras em pontos.
         const origem = document.createElement('div');
         origem.style.height = '1px';
         const gerador = html2pdf().set({
             margin:0, html2canvas:{scale:1,scrollX:0,scrollY:0,logging:false},
-            jsPDF:{unit:'mm',format:'a4',orientation:modo === 'analitico' ? 'landscape' : 'portrait',compress:true}
+            jsPDF:{unit:'pt',format:celular ? [306,650] : 'a4',orientation:paisagem ? 'landscape' : 'portrait',compress:true}
         }).from(origem);
         const arquivo = await gerador.toPdf().get('pdf');
         if (!vigente()) return;
-        desenharPdf(arquivo,relatorio,modo);
+        desenharPdf(arquivo,relatorio,modo,celular);
         await salvar(arquivo.output('blob'),nome+'.pdf',vigente);
     }
 
-    function desenharPdf(pdf,relatorio,modo) {
+    function desenharPdf(pdf,relatorio,modo,celular) {
         const pagina = pdf.internal.pageSize;
-        const margem = 10;
-        const largura = pagina.getWidth() - 2*margem;
-        const limite = pagina.getHeight() - 15;
-        const linha = 4.15;
-        const tinta = '#14243a';
-        const acento = '#265d70';
-        let y = margem;
-
+        const margem = celular ? 16 : 32;
+        const largura = pagina.getWidth()-2*margem;
+        const fim = margem+largura;
+        const topo = celular ? 43 : 58;
+        const limite = pagina.getHeight()-(celular ? 34 : 43);
+        const tinta = '#153432', verde = '#006957', suave = '#45615f', claro = '#e5f4ee';
+        const cores = ['#4557ad',verde];
+        const corpo = celular ? 12 : 11;
+        const fmt = (v,t)=>dados().formato(v,t);
+        const limpar = v=>String(v ?? '').replace(/[\u00a0\u202f]/g,' ').replace(/\u2212/g,'-');
+        let y = topo;
+        function fonte(pt,forte) {
+            return pdf.setFont('helvetica',forte?'bold':'normal').setFontSize(pt);
+        }
+        function medir(v,pt,forte=false) {
+            return fonte(pt,forte).getTextWidth(limpar(v));
+        }
+        function quebrar(v,w,pt,forte=false) {
+            return fonte(pt,forte).splitTextToSize(limpar(v),w-2);
+        }
+        function texto(v,x,base,pt,forte=false,cor=tinta,direita=false) {
+            fonte(pt,forte).setTextColor(cor).text(limpar(v),x,base,{align:direita?'right':'left'});
+        }
+        function faixa(x,y0,w,h,cor,raio=0) {
+            pdf.setFillColor(cor);
+            if (raio) pdf.roundedRect(x,y0,w,h,raio,raio,'F');
+            else pdf.rect(x,y0,w,h,'F');
+        }
         function novaPagina() {
             pdf.addPage();
-            y = margem;
-            pdf.setFont('helvetica','normal').setFontSize(8).setTextColor(acento);
-            pdf.text(pdf.splitTextToSize(relatorio.empresa+' · '+relatorio.contexto,largura)[0],margem,y+3);
+            y = topo;
+        }
+        function reservar(h) {
+            if (y>topo && y+Math.min(h,limite-topo)>limite) novaPagina();
+        }
+        function paragrafo(v,pt=corpo,forte=false,cor=tinta,depois=4) {
+            if (!v) return;
+            const linhas = quebrar(v,largura,pt,forte);
+            reservar(linhas.length*(pt+3));
+            for (const l of linhas) {
+                reservar(pt+3);
+                texto(l,margem,y+pt,pt,forte,cor);
+                y += pt+3;
+            }
+            y += depois;
+        }
+        function titulo(v) {
+            paragrafo(v,celular?15:16,true,tinta,5);
+        }
+
+        // Cabeçalhos repetidos e quebra por linha, inclusive em registros mais altos que a página.
+        function grade({cabecalho,linhas,pesos,direita,pt=corpo,barras,paleta=cores,subtitulo,nota}) {
+            const total = pesos.reduce((a,b)=>a+b,0);
+            const larguras = pesos.map(p=>largura*p/total);
+            const passo = pt+(celular?3:2);
+            const extra = barras ? (celular?9:8) : (celular?8:4);
+            function preparar(valores,forte) {
+                const celulas = valores.map((v,i)=>quebrar(v,larguras[i]-10,pt,forte));
+                return {celulas,n:Math.max(1,...celulas.map(c=>c.length))};
+            }
+            const cab = preparar(cabecalho,true);
+            const alturaCab = cab.n*passo+(celular?8:6);
+            const alturaTitulo = (subtitulo ? quebrar(subtitulo,largura,celular?15:16,true).length*(celular?18:19)+5 : 0)+(nota ? quebrar(nota,largura,11).length*14+5 : 0);
+            function bloco(celulas,n,cabec,indice,ultimas) {
+                const h = cabec ? alturaCab : n*passo+extra;
+                if (cabec || indice%2===0) faixa(margem,y,largura,h,cabec?claro:'#f4f8f7');
+                let x = margem;
+                celulas.forEach((linhas,i)=>{
+                    const w = larguras[i];
+                    const dir = direita[i];
+                    const cor = cabec ? (barras && i ? paleta[i-1] : verde) : tinta;
+                    linhas.forEach((l,j)=>texto(l,x+(dir?w-5:5),y+pt+(celular?3:2)+j*passo,pt,cabec,cor,dir));
+                    if (barras && i && !cabec && ultimas) {
+                        const parte = barras[indice][i-1];
+                        if (parte) faixa(x+5,y+h-(celular?6:5),(w-10)*Math.abs(parte),celular?4:3,parte<0?'#aa352d':paleta[i-1]);
+                    }
+                    x += w;
+                });
+                y += h;
+            }
+            function iniciar(continuacao) {
+                if (subtitulo) titulo(subtitulo+(continuacao?' (cont.)':''));
+                if (!continuacao) paragrafo(nota,11,false,suave,5);
+                bloco(cab.celulas,cab.n,true);
+            }
+            if (barras) {
+                const altura = linhas.reduce((h,l)=>h+passo*preparar(l,false).n+extra,alturaCab+alturaTitulo);
+                if (altura<=limite-topo) reservar(altura);
+            }
+            for (const [indice,valores] of linhas.entries()) {
+                const {celulas,n} = preparar(valores,false);
+                const altura = n*passo+extra;
+                const inteira = altura+alturaCab+alturaTitulo<=limite-topo;
+                if (!indice) {
+                    reservar(alturaCab+alturaTitulo+(inteira?altura:passo+extra));
+                    iniciar(false);
+                } else if (y+(inteira?altura:passo+extra)>limite) {
+                    novaPagina();
+                    iniciar(true);
+                }
+                for (let j=0;j<n;) {
+                    const qtd = Math.min(n-j,Math.floor((limite-y-extra)/passo));
+                    if (qtd<=0) {
+                        novaPagina();
+                        iniciar(true);
+                        if (y+passo+extra>limite) throw new Error('Cabeçalho muito longo para esta página.');
+                        continue;
+                    }
+                    bloco(celulas.map(c=>c.slice(j,j+qtd)),qtd,false,indice,j+qtd===n);
+                    j += qtd;
+                }
+            }
+            y += 10;
+        }
+
+        function acerto(s) {
+            const a = s.acerto;
+            const base = s.metricas.find(m=>m.rotulo==='Valor das diárias registradas');
+            const valores = [[base?'Diárias registradas':'Salário-base mensal',a.bruto],
+                ['Vales em aberto',a.pendentes],['Consumo com desconto',a.consumo],['A receber (estimativa)',a.liquido]];
+            reservar(147);
+            for (const [i,[nome,v]] of valores.entries()) {
+                const forte = i===3;
+                const valor = fmt(v,'brl');
+                const pt = forte?16:13;
+                const duplo = medir(nome,13,true)+medir(valor,pt,true)+30>largura;
+                const h = (forte?42:(celular?30:26))+(duplo?21:0);
+                reservar(h);
+                if (forte) faixa(margem,y,largura,h,verde,7);
+                else faixa(margem,y+h-2,largura,0.6,'#d7e7e2');
+                texto(nome,margem+8,y+(forte?25:19),13,true,forte?'#ffffff':tinta);
+                texto(valor,fim-8,y+(forte?26:19)+(duplo?21:0),pt,true,forte?'#ffffff':verde,true);
+                y += h;
+            }
+            y += 10;
+            paragrafo(s.nota,11,false,suave,10);
+        }
+
+        function indicadores(s) {
+            if (s.acerto) {
+                acerto(s);
+                if (s.metricas.some(m=>m.anterior!=null)) return;
+            }
+            const outros = s.acerto ? s.metricas.filter(m=>['Vales quitados','Descontos do acerto'].includes(m.rotulo)) : s.metricas;
+            const comparar = outros.some(m=>m.anterior!=null);
+            const linhas = outros.map(m=>[m.rotulo,fmt(m.valor,m.tipo),
+                ...(comparar?[m.anterior==null?'—':fmt(m.anterior,m.tipo)]:[])]);
+            const nota = comparar && relatorio.anterior ? 'Anterior · '+periodoComparado(relatorio) : '';
+            grade({cabecalho:comparar?['Indicador','Atual','Anterior']:['Indicador','Atual'],
+                linhas,pesos:comparar?[43,29,28]:[62,38],direita:[false,true,true],pt:11.5,nota});
+            if (!s.acerto) paragrafo(s.nota,11,false,suave,10);
+        }
+
+        const reais = centavos=>centavos==null?'—':fmt(centavos/100,'brl');
+        const precos = g=>[reais(g.bruto),reais(g.bruto==null || g.final==null ? null : g.bruto-g.final),reais(g.final)];
+        function itensCelular(itens,nota) {
+            for (const [i,g] of itens.entries()) {
+                const [antes,desconto,final] = precos(g);
+                const w = largura-24-medir(final,12,true);
+                const empilhar = w<100;
+                const nomes = quebrar(g.qtd+'x '+g.nome,empilhar?largura-12:w,12,true);
+                if (empilhar) nomes.push(final);
+                const detalhe = quebrar('Original '+antes+'   ·   Desconto '+desconto,largura-12,11);
+                const h = 9+nomes.length*15+detalhe.length*14;
+                if (!i || y+h>limite) {
+                    if (i) novaPagina();
+                    else reservar(60+h);
+                    titulo(i?'Consumo por item (cont.)':'Consumo por item');
+                    paragrafo(nota,11,false,suave,7);
+                }
+                if (h>limite-topo-65) {
+                    paragrafo(g.qtd+'x '+g.nome,12,true);
+                    paragrafo('Original '+antes+' · Desconto '+desconto+' · Final '+final,11,false,verde,8);
+                    continue;
+                }
+                if (!(i%2)) faixa(margem,y,largura,h,'#eff6f3');
+                if (!empilhar) texto(final,fim-6,y+16,12,true,verde,true);
+                for (const l of nomes) {
+                    texto(l,margem+6,y+16,12,true);
+                    y+=15;
+                }
+                for (const l of detalhe) {
+                    texto(l,margem+6,y+15,11,false,suave);
+                    y+=14;
+                }
+                y+=9;
+            }
+            y+=10;
+        }
+        function resumoConsumo(c) {
+            const {itens,dias,total} = agruparConsumo(c.tabela);
+            const nota = total.qtd+(total.qtd===1?' unidade':' unidades')+' · '+c.tabela.linhas.length+
+                (c.tabela.linhas.length===1?' lançamento':' lançamentos')+' · Valor final à direita';
+            const cabecalho = ['Qtd.','Original','Desconto','Final'];
+            const direita = [false,true,true,true,true];
+            if (c.faltamPrecos) paragrafo('O traço indica preço incompleto. Os totais do acerto consideram os valores disponíveis.',11,false,suave);
+            if (celular) {
+                reservar(160);
+                itensCelular(itens,nota);
+            }
+            else grade({subtitulo:'Consumo por item',nota,cabecalho:['Item',...cabecalho],direita,pesos:[39,8,18,18,17],
+                linhas:itens.map(g=>[g.nome,String(g.qtd),...precos(g)])});
+            const [antes,desconto,final] = precos(total);
+            reservar(65);
+            paragrafo('Total com desconto   '+final,13,true,verde,3);
+            paragrafo('Original '+antes+'   ·   Desconto '+desconto,11,false,suave,14);
+            const linhas = dias.map(g=>[fmt(g.data,'data'),String(g.qtd),...precos(g)]);
+            if (celular) {
+                // A data completa aparece no rodapé. Preserve o ano em recortes que cruzam a virada.
+                const anoUnico = relatorio.f.inicio.slice(0,4)===relatorio.f.fim.slice(0,4);
+                const emReais = linhas.every(l=>l.slice(2).every(v=>v==='—' || limpar(v).startsWith('R$ ')));
+                const compactas = linhas.map(([dia,qtd,original,desc,fim])=>[anoUnico?dia.replace(/\/\d{4}$/,''):dia,qtd,
+                    ...(emReais?[original,desc,fim].map(v=>limpar(v).replace(/^R\$ /,'')):[desc,fim])]);
+                if (emReais) compactas.push(['Total',String(total.qtd),...precos(total).map(v=>limpar(v).replace(/^R\$ /,''))]);
+                if (compactas.length*22.5+50<=limite-topo) reservar(compactas.length*22.5+50);
+                grade({subtitulo:emReais?'Consumo por dia (R$)':'Consumo por dia',
+                    cabecalho:emReais?['Data',...cabecalho]:['Data','Qtd.','Desconto','Final'],linhas:compactas,
+                    direita,pesos:emReais?[17,13,23,25,22]:[24,14,31,31],pt:11.5});
+                if (dias.length>1 && total.final!=null && total.final>0 && total.bruto!=null && dias.every(d=>d.final>=0)) {
+                    const pico = dias.reduce((a,b)=>b.final>a.final?b:a);
+                    if (dias.filter(d=>d.final===pico.final).length===1) {
+                        reservar(75);
+                        titulo('Dia de maior consumo');
+                        paragrafo(fmt(pico.data,'data')+'   ·   '+reais(pico.final),14,true,verde);
+                        paragrafo(pico.qtd+(pico.qtd===1?' unidade':' unidades')+' com desconto de '+precos(pico)[1]+'.',11,false,suave,10);
+                    }
+                }
+            } else {
+                grade({subtitulo:'Consumo por dia',cabecalho:['Data',...cabecalho],direita,pesos:[26,11,21,21,21],pt:10.5,linhas});
+            }
+        }
+
+        function grafico(g) {
+            if (!g.grupos.length) {
+                reservar(54);
+                titulo(g.titulo);
+                paragrafo('Nenhum registro neste período.',11,false,suave,12);
+                return;
+            }
+            // Uma série toda zerada cabe em uma nota, sem uma barra vazia por intervalo.
+            const indices = g.series.map((_,i)=>i);
+            const ativos = indices.filter(i=>g.grupos.some(a=>a.valores[i]!==0));
+            const mostrar = ativos.length ? ativos : indices;
+            const zeros = indices.filter(i=>!mostrar.includes(i)).map(i=>g.series[i]+' em todos os intervalos: '+fmt(0,g.tipo)+'.');
+            const maximo = g.grupos.reduce((m,a)=>Math.max(m,...a.valores.map(Math.abs)),0);
+            const cabecalho = [g.grupos.every(a=>/^\d{2}\//.test(a.rotulo))?'Período':'Grupo',...mostrar.map(i=>g.series[i])];
+            const meses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+            const linhas = g.grupos.map(a=>{
+                const rotulo = a.rotulo.replace(/^(0[1-9]|1[0-2])\/(\d{4})$/,(_,m,ano)=>meses[Number(m)-1]+' '+ano);
+                return [rotulo,...mostrar.map(i=>fmt(a.valores[i],g.tipo))];
+            });
+            const barras = g.grupos.map(a=>mostrar.map(i=>maximo?a.valores[i]/maximo:0));
+            grade({subtitulo:g.titulo,nota:[g.nota?.replace(/([^.!?])$/,'$1.'),...zeros].filter(Boolean).join(' '),
+                cabecalho,linhas,pesos:mostrar.length===2?[36,32,32]:[45,55],direita:[false,true,true],barras,paleta:g.series.length===1?[verde]:mostrar.map(i=>cores[i]),pt:celular?11.5:10.5});
+            y += 1;
+        }
+
+        function fichas(t,consumo) {
+            const pt = 12, passo = 15;
+            function iniciar(indice) {
+                titulo(t.titulo);
+                paragrafo('A partir do registro '+(indice+1)+' de '+t.linhas.length,11,false,suave,8);
+            }
+            for (const [i,registro] of t.linhas.entries()) {
+                const valores = registro.map((v,j)=>fmt(v,t.colunas[j][1]));
+                const linhas = [];
+                function campo(v,forte=false,cor=tinta) {
+                    for (const l of quebrar(v,largura-20,pt,forte)) linhas.push({l,forte,cor});
+                }
+                if (consumo) {
+                    const [data,pessoa,item,antes,desconto,depois] = valores;
+                    campo(data+' · '+pessoa,false,suave);
+                    campo(item,true);
+                    campo('Original '+antes+'  ·  Desconto '+desconto,false,suave);
+                    campo('Com desconto  '+depois,true,verde);
+                } else {
+                    t.colunas.forEach(([nome],j)=>campo(nome+': '+valores[j],j===0,j===0?verde:tinta));
+                }
+                const h = linhas.length*passo+14;
+                if (!i) {
+                    reservar(46+h);
+                    iniciar(i);
+                } else if (y+h>limite) {
+                    novaPagina();
+                    iniciar(i);
+                }
+                for (let j=0;j<linhas.length;) {
+                    const qtd = Math.min(linhas.length-j,Math.floor((limite-y-14)/passo));
+                    if (qtd<=0) throw new Error('Não foi possível ajustar o registro à página.');
+                    faixa(margem,y,largura,qtd*passo+14,'#eff6f3',7);
+                    linhas.slice(j,j+qtd).forEach(({l,forte,cor},k)=>texto(l,margem+10,y+18+k*passo,pt,forte,cor));
+                    y += qtd*passo+18;
+                    j += qtd;
+                    if (j<linhas.length) {
+                        novaPagina();
+                        titulo(t.titulo);
+                        paragrafo('Registro '+(i+1)+' · continuação',11,false,suave);
+                    }
+                }
+            }
+        }
+
+        function tabela(t,s) {
+            if (!t.linhas.length) {
+                paragrafo(t.titulo+' · Nenhum registro neste período.',11,false,suave,10);
+                return;
+            }
+            const consumo = t===s.consumo?.tabela;
+            if (celular) return fichas(t,consumo);
+            const linhas = t.linhas.map(r=>r.map((v,i)=>fmt(v,t.colunas[i][1])));
+            const pesos = consumo ? [13,16,31,14,12,14] : t.colunas.map(([nome,tipo])=>
+                tipo==='data'?1.1:tipo?1:nomesLongos.has(nome)?1.9:1.25);
+            const cabecalho = consumo ? ['Data','Colaborador','Item','Original','Desc. (%)','Final'] : t.colunas.map(c=>c[0]);
+            grade({subtitulo:t.titulo,cabecalho,linhas,pesos,
+                direita:t.colunas.map(c=>['brl','min','percentual'].includes(c[1])),pt:10.5});
+        }
+        const nomesLongos = new Set(['Item','Tarefa','Observação','Fornecedor ou descrição','Venda']);
+        paragrafo(relatorio.empresa,12,true,verde,5);
+        paragrafo(relatorio.titulo,celular?19:23,true,tinta,5);
+        paragrafo(relatorio.contexto,corpo,true,tinta,5);
+        if (relatorio.cnpj) paragrafo('CNPJ '+relatorio.cnpj,10.5,false,suave,4);
+        paragrafo('Gerado em '+geradoEm(relatorio),10.5,false,suave,12);
+        for (const s of relatorio.secoes) {
+            if (s.titulo!==relatorio.titulo) {
+                reservar(155);
+                titulo(s.titulo);
+            }
+            indicadores(s);
+            if (s.consumo?.tabela.linhas.length) resumoConsumo(s.consumo);
+            if (modo==='analitico') {
+                if (s.tabelas.some(t=>t.linhas.length)) reservar(celular?260:125);
+                for (const t of s.tabelas) tabela(t,s);
+            }
+            if (celular && s.consumo && s.graficos.length) reservar(530);
+            if (s.acerto && s.metricas.some(m=>m.anterior!=null)) {
+                reservar(144);
+                const linhas = s.metricas.filter(m=>m.anterior!=null).map(m=>[m.rotulo,fmt(m.valor,m.tipo),fmt(m.anterior,m.tipo)]);
+                grade({nota:'Período anterior · '+periodoComparado(relatorio),cabecalho:['Indicador','Atual','Anterior'],
+                    linhas,pesos:[43,29,28],direita:[false,true,true],pt:celular?11.5:11});
+            }
+
+            for (const g of s.graficos) grafico(g);
             y += 8;
         }
-        function espaco(h) {
-            if (y+h>limite) novaPagina();
-        }
-        function escrever(texto,tamanho,peso='normal') {
-            if (!texto) return;
-            const passo = tamanho * 0.47;
-            pdf.setFont('helvetica',peso).setFontSize(tamanho);
-            const linhas = pdf.splitTextToSize(texto,largura);
-            for (const trecho of linhas) {
-                espaco(passo);
-                pdf.setFont('helvetica',peso).setFontSize(tamanho).setTextColor(tinta).text(trecho,margem,y+passo*0.75);
-                y += passo;
-            }
-            y += 1.5;
-        }
-        function titulo(texto,tamanho) {
-            espaco(tamanho * 0.6 + 8);
-            escrever(texto,tamanho,'bold');
-        }
 
-        function desenharTabela(t) {
-            titulo(t.titulo,10);
-            if (!t.linhas.length) {
-                escrever('Nenhum registro neste recorte.',8);
-                return;
-            }
-            const pesos = t.colunas.map(([nome])=>nome.length>12 ? 1.18 : 1);
-            const total = pesos.reduce((a,b)=>a+b,0);
-            const tamanhos = pesos.map(p=>largura*p/total);
-            const fonte = 8;
-            function quebrar(textos,peso) {
-                pdf.setFont('helvetica',peso).setFontSize(fonte);
-                return textos.map((texto,i)=>pdf.splitTextToSize(texto,tamanhos[i]-3));
-            }
-            const cabecalho = quebrar(t.colunas.map(([r])=>r),'bold');
-            const alturaCabecalho = Math.max(...cabecalho.map(c=>c.length))*linha+2;
-            function bloco(colunas,altura,peso,fundo) {
-                let x = margem;
-                pdf.setFont('helvetica',peso).setFontSize(fonte).setTextColor(tinta).setDrawColor('#dbe4eb').setLineWidth(0.15);
-                colunas.forEach((trechos,i)=>{
-                    pdf.setFillColor(fundo).rect(x,y,tamanhos[i],altura,'FD');
-                    if (trechos.length) pdf.text(trechos,x+1.5,y+3.6,{lineHeightFactor:linha/(fonte/pdf.internal.scaleFactor)});
-                    x += tamanhos[i];
-                });
-                y += altura;
-            }
-            espaco(alturaCabecalho+linha+2);
-            bloco(cabecalho,alturaCabecalho,'bold','#e7eff5');
-            for (const [indice,registro] of t.linhas.entries()) {
-                const colunas = quebrar(registro.map((valor,i)=>dados().formato(valor,t.colunas[i][1])),'normal');
-                const totalLinhas = Math.max(...colunas.map(c=>c.length));
-                const alturaCompleta = totalLinhas*linha+2;
-                if (y+alturaCompleta>limite && alturaCompleta+alturaCabecalho<=limite-margem-8) {
-                    novaPagina();
-                    bloco(cabecalho,alturaCabecalho,'bold','#e7eff5');
-                }
-                for (let i=0;i<totalLinhas;) {
-                    if (y+linha+2>limite) {
-                        novaPagina();
-                        bloco(cabecalho,alturaCabecalho,'bold','#e7eff5');
-                    }
-                    const disponiveis = Math.max(1,Math.floor((limite-y-2)/linha));
-                    const linhasNaPagina = Math.min(totalLinhas-i,disponiveis);
-                    bloco(colunas.map(c=>c.slice(i,i+linhasNaPagina)),linhasNaPagina*linha+2,'normal',indice%2?'#f5f8fb':'#ffffff');
-                    i += linhasNaPagina;
-                }
-            }
-            y += 3;
-        }
-
-        function desenharGrafico(g) {
-            titulo(g.titulo,10);
-            if (g.nota) escrever(g.nota,8);
-            const maximo = g.grupos.reduce((maior,grupo)=>Math.max(maior,...grupo.valores.map(Math.abs)),0);
-            if (!maximo) {
-                escrever('Nenhum valor neste recorte.',8);
-                return;
-            }
-            const label = largura*0.30;
-            const valor = largura*0.24;
-            const barra = largura-label-valor-4;
-            const x = margem+label;
-            for (const grupo of g.grupos) {
-                for (const [i,n] of grupo.valores.entries()) {
-                    espaco(6);
-                    pdf.setFont('helvetica','normal').setFontSize(8).setTextColor(tinta);
-                    const nome = grupo.rotulo + (g.series.length>1 ? ' · '+g.series[i] : '');
-                    const c = pdf.splitTextToSize(nome,label-2);
-                    const altura = Math.max(6,c.length*linha+1);
-                    espaco(altura);
-                    pdf.setFont('helvetica','normal').setFontSize(8).setTextColor(tinta);
-                    pdf.text(c,margem,y+3.8,{lineHeightFactor:linha/(8/pdf.internal.scaleFactor)});
-                    pdf.setFillColor('#e9eff5').rect(x,y+1.5,barra,2.5,'F');
-                    if (n) pdf.setFillColor(i===0?'#147c80':'#6444a3').rect(x,y+1.5,barra*Math.abs(n)/maximo,2.5,'F');
-                    pdf.text(dados().formato(n,g.tipo),x+barra+3,y+3.8);
-                    y += altura;
-                }
-            }
-            y += 2;
-        }
-
-        escrever(relatorio.empresa,10,'bold');
-        titulo(relatorio.titulo,17);
-        escrever(relatorio.contexto,9);
-        if (relatorio.cnpj) escrever('CNPJ '+relatorio.cnpj,8);
-        if (relatorio.anterior) escrever('Período comparado: '+periodoComparado(relatorio),8);
-        escrever(abreviacaoFormato(modo)+' · Gerado em '+geradoEm(relatorio),8);
-        y += 4;
-        for (const s of relatorio.secoes) {
-            titulo(s.titulo,13);
-            for (const m of s.metricas) {
-                const atual = dados().formato(m.valor,m.tipo);
-                const anterior = m.anterior == null ? '' : ' · Anterior: '+dados().formato(m.anterior,m.tipo);
-                escrever(m.rotulo+': '+atual+anterior,9);
-            }
-            escrever(s.nota,8);
-            for (const g of s.graficos) desenharGrafico(g);
-            if (modo==='analitico') for (const t of s.tabelas) desenharTabela(t);
-            y += 4;
-        }
         const paginas = pdf.getNumberOfPages();
+        const periodo = dados().data(relatorio.f.inicio)+' a '+dados().data(relatorio.f.fim);
         for (let i=1;i<=paginas;i++) {
-            pdf.setPage(i).setFont('helvetica','normal').setFontSize(8).setTextColor(acento);
-            pdf.text(i+' / '+paginas,pagina.getWidth()-margem,pagina.getHeight()-8,{align:'right'});
+            pdf.setPage(i);
+            faixa(margem,topo-14,largura,1.2,'#96cbbb');
+            texto('Suíri Empresa',margem,topo-21,12,true,verde);
+            texto(abreviacaoFormato(modo),fim,topo-21,11,true,suave,true);
+            faixa(margem,limite+6,largura,0.7,'#c6d9d4');
+            texto(periodo,margem,limite+22,10,false,suave);
+            texto(i+' / '+paginas,fim,limite+22,10,true,verde,true);
         }
     }
 

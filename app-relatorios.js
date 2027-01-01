@@ -10,6 +10,9 @@
     const resultado = el('relatorio-pdf-container');
     const corpo = el('area-resultados-relatorio');
     const formato = el('relatorios-formato');
+    const layoutPdf = el('relatorios-pdf-layout');
+    if (layoutPdf) layoutPdf.value = window.matchMedia?.('(max-width: 760px), (pointer: coarse)')?.matches
+        ? 'celular' : 'computador';
     const resumoWhatsApp = el('relatorios-resumo-whatsapp');
     const textoResumoWhatsApp = el('relatorios-resumo-texto');
     const statusResumoWhatsApp = el('relatorios-resumo-status');
@@ -330,7 +333,13 @@
             } else {
                 const modo = formato.value;
                 const nome = ['Suiri',res.f.tipo.replaceAll('_','-'),modo,res.f.inicio,res.f.fim].join('-');
-                await window.suiriRelatoriosExportacao[tipo](res,modo,nome,()=>atual()===res);
+                const vigente = ()=>atual()===res;
+                if (tipo === 'pdf') {
+                    const destino = layoutPdf?.value === 'celular' ? 'celular' : 'computador';
+                    await window.suiriRelatoriosExportacao.pdf(res,modo,nome+'-'+destino,vigente,destino);
+                } else {
+                    await window.suiriRelatoriosExportacao[tipo](res,modo,nome,vigente);
+                }
             }
         } catch (erro) {
             if (atual()===res) window.mostrarToast(erro.message || 'Não foi possível exportar o relatório.','erro');
